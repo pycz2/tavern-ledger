@@ -1,0 +1,127 @@
+//! xoshiro256++ seeded through splitmix64.
+
+#[derive(Clone, Debug)]
+pub struct Rng {
+    state: [u64; 4],
+}
+
+impl Rng {
+    pub fn new(seed: u64) -> Rng {
+        let mut x = seed;
+        let state = std::array::from_fn(|_| {
+            x = x.wrapping_add(0x9e3779b97f4a7c15);
+            let mut z = x;
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
+            z ^ (z >> 31)
+        });
+        Rng { state }
+    }
+
+    /// A uniform number in `[0, 1)`.
+    pub fn unit(&mut self) -> f64 {
+        const STEP: f64 = 1.0 / (1u64 << 53) as f64;
+        (self.next_u64() >> 11) as f64 * STEP
+    }
+
+    /// A uniform integer in `0..n`. `n` must be positive.
+    pub fn below(&mut self, n: u32) -> u32 {
+        assert!(n > 0, "below(0) has no possible result");
+        // Lemire's multiply-shift, rejecting the draws that would cause bias.
+        let mut product = (self.next_u64() >> 32) * u64::from(n);
+        if (product as u32) < n {
+            let threshold = n.wrapping_neg() % n;
+            while (product as u32) < threshold {
+                product = (self.next_u64() >> 32) * u64::from(n);
+            }
+        }
+        (product >> 32) as u32
+    }
+
+    fn next_u64(&mut self) -> u64 {
+        let [s0, s1, s2, s3] = &mut self.state;
+        let result = s0.wrapping_add(*s3).rotate_left(23).wrapping_add(*s0);
+        let t = *s1 << 17;
+        *s2 ^= *s0;
+        *s3 ^= *s1;
+        *s1 ^= *s2;
+        *s0 ^= *s3;
+        *s2 ^= t;
+        *s3 = s3.rotate_left(45);
+        result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn matches_xoshiro256_plus_plus_reference() {
+        let mut rng = Rng {
+            state: [1, 2, 3, 4],
+        };
+        let expected: [u64; 6] = [
+            41943041,
+            58720359,
+            3588806011781223,
+            3591011842654386,
+            9228616714210784205,
+            9973669472204895162,
+        ];
+        assert_eq!(expected.map(|_| rng.next_u64()), expected);
+    }
+
+    #[test]
+    fn seeds_state_with_splitmix64() {
+        assert_eq!(
+            Rng::new(0).state[..3],
+            [0xe220a8397b1dcdaf, 0x6e789e6aa1b965f4, 0x06c45d188009454f]
+        );
+    }
+
+    #[test]
+    fn unit_is_in_half_open_range() {
+        let mut rng = Rng::new(1);
+        let mut sum = 0.0;
+        for _ in 0..100_000 {
+            let x = rng.unit();
+            assert!((0.0..1.0).contains(&x));
+            sum += x;
+        }
+        assert!((sum / 100_000.0 - 0.5).abs() < 0.005);
+    }
+
+    #[test]
+    fn below_covers_its_range_evenly() {
+        let mut rng = Rng::new(2);
+        let mut counts = [0u32; 6];
+        for _ in 0..60_000 {
+            counts[rng.below(6) as usize] += 1;
+        }
+        assert!(
+            counts.iter().all(|&c| c.abs_diff(10_000) < 500),
+            "{counts:?}"
+        );
+        assert_eq!(rng.below(1), 0);
+    }
+
+    // With n = 3 * 2^30, taking a 32-bit draw modulo n puts half of the results
+    // in the lowest third; a multiply-shift without rejection puts half of them
+    // on multiples of 3.
+    #[test]
+    fn below_has_no_modulo_bias() {
+        let mut rng = Rng::new(3);
+        let n = 3 << 30;
+        let (mut low, mut multiples) = (0, 0);
+        for _ in 0..100_000 {
+            let x = rng.below(n);
+            assert!(x < n);
+            low += u32::from(x < n / 3);
+            multiples += u32::from(x.is_multiple_of(3));
+        }
+        for count in [low, multiples] {
+            assert!((f64::from(count) / 100_000.0 - 1.0 / 3.0).abs() < 0.01);
+        }
+    }
+}
