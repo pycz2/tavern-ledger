@@ -72,6 +72,11 @@ impl Holding {
     fn copies(&self) -> u32 {
         self.owned.iter().map(|&n| u32::from(n)).sum::<u32>() + u32::from(self.locked)
     }
+
+    fn extra_copies(&self) -> u32 {
+        self.copies()
+            .saturating_sub(u32::from(self.rarity.max_copies()))
+    }
 }
 
 impl Collection {
@@ -202,31 +207,28 @@ impl Collection {
         self.craft_cost().is_some_and(|cost| cost <= self.dust)
     }
 
-    /// Whether the mode gives up every copy of this quality, needed or not.
-    fn unwanted(&self, card: &Holding, quality: Quality) -> bool {
+    fn can_be_dusted(&self, quality: Quality) -> bool {
+        quality != Quality::Signature || self.signature_dust
+    }
+
+    /// Whether the mode dusts every copy of this quality, needed or not.
+    fn dusts_all(&self, card: &Holding, quality: Quality) -> bool {
         let premium_outside_goal =
             quality != Quality::Normal && !(card.in_goal && quality == self.goal_quality);
-        match self.mode {
+        let unwanted = match self.mode {
             DustMode::Off | DustMode::Extras => false,
             DustMode::ExtrasAndPremium => premium_outside_goal,
             DustMode::OutsideGoal => premium_outside_goal || !card.in_goal,
-        }
-    }
-
-    /// Copies above the playable number. An unwanted copy never makes another
-    /// one extra, even if it has to stay.
-    fn extra_copies(&self, card: &Holding) -> u32 {
-        let unwanted = Quality::ALL
-            .into_iter()
-            .filter(|&quality| self.unwanted(card, quality))
-            .map(|quality| u32::from(card.owned[quality as usize]))
-            .sum::<u32>();
-        (card.copies() - unwanted).saturating_sub(u32::from(card.rarity.max_copies()))
+        };
+        unwanted && self.can_be_dusted(quality)
     }
 
     /// Copies of this quality that may be given up when the card has extra ones:
     /// a premium goal keeps a full set of its own quality.
     fn spare_copies(&self, card: &Holding, quality: Quality) -> u8 {
+        if !self.can_be_dusted(quality) {
+            return 0;
+        }
         let protected = card.in_goal && quality != Quality::Normal && quality == self.goal_quality;
         let kept = if protected {
             card.rarity.max_copies()
@@ -240,7 +242,7 @@ impl Collection {
     /// turn into another card.
     fn rerolled_quality(&self, card: usize, arrived: Quality) -> Option<Quality> {
         let card = &self.cards[card];
-        if !self.reroll || self.extra_copies(card) == 0 {
+        if !self.reroll || card.extra_copies() == 0 || self.dusts_all(card, arrived) {
             return None;
         }
         Quality::ALL
@@ -278,25 +280,21 @@ impl Collection {
         if self.mode != DustMode::Off {
             for quality in Quality::ALL {
                 let holding = &self.cards[card];
-                if self.unwanted(holding, quality) {
+                if self.dusts_all(holding, quality) {
                     self.dust_copies(card, quality, holding.owned[quality as usize]);
                 }
             }
             for quality in Quality::ALL {
                 let holding = &self.cards[card];
                 let spare = self.spare_copies(holding, quality);
-                let copies = self.extra_copies(holding).min(u32::from(spare));
+                let copies = holding.extra_copies().min(u32::from(spare));
                 self.dust_copies(card, quality, copies as u8);
             }
         }
         self.count_missing(card);
     }
 
-    /// Does nothing if the rules do not let this quality be dusted.
     fn dust_copies(&mut self, card: usize, quality: Quality, copies: u8) {
-        if quality == Quality::Signature && !self.signature_dust {
-            return;
-        }
         let card = &mut self.cards[card];
         card.owned[quality as usize] -= copies;
         let [normal, golden] = DUST[card.rarity as usize];
@@ -449,7 +447,11 @@ mod tests {
 
     #[test]
     fn signature_dust_follows_rules() {
-        for (rules, dust, kept) in [(RULES, 1600, [1, 0, 0]), (NO_SIGNATURE_DUST, 0, [1, 0, 1])] {
+        for (rules, dust, kept) in [
+            (RULES, 1600, [1, 0, 0]),
+            // The signature copy stays, so the normal one is extra.
+            (NO_SIGNATURE_DUST, 400, [0, 0, 1]),
+        ] {
             let mut c = start(&[card(Legendary, [1, 0, 0])], &rules, ExtrasAndPremium);
             add(&mut c, Signature);
             assert_eq!((c.dust(), copies(&c, 0)), (dust, kept));
@@ -725,31 +727,25 @@ mod tests {
     }
 
     #[test]
-    fn copies_beside_a_signature_that_cannot_be_dusted() {
+    fn signature_that_cannot_be_dusted_makes_other_copies_extra() {
         let cards = [card(Legendary, [1, 0, 0]), card(Legendary, [0; 3])];
         let reroll = Rules {
             reroll: true,
             ..NO_SIGNATURE_DUST
         };
-        for (rules, mode, dust, kept, other) in [
-            (&NO_SIGNATURE_DUST, Extras, 400, [0, 0, 1], [0, 0, 0]),
-            (&reroll, Extras, 0, [0, 0, 1], [1, 0, 0]),
-            // The mode gives up the signature copy, not the normal one, so a
-            // signature copy that has to stay does not make the other extra.
-            (&NO_SIGNATURE_DUST, ExtrasAndPremium, 0, [1, 0, 1], [0; 3]),
-            (&reroll, ExtrasAndPremium, 0, [1, 0, 1], [0; 3]),
-        ] {
-            let mut c = start(&cards, rules, mode);
-            c.add(0, Signature, &mut Rng::new(1), &[0, 1]);
-            assert_eq!((c.dust(), copies(&c, 0)), (dust, kept), "{mode:?}");
-            assert_eq!(copies(&c, 1), other, "{mode:?}");
+        for mode in [Extras, ExtrasAndPremium, OutsideGoal] {
+            for (rules, dust, other) in [
+                (&NO_SIGNATURE_DUST, 400, [0, 0, 0]),
+                (&reroll, 0, [1, 0, 0]),
+            ] {
+                let mut c = start(&cards, rules, mode);
+                c.add(0, Signature, &mut Rng::new(1), &[0, 1]);
+                assert_eq!((c.dust(), copies(&c, 0)), (dust, [0, 0, 1]), "{mode:?}");
+                assert_eq!(copies(&c, 1), other, "{mode:?}");
+            }
             // The starting collection follows the same rule, without rerolls.
-            let c = start(&[card(Legendary, [1, 0, 1])], rules, mode);
-            let left = match mode {
-                Extras => (400, [0, 0, 1]),
-                _ => (0, [1, 0, 1]),
-            };
-            assert_eq!((c.dust(), copies(&c, 0)), left, "{mode:?}");
+            let c = start(&[card(Legendary, [1, 0, 1])], &reroll, mode);
+            assert_eq!((c.dust(), copies(&c, 0)), (400, [0, 0, 1]), "{mode:?}");
         }
     }
 
@@ -1060,22 +1056,20 @@ mod tests {
             assert_eq!(owned[2], c.collected_of(i, Signature), "{}", state());
             spare[2] = 0;
         }
-        let mut total = owned.iter().sum::<u8>() + card.locked;
-        match mode {
-            Off => return,
-            Extras => {}
-            ExtrasAndPremium | OutsideGoal => {
-                for quality in [Golden, Signature] {
-                    if !card.in_goal || goal.quality != quality {
-                        assert_eq!(spare[quality as usize], 0, "{}", state());
-                        total -= owned[quality as usize];
-                    }
+        if mode == Off {
+            return;
+        }
+        if mode != Extras {
+            for quality in [Golden, Signature] {
+                if !card.in_goal || goal.quality != quality {
+                    assert_eq!(spare[quality as usize], 0, "{}", state());
                 }
             }
         }
         if mode == OutsideGoal && !card.in_goal {
             assert_eq!(spare, [0, 0, 0], "{}", state());
         }
+        let total = owned.iter().sum::<u8>() + card.locked;
         assert!(total <= playset || spare == [0, 0, 0], "{}", state());
     }
 

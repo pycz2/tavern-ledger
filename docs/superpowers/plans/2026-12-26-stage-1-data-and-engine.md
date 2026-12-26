@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Rust запускать только как `rustup run stable cargo ...`. Первым в PATH стоит Rust из Homebrew, для него сборка в WebAssembly не проверена.
+- Rust запускать с папкой `bin` стабильной версии первой в PATH: `PATH="$(dirname "$(rustup which rustc --toolchain stable)"):$PATH" cargo ...`. Команда `rustup run stable cargo` здесь берёт `rustc` из Homebrew, и сборка в WebAssembly с ним не работает.
 - Node 24 выполняет `.ts` напрямую. Сборщика и сторонних пакетов для скриптов на этом этапе нет, кроме `typescript` для проверки типов.
 - Одинаковый запрос и одинаковое начальное число дают одинаковый ответ в обычной сборке и в WebAssembly.
 - Копий в цели: 2 на обычную, редкую и эпическую карту, 1 на легендарную.
@@ -121,7 +121,7 @@ pub struct Goal { pub quality: Quality, pub percent: u8 } // Normal означа
 | `premium_mode_dusts_needed_golden` | 0 копий легендарной, `ExtrasAndPremium` | добавить золотую | пыль 1600, копий 0, `collected` 1 |
 | `outside_goal_is_dusted` | карта вне цели, `OutsideGoal` | добавить редкую | пыль 20 |
 | `off_never_gives_dust` | 2 обычные, `Off` | добавить обычную | пыль 0 |
-| `signature_dust_follows_rules` | 1 легендарная, `ExtrasAndPremium` | добавить именную | 1600 при `signature_dust`, иначе 0 |
+| `signature_dust_follows_rules` | 1 легендарная, `ExtrasAndPremium` | добавить именную | 1600 при `signature_dust`, иначе именная остаётся, а лишняя обычная даёт 400 |
 | `locked_copy_counts_but_stays` | `locked: 1`, легендарная | добавить обычную, `Extras` | пыль 400, цель выполнена |
 | `golden_upgrade_costs_the_difference` | 1 обычная легендарная, цель золотая | `craft_cost` | 1600 с `golden_upgrade`, 3200 без него |
 | `reroll_replaces_lower_copy` | 2 обычные, `reroll` | добавить золотую | пыль 0, одна обычная копия перешла в другую карту из `pool` |
