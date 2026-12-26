@@ -12,6 +12,13 @@ pub enum Rarity {
 }
 
 impl Rarity {
+    pub const ALL: [Rarity; 4] = [
+        Rarity::Common,
+        Rarity::Rare,
+        Rarity::Epic,
+        Rarity::Legendary,
+    ];
+
     /// Copies that fit in a deck, which is also what a goal asks for.
     pub fn max_copies(self) -> u8 {
         match self {
@@ -104,19 +111,57 @@ pub struct Goal {
     pub percent: u8,
 }
 
+/// One line of a pack's odds. It gives at most one card per pack.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Drop {
+    pub rarity: Rarity,
+    pub quality: Quality,
+    /// Long-run number of such cards per pack.
+    pub average: f64,
+    /// The pack, counted from the last such card, that always has one.
+    pub max_gap: u32,
+    /// The same limit for the very first such card, unless packs of this kind
+    /// were opened before.
+    pub first_within: Option<u32>,
+}
+
+/// A pack of five cards.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FixedPack {
+    /// Cards that the pack can give, as positions in the list of all cards.
+    pub cards: Vec<u32>,
+    /// From the most valuable to the simplest.
+    pub drops: Vec<Drop>,
+    /// Quality of the cards that do not come from `drops`.
+    pub filler: Quality,
+    /// Chance that a place left after `drops` and the guaranteed rare card
+    /// holds a rare card and not a common one.
+    pub rare_share: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    content = "details",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
+pub enum EngineError {
+    /// Says what is wrong with the request.
+    InvalidRequest(String),
+    /// Copies of the goal that no pack gives and no dust can craft.
+    Unreachable { missing_copies: u32 },
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn a_playset_is_two_copies_or_one_legendary() {
-        let copies = [
-            Rarity::Common,
-            Rarity::Rare,
-            Rarity::Epic,
-            Rarity::Legendary,
-        ]
-        .map(Rarity::max_copies);
+        let copies = Rarity::ALL.map(Rarity::max_copies);
         assert_eq!(copies, [2, 2, 2, 1]);
     }
 
@@ -160,5 +205,41 @@ mod tests {
             .unwrap(),
             DustMode::ALL
         );
+    }
+
+    #[test]
+    fn pack_json_is_stable() {
+        let json = r#"{"cards":[0,7],"drops":[{"rarity":"epic","quality":"golden","average":0.014,"maxGap":142,"firstWithin":null}],"filler":"normal","rareShare":0.0986}"#;
+        let pack = FixedPack {
+            cards: vec![0, 7],
+            drops: vec![Drop {
+                rarity: Rarity::Epic,
+                quality: Quality::Golden,
+                average: 0.014,
+                max_gap: 142,
+                first_within: None,
+            }],
+            filler: Quality::Normal,
+            rare_share: 0.0986,
+        };
+        assert_eq!(serde_json::to_string(&pack).unwrap(), json);
+        assert_eq!(serde_json::from_str::<FixedPack>(json).unwrap(), pack);
+    }
+
+    #[test]
+    fn error_json_is_stable() {
+        for (error, json) in [
+            (
+                EngineError::InvalidRequest("no cards".to_string()),
+                r#"{"kind":"invalid-request","details":"no cards"}"#,
+            ),
+            (
+                EngineError::Unreachable { missing_copies: 2 },
+                r#"{"kind":"unreachable","details":{"missingCopies":2}}"#,
+            ),
+        ] {
+            assert_eq!(serde_json::to_string(&error).unwrap(), json);
+            assert_eq!(serde_json::from_str::<EngineError>(json).unwrap(), error);
+        }
     }
 }

@@ -8,9 +8,6 @@ const DUST: [[u64; 2]; 4] = [[5, 50], [20, 100], [100, 400], [400, 1600]];
 /// Cost of a normal and a golden copy, by rarity.
 const CRAFT: [[u64; 2]; 4] = [[40, 400], [100, 800], [400, 1600], [1600, 3200]];
 
-/// How many random cards of a reroll pool to try before searching all of it.
-const REROLL_TRIES: u32 = 16;
-
 /// The player's cards and dust during one trial.
 ///
 /// Every trial of a request starts from the same state: prepare it once with
@@ -94,12 +91,7 @@ impl Collection {
             .map(|card| u32::from(card.rarity.max_copies()))
             .sum::<u32>();
         let mut prices = [0; 8];
-        for rarity in [
-            Rarity::Common,
-            Rarity::Rare,
-            Rarity::Epic,
-            Rarity::Legendary,
-        ] {
+        for rarity in Rarity::ALL {
             let [normal, golden] = CRAFT[rarity as usize];
             prices[price_index(rarity, true)] = golden - normal;
             prices[price_index(rarity, false)] = match goal.quality {
@@ -153,9 +145,20 @@ impl Collection {
     pub fn add(&mut self, card: u32, quality: Quality, rng: &mut Rng, pool: &[u32]) {
         let card = card as usize;
         self.cards[card].gain(quality);
+        // This card is never chosen: it has an extra copy besides the new one, so
+        // it is complete.
+        let is_incomplete = |card: u32| {
+            let card = &self.cards[card as usize];
+            card.collected() < card.rarity.max_copies()
+        };
         if let Some(extra) = self.rerolled_quality(card, quality)
-            && let Some(replacement) = self.pick_incomplete(pool, rng)
+            && let Some(replacement) = rng.pick(pool, is_incomplete)
         {
+            let replacement = replacement as usize;
+            debug_assert_eq!(
+                self.cards[replacement].rarity, self.cards[card].rarity,
+                "a reroll gives a card of the same rarity"
+            );
             self.cards[card].owned[extra as usize] -= 1;
             self.cards[replacement].gain(extra);
             self.settle(replacement);
@@ -249,29 +252,6 @@ impl Collection {
             .into_iter()
             .find(|&quality| self.spare_copies(card, quality) > 0)
             .filter(|&extra| extra < arrived)
-    }
-
-    /// The card that has just arrived is never chosen: it has an extra copy
-    /// besides the new one, so it is complete.
-    fn pick_incomplete(&self, pool: &[u32], rng: &mut Rng) -> Option<usize> {
-        if pool.is_empty() {
-            return None;
-        }
-        let incomplete = |card: &usize| {
-            let card = &self.cards[*card];
-            card.collected() < card.rarity.max_copies()
-        };
-        for _ in 0..REROLL_TRIES {
-            let card = pool[rng.below(pool.len() as u32) as usize] as usize;
-            if incomplete(&card) {
-                return Some(card);
-            }
-        }
-        let candidates = || pool.iter().map(|&card| card as usize).filter(incomplete);
-        match candidates().count() as u32 {
-            0 => None,
-            count => candidates().nth(rng.below(count) as usize),
-        }
     }
 
     /// Dusts what the mode does not keep and brings the counters up to date.
@@ -957,6 +937,15 @@ mod tests {
         assert_eq!(copies(&c, 0), [0, 1, 1]);
         assert_eq!((c.dust(), copies(&c, 1)), (5, [0, 1, 0]));
         assert_eq!(copies(&c, 2), [0, 0, 0]);
+    }
+
+    #[test]
+    #[cfg(debug_assertions)]
+    #[should_panic(expected = "same rarity")]
+    fn pool_of_another_rarity_is_a_mistake() {
+        let cards = [card(Common, [2, 0, 0]), card(Rare, [0; 3])];
+        let mut c = start(&cards, &REROLL, Extras);
+        c.add(0, Golden, &mut Rng::new(1), &[1]);
     }
 
     #[test]

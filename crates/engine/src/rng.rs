@@ -1,5 +1,8 @@
 //! xoshiro256++ seeded through splitmix64.
 
+/// How many random items `pick` tries before it searches the whole list.
+const PICK_TRIES: u32 = 16;
+
 #[derive(Clone, Debug)]
 pub struct Rng {
     state: [u64; 4],
@@ -36,6 +39,25 @@ impl Rng {
             }
         }
         (product >> 32) as u32
+    }
+
+    /// An even choice among the items that are allowed, or `None` if there are
+    /// none. Takes constant time while they are a fair share of `items`.
+    pub fn pick(&mut self, items: &[u32], is_allowed: impl Fn(u32) -> bool) -> Option<u32> {
+        if items.is_empty() {
+            return None;
+        }
+        for _ in 0..PICK_TRIES {
+            let item = items[self.below(items.len() as u32) as usize];
+            if is_allowed(item) {
+                return Some(item);
+            }
+        }
+        let allowed = || items.iter().copied().filter(|&item| is_allowed(item));
+        match allowed().count() as u32 {
+            0 => None,
+            count => allowed().nth(self.below(count) as usize),
+        }
     }
 
     fn next_u64(&mut self) -> u64 {
@@ -104,6 +126,26 @@ mod tests {
             "{counts:?}"
         );
         assert_eq!(rng.below(1), 0);
+    }
+
+    #[test]
+    fn pick_is_even_among_allowed_items() {
+        let mut rng = Rng::new(4);
+        let items: Vec<u32> = (0..200).collect();
+        // Half of the items, and so few that most picks search the list.
+        for (step, count) in [(2, 100), (67, 3)] {
+            let mut counts = [0u32; 200];
+            for _ in 0..count * 10_000 {
+                let item = rng.pick(&items, |item| item % step == 0).unwrap();
+                counts[item as usize] += 1;
+            }
+            for (item, &n) in (0..).zip(&counts) {
+                let expected = if item % step == 0 { 10_000 } else { 0 };
+                assert!(n.abs_diff(expected) < 500, "{item}: {n}");
+            }
+        }
+        assert_eq!(rng.pick(&items, |_| false), None);
+        assert_eq!(rng.pick(&[], |_| true), None);
     }
 
     // With n = 3 * 2^30, taking a 32-bit draw modulo n puts half of the results
