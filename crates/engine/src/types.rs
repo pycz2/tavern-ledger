@@ -48,7 +48,8 @@ pub enum Protection {
 #[serde(rename_all = "kebab-case")]
 pub enum DustMode {
     Off,
-    /// Copies above the playable number.
+    /// Copies above the playable number, the lowest quality first. A golden or
+    /// signature goal keeps a full set of its own quality.
     Extras,
     /// Also golden and signature copies that the goal does not ask for.
     ExtrasAndPremium,
@@ -89,7 +90,8 @@ pub struct Rules {
     pub reroll: bool,
     /// A normal copy pays its craft cost towards the golden one.
     pub golden_upgrade: bool,
-    /// Signature copies give as much dust as golden ones, otherwise none.
+    /// Signature copies give as much dust as golden ones. Otherwise they cannot
+    /// be dusted at all.
     pub signature_dust: bool,
 }
 
