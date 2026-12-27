@@ -242,6 +242,7 @@ test('golden_goal_skips_useless_adventures', () => {
   // Now a normal copy pays for a part of the golden one.
   assert.deepEqual(fixed(goal, 'now'), ['NAXX']);
   assert.deepEqual(fixed({ ...goal, dust: 'off' }, 'now'), []);
+  assert.deepEqual(fixed({ ...goal, dust: 'off', collection: collection({}, 5000) }, 'now'), ['NAXX']);
 
   // In Standard the cards of an adventure can be crafted only after the purchase.
   assert.deepEqual(fixed({ version: '2014-07-22', goal: { sets: ['NAXX'], quality: 'golden' } }), ['NAXX']);

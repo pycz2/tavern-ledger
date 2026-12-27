@@ -204,27 +204,27 @@ test('calc_explains_a_goal_out_of_reach', async () => {
 
   // Dust is off, so the message does not say that it was tried.
   assert.match(hallOfFame, /Цели не достичь: 21 копию нельзя получить из этих паков\.\n/);
-  assert.match(hallOfFame, /Не получить карты из наборов: Hall of Fame \(\d+ карт\S*\)\.\n/);
+  assert.match(hallOfFame, /Недоступны карты из наборов: Hall of Fame \(\d+ карт\S*\)\.\n/);
   assert.match(hallOfFame, /Пыль выключена\. С ней цели можно достичь: --dust extras\.\n/);
   assert.doesNotMatch(hallOfFame, /других паках|другими паками/);
 
   // Gnomelia is a Legacy card, and only Wild packs give her. They do not have the cards of Standard.
   assert.match(signature, /Цели не достичь: 1 копию нельзя получить из этих паков, а именные копии нельзя создать из пыли\.\n/);
-  assert.match(signature, /Не получить карты из наборов: Legacy \(1 карта\)\.\n/);
+  assert.match(signature, /Недоступны карты из наборов: Legacy \(1 карта\)\.\n/);
   assert.match(signature, /Недостающее есть в других паках: вольные паки \(--packs wild\), золотые вольные паки \(--packs golden-wild\)\. /);
   assert.match(signature, /Но всей цели с ними не достичь\.\n/);
   assert.doesNotMatch(signature, /Пыль выключена/);
 
   // The packs of the sets have everything.
-  assert.match(standard, /Не получить карты из наборов: Whispers of the Old Gods \(\d+ карт\S*\)\.\n/);
+  assert.match(standard, /Недоступны карты из наборов: Whispers of the Old Gods \(\d+ карт\S*\)\.\n/);
   assert.match(standard, /С ней цели можно достичь: --dust extras\./);
   assert.match(standard, /Цели можно достичь с другими паками: паки дополнений \(--packs expansion\)[,.]/);
 
   // Neither packs nor dust give the cards of an adventure in Standard.
   assert.match(adventure, /Цели не достичь: \d+ копи\S+ нельзя ни получить из этих паков, ни создать из пыли\.\n/);
-  assert.match(adventure, /Не получить карты из наборов: Curse of Naxxramas \(30 карт\)\.\n/);
+  assert.match(adventure, /Недоступны карты из наборов: Curse of Naxxramas \(30 карт\)\.\n/);
 
-  assert.match(wild, /Не получить карты из наборов: Reign of the Black Empire \(\d+ карт\S*\)\.\n/);
+  assert.match(wild, /Недоступны карты из наборов: Reign of the Black Empire \(\d+ карт\S*\)\.\n/);
   assert.match(wild, /Пыль выключена, но и с ней цели не достичь\.\n/);
 });
 

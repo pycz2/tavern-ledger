@@ -92,7 +92,7 @@ export function describeUnreachable(
   const setOf = new Map(cardsAt(data, momentOf(data, s.version, when)!.version).map(({ id, set }) => [id, set]));
   const sets = [...Map.groupBy(cards, (id) => setOf.get(id)!)]
     .map(([set, { length }]) => `${setNames[set]} (${count(length, 'карта', 'карты', 'карт')})`);
-  if (sets.length > 0) lines.push(`Не получить карты из наборов: ${sets.join(', ')}.`);
+  if (sets.length > 0) lines.push(`Недоступны карты из наборов: ${sets.join(', ')}.`);
 
   if (ways.dustHelps !== null) {
     lines.push(ways.dustHelps

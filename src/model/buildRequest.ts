@@ -326,7 +326,7 @@ function buyWholeSets(data: Data, s: Settings, date: string, rules: EngineRules,
     if (isReached()) break;
     const { set, what, cards } = wholeSet;
     const helps = cards.some((entry) => entry.inGoal && missing(entry) > 0
-      && entry.owned[0] < usefulCopies(entry, set, quality, s.dust, rules, date));
+      && entry.owned[0] < usefulCopies(entry, set, s, rules, date));
     if (!helps || !isOnSale(data, { set: set.id, what }, date)) continue;
     for (const entry of cards) entry.owned[0] = Math.max(entry.owned[0], playset(entry.span));
     bought.push(wholeSet);
@@ -347,12 +347,11 @@ function wholeSetsOf(data: Data, { buyAdventures, buyMiniSets }: Settings, entri
 }
 
 /** How many normal copies of a card help with the goal. A whole set brings no other copies. */
-function usefulCopies(
-  { span }: Entry, set: SetInfo, quality: Quality, dust: DustMode, rules: EngineRules, date: string,
-): number {
-  if (quality === 'normal') return playset(span);
+function usefulCopies({ span }: Entry, set: SetInfo, s: Settings, rules: EngineRules, date: string): number {
+  if (s.goal.quality === 'any') return playset(span);
   // Normal copies help only to craft golden ones. Nobody can craft a signature copy.
-  if (quality === 'signature' || dust === 'off') return 0;
+  const hasDust = s.dust !== 'off' || (s.collection !== null && s.collection.dust > 0);
+  if (s.goal.quality === 'signature' || !hasDust) return 0;
   if (rules.goldenUpgrade) return playset(span);
   return isUnlockedByPurchase(set, date) ? 1 : 0;
 }

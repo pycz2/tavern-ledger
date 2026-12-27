@@ -8,8 +8,8 @@ const QUALITIES: Quality[] = ['normal', 'golden', 'signature'];
 
 /**
  * Numbers of the goal cards that the player misses and that neither the packs on sale nor dust can give. Free packs
- * do not count, because there may be too few of them. Whether the goal can be reached without these cards is for the
- * engine to say: it depends on the percent.
+ * do not count, because there may be too few of them. Neither does the dust that the player has from the start, if
+ * dust is off. Whether the goal can be reached without these cards is for the engine to say: it depends on the percent.
  */
 export function cardsOutOfReach({ request, cardIds }: Built): number[] {
   const { cards, packs, rules, goal, dust } = request;
