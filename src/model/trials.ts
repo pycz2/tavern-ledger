@@ -1,6 +1,6 @@
 // Splits a series of trials into parts that several threads can run, and joins their answers.
 
-import type { Batch, EngineError } from './engine.ts';
+import type { Batch, EngineError, Journal } from './engine.ts';
 
 export interface TrialPart {
   trials: number;
@@ -22,6 +22,13 @@ export function splitTrials(trials: number, seed: bigint, mostParts: number): Tr
     // The engine takes 64 bits, and after the last number comes 0.
     seed: BigInt.asUintN(64, seed + BigInt(i * size)),
   }));
+}
+
+/** The answer of the engine about one trial. */
+export function readJournal(text: string): Journal {
+  const answer: Journal | { error: EngineError } = JSON.parse(text);
+  if ('error' in answer) throw new Error(`no account of the trial: ${JSON.stringify(answer.error)}`);
+  return answer;
 }
 
 /** `answers` are the parts as the engine wrote them, in the order of their trials. */

@@ -1,8 +1,10 @@
-// The course of one calculation: a quick answer for both sides first, then the exact one, then what else could be done.
+// The course of one calculation: a quick answer for both sides first, then the exact one, then how it came about and
+// what else could be done.
 
 import { runGoal, type WaysOut, waysOut, withoutWholeSets } from '../../model/alternatives.ts';
 import { type Built, buildRequest, type Settings } from '../../model/buildRequest.ts';
-import type { Batch } from '../../model/engine.ts';
+import type { Batch, Journal } from '../../model/engine.ts';
+import { typicalSeed } from '../../model/method.ts';
 import type { EngineRunner } from '../../model/runner.ts';
 import type { Data } from '../../model/types.ts';
 import { cardsOutOfReach } from '../../model/unreachable.ts';
@@ -22,8 +24,12 @@ export type SideState =
   /**
    * `batches` have `trials` trials together. `alternative` is the same goal without whole sets, or `unreachable` if
    * nothing else has all the cards. It is null while it is not there yet and if there is nothing to compare.
+   * `journal` is the account of a trial with a median number of packs, null until all trials are there.
    */
-  | { kind: 'answer'; built: Built; batches: Batch[]; trials: number; alternative: Alternative | 'unreachable' | null };
+  | {
+    kind: 'answer'; built: Built; batches: Batch[]; trials: number;
+    alternative: Alternative | 'unreachable' | null; journal: Journal | null;
+  };
 
 export type Alternative = { built: Built; batches: Batch[] };
 
@@ -95,7 +101,7 @@ async function run(
       if (built.kind === 'pack-not-available') return { kind: 'missing-packs' };
       throw new Error(`no request for these settings: ${built.kind}`);
     }
-    return moreTrials({ kind: 'answer', built, batches: [], trials: 0, alternative: null }, FIRST_TRIALS);
+    return moreTrials({ kind: 'answer', built, batches: [], trials: 0, alternative: null, journal: null }, FIRST_TRIALS);
   }
 
   /** The next trials of the same series. Even the last of them can show that the goal is not always in reach. */
@@ -114,6 +120,13 @@ async function run(
     show(when, { ...side, ways: await waysOut(data, runner, settings, when, side.cards, signal) });
   }
 
+  async function account(when: When) {
+    const side = sides[when];
+    if (side.kind !== 'answer') return;
+    const seed = typicalSeed(side.batches, FIRST_SEED);
+    show(when, { ...side, journal: await runner.explain(side.built.request, seed, signal) });
+  }
+
   /** For a part of the cards packs alone can be cheaper than whole sets. */
   async function compare(when: When) {
     const side = sides[when];
@@ -127,6 +140,7 @@ async function run(
     await untilVisible(signal);
     await refine(when);
   }
+  for (const when of whens) await account(when);
   for (const when of whens) {
     await untilVisible(signal);
     await compare(when);

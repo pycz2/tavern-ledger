@@ -3,10 +3,9 @@
 import { t } from '../i18n/index.ts';
 import { LOCALES } from '../i18n/locales.ts';
 import { withoutIsolates } from '../i18n/words.ts';
+import { REPOSITORY } from './repository.ts';
 import { locale } from './state/preferences.ts';
 import { pageLink } from './state/settings.ts';
-
-const REPOSITORY = 'https://github.com/pycz2/tavern-ledger';
 
 export function Footer() {
   const {

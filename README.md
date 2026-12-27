@@ -39,6 +39,12 @@ The same answers come from the command line:
 node tools/calc.ts --version 2017-08-10 --sets ICECROWN
 ```
 
+Or take the settings from a page of the site. The numbers are the same as on the page:
+
+```sh
+node tools/calc.ts --link 'https://pycz2.github.io/tavern-ledger/#v=2017-08-10&sets=ICECROWN'
+```
+
 | Command | What it does |
 |---|---|
 | `npm test` | checks of the data, the model and the engine |

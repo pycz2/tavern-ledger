@@ -34,7 +34,7 @@ function build(changes: Partial<Settings> = {}): Built {
 /** Gives the same answer to every request and remembers what it was asked. */
 function fakeRunner(answer: Batch[] | EngineError) {
   const calls: Parameters<EngineRunner['run']>[] = [];
-  const runner: EngineRunner = {
+  const runner: Pick<EngineRunner, 'run'> = {
     run: async (...args) => {
       calls.push(args);
       return answer;

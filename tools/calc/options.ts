@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { parseArgs } from 'node:util';
 
+import { fromLink } from '../../src/app/state/link.ts';
 import { type Collection, MOST_EXTRA_PACKS, type Settings } from '../../src/model/buildRequest.ts';
 import { readCollection } from '../../src/model/collection.ts';
 import type { Data, PackType } from '../../src/model/types.ts';
@@ -33,8 +34,11 @@ const MOST_SEED = 2n ** 64n - 1n;
 const FLAGS = ['no-adventures', 'no-mini-sets', 'core', 'help'] as const;
 const WITH_VALUE = [
   'version', 'sets', 'rarities', 'classes', 'quality', 'percent', 'packs', 'class', 'extra', 'dust', 'collection',
-  'currencies', 'confidence', 'trials', 'seed', 'threads',
+  'currencies', 'confidence', 'trials', 'seed', 'threads', 'link',
 ] as const;
+
+/** A link says nothing about these, so they can stand beside it. The confidence of the link gives way to the option. */
+const BESIDE_LINK = ['link', 'collection', 'confidence', 'trials', 'seed', 'threads'];
 
 type Values = Partial<Record<(typeof WITH_VALUE)[number], string> & Record<(typeof FLAGS)[number], true>>;
 
@@ -46,6 +50,20 @@ export function parseOptions(args: string[], data: Data): Options | null {
   const text = (name: (typeof WITH_VALUE)[number], byDefault: string) => values[name] ?? byDefault;
   const whole = (name: (typeof WITH_VALUE)[number], byDefault: string, least: bigint, most: bigint) =>
     wholeNumber(`--${name}`, text(name, byDefault), least, most);
+
+  const run = (confidence: number) => ({
+    confidence: Number(whole('confidence', String(confidence), 1n, 99n)),
+    trials: Number(whole('trials', '10000', 1n, MOST_TRIALS)),
+    seed: whole('seed', '1', 0n, MOST_SEED),
+    threads: Number(whole('threads', String(availableParallelism()), 1n, MOST_THREADS)),
+  });
+  const ownCards = values.collection === undefined ? null : collection(values.collection);
+  if (values.link !== undefined) {
+    const other = Object.keys(values).find((name) => !BESIDE_LINK.includes(name));
+    if (other) throw new OptionError(`--${other}: в ссылке уже есть все настройки, вместе с --link этот параметр не работает.`);
+    const { settings, confidence } = readLink(values.link, data);
+    return { settings: { ...settings, collection: ownCards }, ...run(confidence) };
+  }
 
   const mainPack = oneOf('--packs', text('packs', 'expansion'), packTypeNames) as PackType;
   if (values.class !== undefined && mainPack !== 'class') {
@@ -70,14 +88,22 @@ export function parseOptions(args: string[], data: Data): Options | null {
       buyAdventures: !values['no-adventures'],
       buyMiniSets: !values['no-mini-sets'],
       countCore: values.core ?? false,
-      collection: values.collection === undefined ? null : collection(values.collection),
+      collection: ownCards,
       currencies: listOf('--currencies', text('currencies', 'gold,USD,runestones'), currencyNames),
     },
-    confidence: Number(whole('confidence', '90', 1n, 99n)),
-    trials: Number(whole('trials', '10000', 1n, MOST_TRIALS)),
-    seed: whole('seed', '1', 0n, MOST_SEED),
-    threads: Number(whole('threads', String(availableParallelism()), 1n, MOST_THREADS)),
+    ...run(90),
   };
+}
+
+/** The address of a page of the site, or only the part after `#`. */
+function readLink(link: string, data: Data): Pick<Options, 'settings' | 'confidence'> {
+  const start = link.indexOf('#');
+  // The page with the usual settings has nothing after its address.
+  if (start < 0 && !URL.canParse(link)) throw new OptionError(`--link: нужен адрес страницы сайта, а не «${link}».`);
+  const { ignored, ...found } = fromLink(data, start < 0 ? '' : link.slice(start));
+  // The site would take the usual values here. A person who repeats a calculation has to know it.
+  if (ignored.length > 0) throw new OptionError(`--link: в ссылке не удалось прочитать: ${ignored.join(', ')}.`);
+  return found;
 }
 
 function read(args: string[]): Values {
@@ -197,6 +223,8 @@ export function help(data: Data): string {
 
 Пример: node tools/calc.ts --version 2017-08-10 --sets ICECROWN --percent 100 --dust extras
 
+То же, что на странице сайта: node tools/calc.ts --link 'АДРЕС СТРАНИЦЫ'
+
 Цель
   --version ДАТА       версия игры, список ниже. Без параметра последняя
   --sets НАБОРЫ        all - все, standard - Стандарт на эту дату, или коды через запятую. Без параметра all
@@ -217,6 +245,7 @@ export function help(data: Data): string {
   --currencies СПИСОК  валюты через запятую. Без параметра gold,USD,runestones
 
 Расчёт
+  --link АДРЕС         взять все настройки из ссылки на страницу сайта. Адрес нужно взять в кавычки
   --confidence ЧИСЛО   вероятность в процентах, от 1 до 99. Без параметра 90
   --trials ЧИСЛО       сколько раз повторить открытие паков, до 1 000 000. Без параметра 10 000
   --seed ЧИСЛО         начальное число для случайных чисел. С одним и тем же числом ответ не меняется. Без параметра 1

@@ -16,7 +16,7 @@ async function open(page: Page, hash: string) {
 
 /** The table under the chart, for example `90% | 342 packs | 323 packs`. */
 async function table(page: Page): Promise<string[]> {
-  await page.getByText('The same as a table').click();
+  await page.locator('.distribution').getByText('The same as a table').click();
   return page.locator('.distribution tr').evaluateAll((rows) => rows.map((row) =>
     [...row.children].map((cell) => cell.textContent.trim()).join(' | ')));
 }

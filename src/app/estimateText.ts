@@ -35,7 +35,7 @@ export function estimateText(key: string, data: Data, names: GameNames, t: Messa
 }
 
 /** Most tables are for one type of packs. */
-function dropTable(name: keyof RuleSet['drops'], { packTypes, sources: { estimates } }: Messages): string {
+export function dropTable(name: keyof RuleSet['drops'], { packTypes, sources: { estimates } }: Messages): string {
   return name === 'normal' || name === 'golden-expansion' ? estimates.dropTables[name] : packTypes[name];
 }
 

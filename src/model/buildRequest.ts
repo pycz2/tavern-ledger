@@ -78,6 +78,8 @@ export interface Built {
   onlyDust: boolean;
   /** What the player buys whole, apart from the packs. `prices` are by currency, the numbers as in `Bundle.price`. */
   fixed: { set: string; what: 'adventure' | 'mini-set'; prices: Record<string, number | NoPrice> }[];
+  /** For each card of `request.cards` how many of its normal copies come with these purchases. */
+  boughtCopies: number[];
   /**
    * For each currency why some of the packs to buy have no price, null if all of them have one. This is the reason
    * for a null in `Summary.costs`. If some packs are not sold and others have an unknown price, it is `not-sold`.
@@ -110,6 +112,8 @@ interface Entry {
   isCollected: boolean;
   owned: EngineCard['owned'];
   locked: number;
+  /** How many of the normal copies in `owned` come with a whole set. */
+  bought: number;
 }
 
 /** What the shop may sell whole. */
@@ -228,6 +232,7 @@ export function buildRequest(data: Data, s: Settings, when: 'then' | 'now'): Bui
     packIds: offers.map(({ pack }) => pack.id),
     onlyDust: !offers.some(({ forSale, slots }) => forSale && slots.flat().some(helps)),
     fixed,
+    boughtCopies: listed.map(({ bought }) => bought),
     unpricedPacks: Object.fromEntries(s.currencies.map((currency, i) => [currency, missingPrice(packPrices[i])])),
     estimates: [...estimates],
     skippedCards: countSkipped(data, s.collection, entries),
@@ -295,6 +300,7 @@ function cardEntries(data: Data, s: Settings, { version, date }: Moment, goal: S
       isCollected: normal - giftNormal + golden - giftGolden + diamond + signed > 0,
       owned: [limited(normal - giftNormal), limited(golden - giftGolden), limited(signed)],
       locked: canLock ? limited(diamond + giftNormal + giftGolden + free) : 0,
+      bought: 0,
     };
   });
 }
@@ -332,7 +338,10 @@ function buyWholeSets(data: Data, s: Settings, date: string, rules: EngineRules,
     const helps = cards.some((entry) => entry.inGoal && missing(entry) > 0
       && entry.owned[0] < usefulCopies(entry, set, s, rules, date));
     if (!helps || !isOnSale(data, { set: set.id, what }, date)) continue;
-    for (const entry of cards) entry.owned[0] = Math.max(entry.owned[0], playset(entry.span));
+    for (const entry of cards) {
+      entry.bought = Math.max(playset(entry.span) - entry.owned[0], 0);
+      entry.owned[0] += entry.bought;
+    }
     bought.push(wholeSet);
   }
   return bought;

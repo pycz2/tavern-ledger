@@ -8,6 +8,11 @@ const DUST: [[u64; 2]; 4] = [[5, 50], [20, 100], [100, 400], [400, 1600]];
 /// Cost of a normal and a golden copy, by rarity.
 const CRAFT: [[u64; 2]; 4] = [[40, 400], [100, 800], [400, 1600], [1600, 3200]];
 
+/// Dust for one copy.
+pub(crate) fn dust_value(rarity: Rarity, quality: Quality) -> u64 {
+    DUST[rarity as usize][usize::from(quality != Quality::Normal)]
+}
+
 /// The player's cards and dust during one trial.
 ///
 /// Every trial of a request starts from the same state: prepare it once with
@@ -115,12 +120,7 @@ impl Holding {
     /// Takes copies away and returns the dust for them.
     fn turn_to_dust(&mut self, quality: Quality, copies: u8) -> u64 {
         self.owned[quality as usize] -= copies;
-        let [normal, golden] = DUST[self.rarity as usize];
-        let value = match quality {
-            Quality::Normal => normal,
-            Quality::Golden | Quality::Signature => golden,
-        };
-        u64::from(copies) * value
+        u64::from(copies) * dust_value(self.rarity, quality)
     }
 }
 
@@ -428,6 +428,21 @@ impl Collection {
             needed -= crafted;
         }
         (needed == 0).then_some(cost)
+    }
+
+    /// What `craft_cost` pays for, by `Rarity`: copies at the full price, and
+    /// upgrades of normal copies.
+    pub(crate) fn crafted_copies(&self) -> [[u32; 2]; 4] {
+        let mut needed = self.missing_copies();
+        let mut copies = [[0; 2]; 4];
+        for rarity in Rarity::ALL {
+            for upgrade in [true, false] {
+                let crafted = needed.min(self.craftable[price_index(rarity, upgrade)]);
+                copies[rarity as usize][usize::from(upgrade)] = crafted;
+                needed -= crafted;
+            }
+        }
+        copies
     }
 
     /// The goal is met, or the dust is enough to craft the rest.

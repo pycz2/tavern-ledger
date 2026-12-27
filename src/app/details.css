@@ -1,14 +1,8 @@
-/* The sheet under the pages: what to buy on one half, and why the numbers are what they are on the other. */
+/* The sheet under the pages: what to buy, how the answer came about, and where the numbers come from. */
 
 .details {
   display: grid;
-  gap: calc(2 * var(--line)) 4rem;
-}
-
-@container page (width >= 56rem) {
-  .details {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  gap: calc(2 * var(--line));
 }
 
 /* There is no answer yet, or the goal is out of reach. */
@@ -16,8 +10,24 @@
   display: none;
 }
 
+/* The plan and the whole sets stand side by side where there is room for both. */
 .details-to-buy {
+  display: grid;
+  gap: 0 4rem;
+}
+
+.details-to-buy > .section {
   container: to-buy / inline-size;
+}
+
+@container page (width >= 56rem) {
+  .details-to-buy:has(> .section + .section) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .details-to-buy > .section {
+    padding-block-end: 0;
+  }
 }
 
 /* Plan: a bar for each side stands on the line like the words beside it. */

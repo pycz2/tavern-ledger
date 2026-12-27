@@ -8,14 +8,16 @@ use crate::drops::Averages;
 use crate::market::Market;
 use crate::opening::Opener;
 use crate::rng::{Rng, splitmix64};
-use crate::types::{Batch, Card, EngineError, PackContent, PackKind, Request, Rules, invalid};
+use crate::types::{
+    Batch, Card, EngineError, PackContent, PackKind, Quality, Request, Rules, invalid,
+};
 
 /// A goal that needs more cards than this from bought packs is out of reach. This
 /// ends a trial that waits for something with next to no chance, such as a rare card
 /// with a `rare_share` of 1e-12. The hardest real goal, all golden cards of all sets
 /// without dust, takes about a million cards with full protection, and up to about
 /// 2.9 million with the other two modes.
-const MOST_CARDS: usize = 20_000_000;
+pub(crate) const MOST_CARDS: usize = 20_000_000;
 
 /// More gift packs of one kind than this are a mistake in the request.
 const MOST_GIFTS: u32 = 100_000;
@@ -54,36 +56,27 @@ fn run_with_limit(
         costs: vec![Vec::new(); req.prices.len()],
     };
     let mut pricing = Pricing::new(&req.prices);
-    // The packs that the trial bought, of each kind.
     let mut bought_by_kind = vec![0; req.packs.len()];
-    for trial in 0..trials {
-        let mut rng = Rng::new(splitmix64(seed.wrapping_add(u64::from(trial))));
+    for i in 0..trials {
+        let seed = seed.wrapping_add(u64::from(i));
         let mut c = start.clone();
-        openers.iter_mut().for_each(PackOpener::reset);
-        choice.reset();
-        bought_by_kind.fill(0);
-
-        for (i, kind) in req.packs.iter().enumerate() {
-            for _ in 0..kind.gift {
-                openers[i].open(&mut c, &req.rules, &mut rng);
-                batch.by_kind[i] += 1;
-            }
-        }
-        let mut cards = 0;
-        while !c.is_done() {
-            if cards >= most_cards {
-                let missing_copies = c.missing_after_dust();
-                return Err(EngineError::Unreachable { missing_copies });
-            }
-            choice.update(&mut c);
-            // A gift or a reroll can take the goal out of reach after all.
-            let Some(kind) = choice.next(&c) else {
-                let missing_copies = choice.out_of_reach(&c);
-                return Err(EngineError::Unreachable { missing_copies });
-            };
-            cards += openers[kind].open(&mut c, &req.rules, &mut rng);
-            batch.by_kind[kind] += 1;
-            bought_by_kind[kind] += 1;
+        let parts = (&mut openers[..], &mut choice);
+        run_trial(
+            req,
+            parts,
+            &mut c,
+            seed,
+            most_cards,
+            &mut bought_by_kind,
+            &mut (),
+        )?;
+        for ((opened, kind), bought) in batch
+            .by_kind
+            .iter_mut()
+            .zip(&req.packs)
+            .zip(&bought_by_kind)
+        {
+            *opened += u64::from(kind.gift) + u64::from(*bought);
         }
         batch.packs.push(bought_by_kind.iter().sum());
         for (currency, costs) in batch.costs.iter_mut().enumerate() {
@@ -93,9 +86,60 @@ fn run_with_limit(
     Ok(batch)
 }
 
+/// Sees every pack of a trial. `()` sees nothing and costs nothing.
+pub(crate) trait Observer {
+    /// `c` already has the cards of the pack.
+    fn opened(&mut self, cards: &[(u32, Quality)], c: &Collection);
+}
+
+impl Observer for () {
+    fn opened(&mut self, _: &[(u32, Quality)], _: &Collection) {}
+}
+
+/// One trial. `c` is the collection of its start and then of its end, before the
+/// player crafts what is missing. `bought_by_kind` gets the bought packs.
+pub(crate) fn run_trial(
+    req: &Request,
+    (openers, choice): (&mut [PackOpener], &mut Choice),
+    c: &mut Collection,
+    seed: u64,
+    most_cards: usize,
+    bought_by_kind: &mut [u32],
+    observer: &mut impl Observer,
+) -> Result<(), EngineError> {
+    let mut rng = Rng::new(splitmix64(seed));
+    openers.iter_mut().for_each(PackOpener::reset);
+    choice.reset();
+    bought_by_kind.fill(0);
+
+    for (opener, kind) in openers.iter_mut().zip(&req.packs) {
+        for _ in 0..kind.gift {
+            opener.open(c, &req.rules, &mut rng, observer);
+        }
+    }
+    let mut cards = 0;
+    while !c.is_done() {
+        if cards >= most_cards {
+            let missing_copies = c.missing_after_dust();
+            return Err(EngineError::Unreachable { missing_copies });
+        }
+        choice.update(c);
+        // A gift or a reroll can take the goal out of reach after all.
+        let Some(kind) = choice.next(c) else {
+            let missing_copies = choice.out_of_reach(c);
+            return Err(EngineError::Unreachable { missing_copies });
+        };
+        cards += openers[kind].open(c, &req.rules, &mut rng, observer);
+        bought_by_kind[kind] += 1;
+    }
+    Ok(())
+}
+
 /// Checks the request and returns what every trial starts with. An error if the
 /// packs on sale may never reach the goal.
-fn prepare(req: &Request) -> Result<(Vec<PackOpener>, Collection, Choice<'_>), EngineError> {
+pub(crate) fn prepare(
+    req: &Request,
+) -> Result<(Vec<PackOpener>, Collection, Choice<'_>), EngineError> {
     check(req)?;
     let mut openers = Vec::new();
     for (i, kind) in req.packs.iter().enumerate() {
@@ -181,10 +225,26 @@ impl PackOpener {
     }
 
     /// Adds the cards of a pack to the collection and returns their number.
-    pub(crate) fn open(&mut self, c: &mut Collection, rules: &Rules, rng: &mut Rng) -> usize {
+    // Without it the trials with a journal, which open packs too, make `run` 2% slower.
+    #[inline(always)]
+    pub(crate) fn open(
+        &mut self,
+        c: &mut Collection,
+        rules: &Rules,
+        rng: &mut Rng,
+        observer: &mut impl Observer,
+    ) -> usize {
         match self {
-            PackOpener::Fixed(opener) => opener.open(c, rules, rng).len(),
-            PackOpener::CatchUp(opener) => opener.open(c, rules, rng).len(),
+            PackOpener::Fixed(opener) => {
+                let cards = opener.open(c, rules, rng);
+                observer.opened(&cards, c);
+                cards.len()
+            }
+            PackOpener::CatchUp(opener) => {
+                let cards = opener.open(c, rules, rng);
+                observer.opened(&cards, c);
+                cards.len()
+            }
         }
     }
 }
@@ -464,7 +524,7 @@ mod tests {
             let mut opened = 0;
             while !c.is_done() {
                 let kind = opened % openers.len();
-                openers[kind].open(&mut c, &req.rules, &mut rng);
+                openers[kind].open(&mut c, &req.rules, &mut rng, &mut ());
                 opened += 1;
             }
             packs.push(opened as u32);
@@ -1670,7 +1730,7 @@ mod tests {
                 return;
             }
             for opener in &mut openers {
-                opener.open(&mut c, rules, &mut rng);
+                opener.open(&mut c, rules, &mut rng, &mut ());
                 assert!(!c.is_done(), "{req:?}");
             }
             is_as_close = !is_exact || missing_after_crafting(&c, cards) == missing_copies;

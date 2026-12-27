@@ -1,6 +1,6 @@
 // How many packs the players need: a chart with one row for each side, and the probability that the answer has.
 
-import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks';
+import { useId, useMemo, useRef, useState } from 'preact/hooks';
 
 import { formatNumber, formatPercent, t } from '../i18n/index.ts';
 import { sortedPacks } from '../model/summary.ts';
@@ -14,6 +14,7 @@ import { Disclosure } from './ui/Disclosure.tsx';
 import { classes } from './ui/root.ts';
 import { Section } from './ui/Section.tsx';
 import { Slider } from './ui/Slider.tsx';
+import { useSize } from './ui/useSize.ts';
 
 /** In pixels. A column takes a place between these two, its gap included. */
 const LEAST_SLOT = 8;
@@ -74,13 +75,7 @@ export function Distribution({ data }: { data: Data }) {
 function Chart({ sides, isNamed }: { sides: AnsweredSide[]; isNamed: boolean }) {
   const { chart, packs: packsText } = t.value;
   const bars = useRef<HTMLDivElement>(null);
-  const [{ width, height }, setSize] = useState({ width: 0, height: 0 });
-  useEffect(() => {
-    const element = bars.current!;
-    const observer = new ResizeObserver(() => setSize({ width: element.clientWidth, height: element.clientHeight }));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
+  const { width, height } = useSize(bars);
 
   const series = sides.map(({ state }) => sortedPacks(state.batches));
   const { from, step, rows } = useMemo(

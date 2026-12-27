@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { type Calculation, calculate, type SideState } from '../src/app/calc/calculation.ts';
 import { defaultSettings } from '../src/app/state/link.ts';
 import type { Settings } from '../src/model/buildRequest.ts';
-import type { Batch, EngineError, EngineRequest } from '../src/model/engine.ts';
+import type { Batch, EngineError, EngineRequest, Journal } from '../src/model/engine.ts';
 import type { EngineRunner } from '../src/model/runner.ts';
 import { loadData } from '../tools/data/load.ts';
 
@@ -32,13 +32,19 @@ function seeds({ request, trials, seed }: Call): Batch[] {
 
 function fakeRunner(answer: (call: Call, index: number) => Answer | Promise<Answer> = seeds) {
   const calls: Call[] = [];
+  /** The seeds of the trials that the page wants an account of. */
+  const accounts: bigint[] = [];
   const runner: EngineRunner = {
     run: async (request, trials, seed, signal) => {
       const call = { request, trials, seed, signal };
       return answer(call, calls.push(call) - 1);
     },
+    explain: async (_, seed) => {
+      accounts.push(seed);
+      return { bought: [Number(seed)] } as Journal;
+    },
   };
-  return { runner, calls };
+  return { runner, calls, accounts };
 }
 
 /** All updates until the end of the calculation. */
@@ -70,15 +76,23 @@ function silenceErrors(t: TestContext) {
 }
 
 test('first_answer_then_refined', async () => {
-  const { runner, calls } = fakeRunner();
+  const { runner, calls, accounts } = fakeRunner();
   const updates = await updatesOf(frozenThrone, runner);
-  assert.deepEqual(updates.map(({ status, then, now }) => [status, trialsOf(then), trialsOf(now)]), [
-    ['running', 1000, 'waiting'],
-    ['running', 1000, 1000],
-    ['running', 10_000, 1000],
-    ['running', 10_000, 10_000],
-    ['done', 10_000, 10_000],
+  const hasJournal = (side: SideState) => side.kind === 'answer' && side.journal !== null;
+  const progress = updates.map(({ status, then, now }) =>
+    [status, trialsOf(then), trialsOf(now), hasJournal(then), hasJournal(now)]);
+  assert.deepEqual(progress, [
+    ['running', 1000, 'waiting', false, false],
+    ['running', 1000, 1000, false, false],
+    ['running', 10_000, 1000, false, false],
+    // The account of a trial comes after the exact numbers of both sides, so nobody waits for it.
+    ['running', 10_000, 10_000, false, false],
+    ['running', 10_000, 10_000, true, false],
+    ['running', 10_000, 10_000, true, true],
+    ['done', 10_000, 10_000, true, true],
   ]);
+  // Here the packs of a trial are its seed, so this is the median.
+  assert.deepEqual(accounts, [5000n, 5000n]);
   assert.deepEqual(calls.map(({ trials, seed }) => [trials, seed]), [[1000, 1n], [1000, 1n], [9000, 1001n], [9000, 1001n]]);
 
   const { same, emptyGoal, then, now } = updates.at(-1)!;
@@ -144,7 +158,7 @@ test('same_request_runs_once', async () => {
     assert.ok(same);
     assert.equal(now, then);
   }
-  assert.deepEqual(updates.map(({ then }) => trialsOf(then)), [1000, 10_000, 10_000]);
+  assert.deepEqual(updates.map(({ then }) => trialsOf(then)), [1000, 10_000, 10_000, 10_000]);
 
   // Nothing has changed for this set since May 2025.
   const older = fakeRunner();

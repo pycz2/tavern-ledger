@@ -1,8 +1,8 @@
 // Runs the engine in several web workers. Their number does not change the answer.
 
-import type { Batch, EngineError, EngineRequest } from '../../model/engine.ts';
+import type { Batch, EngineError, EngineRequest, Journal } from '../../model/engine.ts';
 import type { EngineRunner } from '../../model/runner.ts';
-import { joinParts, splitTrials } from '../../model/trials.ts';
+import { joinParts, readJournal, splitTrials } from '../../model/trials.ts';
 import type { Task } from './engine.worker.ts';
 
 interface Job {
@@ -42,6 +42,12 @@ export class WorkerPool implements EngineRunner {
     // the threads are soon free for the next one.
     const parts = splitTrials(trials, seed, Infinity).map((part) => ({ request: text, ...part }));
     return joinParts(await this.#do(parts, signal));
+  }
+
+  async explain(request: EngineRequest, seed: bigint, signal?: AbortSignal): Promise<Journal> {
+    signal?.throwIfAborted();
+    const [answer] = await this.#do([{ request: JSON.stringify(request), trials: null, seed }], signal);
+    return readJournal(answer);
   }
 
   close(): void {

@@ -1,6 +1,6 @@
 // One thread of a calculation: it answers one task after another. An error here ends the thread for the pool.
 
-import { initSync, run } from '../../../crates/engine-wasm/pkg/engine_wasm.js';
+import { explain, initSync, run } from '../../../crates/engine-wasm/pkg/engine_wasm.js';
 
 export interface Task {
   /**
@@ -10,13 +10,14 @@ export interface Task {
   engine?: ArrayBuffer;
   /** An `EngineRequest` as JSON. */
   request: string;
-  trials: number;
+  /** Null asks for the account of the one trial with this seed. */
+  trials: number | null;
   seed: bigint;
 }
 
 self.onmessage = ({ data: { engine, request, trials, seed } }: MessageEvent<Task>) => {
   if (engine) initSync({ module: engine });
-  self.postMessage(run(request, trials, seed));
+  self.postMessage(trials === null ? explain(request, seed) : run(request, trials, seed));
 };
 
 self.onmessageerror = () => {
