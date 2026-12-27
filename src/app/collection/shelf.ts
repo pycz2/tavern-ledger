@@ -28,9 +28,12 @@ export function setsOfGoal(data: Data, { version, goal }: Settings, shelf: Map<s
   return new Set([...shelf].filter(([, ofSet]) => ofSet.some(({ id }) => cards.has(id))).map(([set]) => set));
 }
 
-/** Without what people leave out when they type: accents, the dots of ё, capital letters and the kind of apostrophe. */
+/**
+ * Without what people leave out when they type: accents, the dots of ё, Arabic vowel signs, capital letters and
+ * the kind of apostrophe. The marks of Japanese, Thai and Hindi stay: they make another letter, as ド and ト show.
+ */
 function plain(text: string): string {
-  return text.normalize('NFD').replace(/\p{M}/gu, '').replace(/[’ʼ`]/g, "'").toLowerCase().trim();
+  return text.normalize('NFD').replace(/[\u0300-\u036f\u064b-\u065f]/g, '').replace(/[’ʼ`]/g, "'").toLowerCase().trim();
 }
 
 /** The cards with the text in their names. A name that begins with it comes first. */

@@ -8,8 +8,10 @@ import { find, setsOfGoal, shelfOf, sorted } from '../src/app/collection/shelf.t
 import { defaultSettings } from '../src/app/state/link.ts';
 import { loadData } from '../tools/data/load.ts';
 import enCards from '../data/names/cards-en.json' with { type: 'json' };
+import jaCards from '../data/names/cards-ja.json' with { type: 'json' };
 import ruCards from '../data/names/cards-ru.json' with { type: 'json' };
 import enNames from '../data/names/en.json' with { type: 'json' };
+import jaNames from '../data/names/ja.json' with { type: 'json' };
 import ruNames from '../data/names/ru.json' with { type: 'json' };
 
 const data = loadData(fileURLToPath(new URL('../data/', import.meta.url)));
@@ -30,6 +32,13 @@ test('cards_are_found_by_a_part_of_the_name', () => {
   assert.deepEqual(find('frozen thr', shelf, null, enNames), { sets: ['ICECROWN'], cards: [] });
   // The game writes no ё.
   assert.ok(find('тёмн', shelf, ruCards, ruNames).cards.length > 0);
+});
+
+test('a_mark_that_makes_another_letter_counts', () => {
+  const japanese: Record<number, string> = jaCards;
+  const found = find('ド', shelf, japanese, jaNames).cards.map(({ id }) => japanese[id]);
+  assert.ok(found.length > 0);
+  assert.deepEqual(found.filter((name) => !name.normalize('NFC').includes('ド')), []);
 });
 
 test('cards_stand_as_in_the_game', () => {
