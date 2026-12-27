@@ -46,7 +46,7 @@ function Numbers({ state: { built, batches, trials } }: { state: AnsweredSide['s
       {isFree && built.fixed.length > 0 && hasNoPacks && <p class="hint">{answer.wholeSetsAreEnough}</p>}
       {!isFree && <p class="hint">{answer.average(formatTenths(mean))}</p>}
       {!isFree && (
-        <p class="hint">{low === high ? answer.smallError : answer.error(formatNumber(low), formatNumber(high))}</p>
+        <p class="hint side-error">{low === high ? answer.smallError : answer.error(formatNumber(low), formatNumber(high))}</p>
       )}
       <p class="hint">{basedOn(trials)}</p>
       {built.onlyDust && packs > 0 && <Note>{answer.onlyDust}</Note>}

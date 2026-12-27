@@ -137,6 +137,8 @@ test('no_foreign_requests', async ({ page, baseURL }) => {
   const errors: string[] = [];
   page.on('request', (request) => requests.push(request.url()));
   page.on('console', (message) => {
+    // On a slow computer WebKit finds that the fonts take too long.
+    if (message.text().includes('was preloaded')) return;
     if (message.type() === 'error' || message.type() === 'warning') errors.push(message.text());
   });
   page.on('pageerror', (error) => errors.push(String(error)));

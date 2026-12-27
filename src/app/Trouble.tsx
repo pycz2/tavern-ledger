@@ -4,7 +4,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 
 import { formatPercent, gameNames, t } from '../i18n/index.ts';
-import { filtersToWiden, type Filter } from '../model/alternatives.ts';
+import { filtersToWiden, filtersToWidenTogether, type Filter } from '../model/alternatives.ts';
 import { packsNotThere, WHOLE_GOAL } from '../model/availability.ts';
 import type { Settings } from '../model/buildRequest.ts';
 import type { CardNames } from '../model/names.ts';
@@ -31,6 +31,9 @@ export function EmptyGoal({ data }: { data: Data }) {
   const settings = calculatedSettings.value!;
   const { emptyGoal, trouble } = t.value;
   const filters = filtersToWiden(data, settings);
+  // Without a single one that is to blame, several of them can have nothing in this version.
+  const together = filters.length > 0 ? [] : filtersToWidenTogether(data, settings);
+  const fixes = together.map((filter) => trouble.filters[filter].fix).map((text, i) => (i === 0 ? text : text.toLocaleLowerCase()));
   const goalWith = (names: Filter[]) =>
     ({ goal: { ...presentSettings.value.goal, ...Object.fromEntries(names.map((name) => [name, WHOLE_GOAL[name]])) } });
   return (
@@ -40,9 +43,13 @@ export function EmptyGoal({ data }: { data: Data }) {
         ? filters.map((filter, i) => (
           <SettingsButton key={filter} change={goalWith([filter])} isMain={i === 0}>{trouble.filters[filter].fix}</SettingsButton>
         ))
-        : <SettingsButton change={goalWith(['sets', 'classes', 'rarities', 'quality'])} isMain>{trouble.wholeGoal}</SettingsButton>}
+        : (
+          <SettingsButton change={goalWith(together.length > 0 ? together : ['sets', 'classes', 'rarities', 'quality'])} isMain>
+            {together.length > 0 ? trouble.fixTogether(fixes.slice(0, -1).join(', '), fixes.at(-1)!) : trouble.wholeGoal}
+          </SettingsButton>
+        )}
     >
-      {filters.map((filter) => <p key={filter}>{reasonOf(filter, settings.goal)}</p>)}
+      {[...filters, ...together].map((filter) => <p key={filter}>{reasonOf(filter, settings.goal)}</p>)}
     </TroubleText>
   );
 }
@@ -104,7 +111,7 @@ function MissingPacks({ data, when }: { data: Data; when: When }) {
 
 function OutOfReach({ side: { missingCopies, cards, ways } }: { side: Extract<SideState, { kind: 'unreachable' }> }) {
   const { goal, dust } = calculatedSettings.value!;
-  const { trouble, packTypes, unreachable } = t.value;
+  const { trouble, packTypes, buyAdventures } = t.value;
   let reason = trouble.neitherPacksNorDust;
   if (dust === 'off') reason = trouble.dustIsOff;
   if (goal.quality === 'signature') reason = trouble.signature;
@@ -112,7 +119,7 @@ function OutOfReach({ side: { missingCopies, cards, ways } }: { side: Extract<Si
   // The first one that reaches the whole goal is the best one.
   const fixes: [change: Partial<Settings>, text: string][] = [];
   if (ways?.dustHelps) fixes.push([{ dust: 'extras' }, trouble.useDust]);
-  if (ways?.adventuresHelp) fixes.push([{ buyAdventures: true }, trouble.buyAdventures]);
+  if (ways?.adventuresHelp) fixes.push([{ buyAdventures: true }, buyAdventures]);
   for (const mainPack of ways?.packsForGoal ?? []) {
     fixes.push([{ mainPack, packClass: null }, trouble.openPacks(packTypes[mainPack])]);
   }
@@ -123,11 +130,11 @@ function OutOfReach({ side: { missingCopies, cards, ways } }: { side: Extract<Si
   const others = (ways?.packsForGoal.length === 0 && ways.packsForMissing) || [];
   return (
     <TroubleText
-      text={`${unreachable(missingCopies)} ${reason}`}
+      text={`${trouble.unreachable(missingCopies)} ${reason(missingCopies)}`}
       buttons={fixes.map(([change, text], i) => <SettingsButton key={text} change={change} isMain={i === 0}>{text}</SettingsButton>)}
     >
       {cards.length > 0 && <Cards ids={cards} />}
-      {others.length > 0 && <p>{trouble.otherPacks(others.map((type) => packTypes[type]).join(', '))}</p>}
+      {others.length > 0 && <p>{trouble.otherPacks(others.map((type) => packTypes[type]).join(', '), missingCopies)}</p>}
     </TroubleText>
   );
 }

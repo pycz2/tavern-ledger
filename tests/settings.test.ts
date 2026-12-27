@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import { defaultSettings } from '../src/app/state/link.ts';
 import {
-  calculation, confidence, hasLinkFlaws, pageLink, reset, retry, settings, stale, start, update, updateGoal,
+  calculation, confidence, hasLinkFlaws, isUsual, pageLink, reset, retry, settings, stale, start, update, updateGoal,
 } from '../src/app/state/settings.ts';
 import type { EngineRequest } from '../src/model/engine.ts';
 import type { EngineRunner } from '../src/model/runner.ts';
@@ -18,6 +18,8 @@ const usual = defaultSettings(data);
 const page = new EventTarget();
 const location = { origin: 'https://example.com', pathname: '/tavern-ledger/', search: '', hash: '' };
 const addresses: string[] = [];
+/** The addresses that "Back" can return to. */
+const pushed: string[] = [];
 Object.assign(globalThis, {
   location,
   addEventListener: page.addEventListener.bind(page),
@@ -26,6 +28,7 @@ Object.assign(globalThis, {
       addresses.push(address);
       location.hash = address.startsWith('#') ? address : '';
     },
+    pushState: (_state: unknown, _title: string, address: string) => pushed.push(address),
   },
 });
 
@@ -177,8 +180,9 @@ test('pasted_link_keeps_the_collection', async () => {
   assert.deepEqual(settings.value, { ...usual, collection });
   assert.equal(confidence.value, 90);
   await wait(200);
-  // The usual settings need nothing after the path.
-  assert.deepEqual(addresses, ['/tavern-ledger/']);
+  // The usual settings need nothing after the path, and "Back" has the ones before.
+  assert.deepEqual(addresses, ['#v=2014-12-08&c=60', '/tavern-ledger/']);
+  assert.deepEqual(pushed, ['#v=2014-12-08&c=60']);
 });
 
 test('place_on_the_page_is_no_link', async () => {
@@ -199,9 +203,9 @@ test('place_on_the_page_is_no_link', async () => {
 test('page_link_is_ahead_of_the_address', () => {
   updateGoal({ percent: 40 });
   assert.equal(pageLink.value, 'https://example.com/tavern-ledger/#v=2017-08-10&sets=ICECROWN&p=40&c=75');
-  assert.deepEqual(addresses, []);
+  assert.deepEqual([addresses, isUsual.value], [[], false]);
   reset();
-  assert.equal(pageLink.value, 'https://example.com/tavern-ledger/');
+  assert.deepEqual([pageLink.value, isUsual.value], ['https://example.com/tavern-ledger/', true]);
 });
 
 test('failed_calculation_can_be_repeated', async (t) => {

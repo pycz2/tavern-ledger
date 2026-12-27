@@ -32,7 +32,7 @@ export const ru: Messages = {
   themes: { auto: 'Как в системе', light: 'День', dark: 'Вечер' },
   copyLink: 'Скопировать ссылку',
   linkCopied: 'Ссылка скопирована',
-  linkNotCopied: 'Скопируйте её из адресной строки',
+  linkNotCopied: 'Скопируйте ссылку из адресной строки',
 
   goalTitle: 'Что собрать',
   answerTitle: 'Сколько паков',
@@ -60,6 +60,7 @@ export const ru: Messages = {
   // Левая страница
   sets: 'Наборы',
   setChoices: { all: 'Все', standard: 'Стандарт', chosen: 'Выбрать' },
+  standardSince: (date) => `Появился ${date}`,
   wholeYear: (year) => `Весь ${year}`,
   rarities: 'Редкости',
   rarityNames: { common: 'Обычные', rare: 'Редкие', epic: 'Эпические', legendary: 'Легендарные' },
@@ -70,13 +71,14 @@ export const ru: Messages = {
   copies: 'Копии',
   qualities: { any: 'Любые', golden: 'Золотые', signature: 'Особые' },
   qualityHints: {
-    any: 'Золотая копия считается как обычная',
+    any: 'Подходит любая копия: простая, золотая или особая',
     golden: 'Считаются только золотые копии',
     signature: 'Такая копия есть только у некоторых легендарных карт',
   },
   signaturesSince: (date) => `Появились ${date}`,
   share: 'Какую часть',
-  shareText: (percent) => `${percent}% всех копий`,
+  shareText: (percent) => `${percent} всех копий`,
+  keepOne: 'Хотя бы один вариант нужно оставить.',
 
   packsTitle: 'Какие паки открывать',
   mainPack: 'Основной вид',
@@ -112,19 +114,20 @@ export const ru: Messages = {
   countCore: 'Засчитывать копии из набора Core',
   countCoreHint: 'Этот набор есть у всех бесплатно',
   currencies: 'В чём показать цены',
+  reset: 'Вернуть обычные настройки',
   currencyNames: { gold: 'Золото', runestones: 'Руны', USD: 'Доллары США', EUR: 'Евро', GBP: 'Фунты' },
 
   calculating: 'Считаем…',
   recalculating: 'Пересчитываем…',
   refining: 'Это первый ответ. Считаем точнее…',
-  failed: 'Расчёт не получился. Проверьте интернет и попробуйте ещё раз.',
+  failed: 'Расчёт не получился. Проверьте интернет и попробуйте ещё раз. Если не поможет, откройте сайт в другом браузере.',
+  failedShort: 'Расчёт не получился',
 
   packs: (number) => count(number, 'пак', 'пака', 'паков'),
   packsWord: (number) => form(number, 'пак', 'пака', 'паков'),
   enough: (percent) => `хватит с вероятностью ${percent}`,
   trials: (number) => `посчитано за ${count(number, 'попытку', 'попытки', 'попыток')}`,
   emptyGoal: 'В этой версии нет карт, которые подходят для вашей цели.',
-  unreachable: (copies) => `Этой цели не достичь: ${count(copies, 'копию', 'копии', 'копий')} взять неоткуда.`,
 
   answer: {
     average: (packs) => `в среднем ${packs}`,
@@ -135,7 +138,6 @@ export const ru: Messages = {
     onlyDust: 'Карт, которых вам не хватает, в этих паках нет. Они дают только пыль.',
     ready: (answers) => `Ответ готов. ${answers}`,
     emptyGoal: 'Цель пустая.',
-    noAnswer: 'цели не достичь',
   },
   chart: {
     title: 'Сколько зависит от удачи',
@@ -156,6 +158,7 @@ export const ru: Messages = {
       },
     },
     wholeGoal: 'Все карты этой версии',
+    fixTogether: (first, last) => `${first} и ${last}`,
     packs: {
       then: {
         'not-sold': (packs) => `Тогда магазин не продавал такие паки: ${packs}.`,
@@ -172,15 +175,20 @@ export const ru: Messages = {
     },
     removePacks: 'Убрать эти паки',
     openPacks: (packs) => `Открывать ${packs}`,
-    neitherPacksNorDust: 'В паках их нет, а создать их нельзя.',
-    dustIsOff: 'В паках их нет, а пыль выключена.',
-    signature: 'В паках их нет, а особые копии нельзя создать.',
+    unreachable: (copies) => `С выбранными паками цели не достичь: не хватит ${count(copies, 'копии', 'копий', 'копий')}.`,
+    neitherPacksNorDust: (copies) => {
+      const them = copies === 1 ? 'её' : 'их';
+      return `В этих паках ${them} нет, а создать ${them} нельзя.`;
+    },
+    dustIsOff: (copies) => `В этих паках ${copies === 1 ? 'её' : 'их'} нет, а пыль выключена.`,
+    signature: (copies) => (copies === 1
+      ? 'В этих паках её нет, а создать особую копию нельзя.' : 'В этих паках их нет, а создать особые копии нельзя.'),
     cards: 'Не достать:',
     moreCards: (number) => `ещё ${count(number, 'карта', 'карты', 'карт')}`,
     cardNamesFailed: 'Названия карт не загрузились.',
-    otherPacks: (packs) => `Их можно найти в других паках (${packs}), но там нет других карт из цели.`,
+    otherPacks: (packs, copies) =>
+      `${copies === 1 ? 'Её' : 'Их'} можно найти в других паках (${packs}), но там нет других карт из цели.`,
     useDust: 'Распылять лишние копии',
-    buyAdventures: 'Покупать приключения',
     collectLess: (percent) => `Собирать ${percent}`,
   },
   prices: {
@@ -192,7 +200,7 @@ export const ru: Messages = {
       then: { 'not-sold': 'не продавали', unknown: 'нет данных' },
       now: { 'not-sold': 'не продаётся', unknown: 'нет данных' },
     },
-    unused: { then: 'за них ничего не продавали', now: 'за них ничего не продают' },
+    unused: { then: 'не было', now: 'не используются' },
     withoutWholeSets: 'Без целых наборов',
     packsNeeded: 'Паки',
     impossible: 'цели не достичь',
@@ -229,7 +237,7 @@ export const ru: Messages = {
     },
   },
   plan: {
-    title: 'Какие паки',
+    title: 'План',
     explanation: 'Сколько паков каждого вида нужно купить в среднем.',
     lessThan: (packs) => `меньше ${packs}`,
     more: (number) => `ещё ${count(number, 'вид паков', 'вида паков', 'видов паков')}`,
@@ -254,10 +262,7 @@ export const ru: Messages = {
       version: (date) => `День выхода версии от ${date} и её изменения`,
       rules: (date) => `День, с которого действуют правила паков от ${date}`,
       drops: (date, packs) => `Шансы карт с ${date}: ${packs}`,
-      dropTables: {
-        normal: 'обычные паки', golden: 'золотые паки', 'golden-expansion': 'золотые паки дополнений',
-        signature: 'особые паки', 'catch-up': 'паки для догоняющих',
-      },
+      dropTables: { normal: 'обычные паки', 'golden-expansion': 'золотые паки дополнений' },
       pack: (name) => `Когда можно было получить эти паки: ${name}`,
       signature: 'Какие особые карты бывают в паках и с какого дня',
       price: (inCurrency, item) => `Цена ${inCurrency}: ${item}`,

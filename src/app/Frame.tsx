@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { t } from '../i18n/index.ts';
 import { Footer } from './Footer.tsx';
 import { Header } from './Header.tsx';
+import { areNumbersInSight } from './NumbersBar.tsx';
 import { PackOpening } from './PackOpening.tsx';
 
 /** A place without content is not shown. */
@@ -25,7 +26,7 @@ export function Frame({ timeline, goal, answer, details }: {
       <main class="counter-top">
         {timeline}
         <div class="book">
-          <div class="page page-goal">
+          <div class="page page-goal" id="goal" tabIndex={-1}>
             <div class="page-head"><h2>{t.value.goalTitle}</h2></div>
             <div class="page-ruled">{goal}</div>
           </div>
@@ -50,12 +51,15 @@ function AnswerPage({ children }: { children: ComponentChildren }) {
     return () => observer.disconnect();
   }, []);
   return (
-    <div ref={page} class="page page-answer" id="answer" tabIndex={-1} onFocusIn={scrollBack}>
-      <div class="page-head">
-        <h2>{t.value.answerTitle}</h2>
-        <PackOpening />
+    // The page itself moves with the window, so a link to it would lead nowhere.
+    <div class="answer-place" id="answer" tabIndex={-1}>
+      <div ref={page} class="page page-answer" onFocusIn={scrollBack}>
+        <div class="page-head">
+          <h2>{t.value.answerTitle}</h2>
+          <PackOpening />
+        </div>
+        <div class="page-ruled">{children}</div>
       </div>
-      <div class="page-ruled">{children}</div>
     </div>
   );
 }
@@ -67,7 +71,9 @@ function AnswerPage({ children }: { children: ComponentChildren }) {
 function scrollBack({ target, currentTarget: page }: TargetedFocusEvent<HTMLDivElement>) {
   const topOf = (element: Element) => element.getBoundingClientRect().top;
   const element = target as Element;
-  if (element === page || topOf(element) >= 0) return;
+  // The bar with the numbers covers this much, and the browser does not know it.
+  const BAR = 64;
+  if (topOf(element) >= (areNumbersInSight.value ? 0 : BAR)) return;
   const MARGIN = 16;
   scrollBy({ top: topOf(page.parentElement!) + topOf(element) - topOf(page) - MARGIN, behavior: 'instant' });
 }

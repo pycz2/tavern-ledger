@@ -265,7 +265,7 @@ test('refused_copy_is_explained', async ({ page }) => {
   });
   await openCalculator(page);
   await page.getByRole('button', { name: 'Copy link' }).click();
-  await expect(page.getByRole('button', { name: 'Copy it from the address bar' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Copy the link from the address bar' })).toBeVisible();
 });
 
 test('skip_link_keeps_the_settings', async ({ page }) => {

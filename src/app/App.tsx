@@ -9,13 +9,14 @@ import { DustForm } from './DustForm.tsx';
 import { Frame } from './Frame.tsx';
 import { GoalForm } from './GoalForm.tsx';
 import { Note } from './Note.tsx';
+import { NumbersBar } from './NumbersBar.tsx';
 import { PacksForm } from './PacksForm.tsx';
-import { PhoneBar } from './PhoneBar.tsx';
 import { Plan } from './Plan.tsx';
 import { Result } from './Result.tsx';
 import { Sources } from './Sources.tsx';
-import { hasLinkFlaws, settings } from './state/settings.ts';
+import { hasLinkFlaws, isUsual, reset, settings } from './state/settings.ts';
 import { Timeline } from './Timeline.tsx';
+import { Button } from './ui/Button.tsx';
 import { WholeSets } from './WholeSets.tsx';
 
 export function App({ data }: { data: Data }) {
@@ -31,6 +32,7 @@ export function App({ data }: { data: Data }) {
             <GoalForm data={data} available={available} />
             <PacksForm data={data} available={available} />
             <DustForm available={available} />
+            {!isUsual.value && <Button class="reset" onClick={startAgain}>{t.value.reset}</Button>}
           </>
         )}
         answer={<Result data={data} />}
@@ -44,7 +46,13 @@ export function App({ data }: { data: Data }) {
           </div>
         )}
       />
-      <PhoneBar data={data} />
+      <NumbersBar data={data} />
     </>
   );
+}
+
+function startAgain() {
+  reset();
+  // The button is gone now, and the keyboard begins with the first setting.
+  document.getElementById('goal')?.focus({ preventScroll: true });
 }

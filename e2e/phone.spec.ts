@@ -46,11 +46,28 @@ test.describe('phone', () => {
     expect(new Set(widths)).toEqual(new Set([390]));
   });
 
-  test('wide_screen_has_no_bar', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await openCalculator(page, frozenThrone);
-    await expect(bar(page)).toBeHidden();
+  test('bar_tells_about_a_failure', async ({ page }) => {
+    await page.route('**/*.wasm', (route) => route.abort());
+    await page.goto(frozenThrone);
+    await expect(bar(page)).toHaveText('The calculation did not work');
+    await page.unroute('**/*.wasm');
+    await bar(page).getByRole('link').click();
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(bar(page)).toHaveText('Then 342Now 323');
   });
+});
+
+test('bar_comes_when_the_numbers_leave', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await openCalculator(page, '#v=2020-08-06&sets=ICECROWN');
+  const number = page.getByRole('region', { name: 'Then' }).locator('.number-figure');
+  await expect(bar(page)).toBeHidden();
+  await page.getByRole('group', { name: 'Show prices in' }).scrollIntoViewIfNeeded();
+  await expect(number).not.toBeInViewport();
+  await expect(bar(page)).toHaveText(/^Then \d+Now \d+$/);
+  await bar(page).getByRole('link').click();
+  await expect(number).toBeInViewport({ ratio: 1 });
+  await expect(bar(page)).toBeHidden();
 });
 
 test('long_texts_fit', async ({ page }) => {

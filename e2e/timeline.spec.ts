@@ -79,6 +79,30 @@ test('rail_can_be_dragged', async ({ page }) => {
   await expect(list(page)).toHaveValue('2020-04-07');
 });
 
+test('timeline_keeps_its_height', async ({ page }) => {
+  await page.goto('#v=2017-08-10&sets=ICECROWN');
+  for (const language of ['ru', 'en']) {
+    await page.getByLabel(/^(Language|Язык)$/).selectOption(language);
+    for (const width of [640, 744, 1024, 1100, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      const heights = await page.evaluate(async () => {
+        const list = document.querySelector<HTMLSelectElement>('.timeline-window select')!;
+        const heights: number[] = [];
+        for (const { value } of [...list.options]) {
+          list.value = value;
+          list.dispatchEvent(new Event('change', { bubbles: true }));
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          heights.push(document.querySelector('.timeline')!.getBoundingClientRect().height);
+        }
+        return heights;
+      });
+      expect(heights.length).toBeGreaterThan(60);
+      // The longest names take one more line, and nothing more.
+      expect(Math.max(...heights) - Math.min(...heights), `${language}, ${width}`).toBeLessThanOrEqual(28);
+    }
+  }
+});
+
 test('phone_has_a_list', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('#v=2017-08-10&sets=ICECROWN');

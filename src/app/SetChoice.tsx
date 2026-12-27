@@ -7,6 +7,7 @@ import type { Data, SetInfo } from '../model/types.ts';
 import { setGroups } from './setGroups.ts';
 import { settings } from './state/settings.ts';
 import { Chip } from './ui/Chip.tsx';
+import { useRefusal } from './ui/useRefusal.ts';
 
 interface Choice {
   /** The sets of the version. */
@@ -20,9 +21,8 @@ export function SetChoice({ data, available, chosen, onChange }: Choice & { data
   const isThere = new Set(available.map(({ id }) => id));
   const shown = data.sets.filter(({ id }) => isThere.has(id) || chosen.includes(id));
   // Without any set of this version there would be nothing to collect.
-  const change = (next: string[]) => {
-    if (next.some((id) => isThere.has(id))) onChange(next);
-  };
+  const { isRefused, refuse } = useRefusal(chosen);
+  const change = (next: string[]) => (next.some((id) => isThere.has(id)) ? onChange(next) : refuse());
   return (
     <div class="field set-years">
       {setGroups(shown).map(({ year, sets }) => (
@@ -30,6 +30,7 @@ export function SetChoice({ data, available, chosen, onChange }: Choice & { data
           key={year} year={year} sets={sets} available={sets.filter(({ id }) => isThere.has(id))} chosen={chosen} onChange={change}
         />
       ))}
+      <p class="hint" aria-live="polite">{isRefused && t.value.keepOne}</p>
     </div>
   );
 }

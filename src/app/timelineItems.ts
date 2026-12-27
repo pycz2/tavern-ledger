@@ -1,6 +1,7 @@
 // What each version of the game brought, in the words of the page.
 
 import type { Messages } from '../i18n/index.ts';
+import { groupBy } from '../model/groupBy.ts';
 import type { GameNames } from '../model/names.ts';
 import type { Data, Version } from '../model/types.ts';
 
@@ -19,7 +20,7 @@ export interface TimelineItem {
 /** From the first year to the last. */
 export function timelineItems(data: Data, names: GameNames, t: Messages): { year: number; items: TimelineItem[] }[] {
   const items = data.versions.map((version) => itemOf(data, version, names, t));
-  return [...Map.groupBy(items, ({ date }) => Number(date.slice(0, 4)))].map(([year, items]) => ({ year, items }));
+  return [...groupBy(items, ({ date }) => Number(date.slice(0, 4)))].map(([year, items]) => ({ year, items }));
 }
 
 function itemOf(data: Data, { id, date, reasons, sets }: Version, names: GameNames, t: Messages): TimelineItem {

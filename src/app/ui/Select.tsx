@@ -1,5 +1,6 @@
 import { useId } from 'preact/hooks';
 
+import { groupBy } from '../../model/groupBy.ts';
 import { Icon } from './Icon.tsx';
 import { classes, type RootProps } from './root.ts';
 
@@ -29,7 +30,7 @@ export function Select<Value extends string>({ label, options, value, onChange, 
           // Only the options below can be chosen.
           onChange={({ currentTarget }) => onChange(currentTarget.value as Value)}
         >
-          {[...Map.groupBy(options, ({ group }) => group)].map(([group, options]) =>
+          {[...groupBy(options, ({ group }) => group)].map(([group, options]) =>
             (group === undefined ? list(options) : <optgroup key={group} label={group}>{list(options)}</optgroup>))}
         </select>
         <Icon name="caret" />

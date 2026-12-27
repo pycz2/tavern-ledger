@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 
-import { filtersToWiden, runGoal, waysOut, withoutWholeSets } from '../src/model/alternatives.ts';
+import { filtersToWiden, filtersToWidenTogether, runGoal, waysOut, withoutWholeSets } from '../src/model/alternatives.ts';
 import { type Built, buildRequest, type Settings } from '../src/model/buildRequest.ts';
 import type { Batch, EngineError } from '../src/model/engine.ts';
 import type { EngineRunner } from '../src/model/runner.ts';
@@ -133,6 +133,16 @@ test('empty_goal_shows_its_filters', () => {
   assert.deepEqual(widen({ sets: [], rarities: [] }), []);
   // The hunter has no epic card in Naxxramas, and any of the three filters could give way.
   assert.deepEqual(widen({ sets: ['NAXX'], classes: ['HUNTER'], rarities: ['epic'] }), ['sets', 'classes', 'rarities']);
+});
+
+test('empty_goal_with_several_causes', () => {
+  const widen = (goal: Partial<Settings['goal']>) =>
+    filtersToWidenTogether(data, { ...settings, goal: { ...settings.goal, ...goal } });
+  // Both were chosen for a later version. The rarity can stay.
+  assert.deepEqual(widen({ sets: ['BE'], classes: ['DEATHKNIGHT'], rarities: ['epic'] }), ['sets', 'classes']);
+  assert.deepEqual(widen({ sets: [], rarities: [] }), ['sets', 'rarities']);
+  // Naxxramas has no epic card of the hunter, so the goal stays empty without the signature copies.
+  assert.deepEqual(widen({ sets: ['NAXX'], classes: ['HUNTER'], rarities: ['epic'], quality: 'signature' }), []);
 });
 
 test('aborted_run_rejects', async (t) => {

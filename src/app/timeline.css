@@ -106,7 +106,7 @@
 }
 
 .timeline-name {
-  font-size: 1.75rem;
+  font-size: var(--text-version);
   font-weight: 800;
 }
 
@@ -135,7 +135,8 @@
 /* The rail */
 
 .rail {
-  min-block-size: 4.25rem;
+  /* As high as with its marks. */
+  min-block-size: 4.625rem;
   margin-block-start: 0.25rem;
 }
 
@@ -236,38 +237,15 @@
   background: var(--wax);
 }
 
-@media (width < 60em) {
+/* Beside the keys there is no room for all three texts, so each of them gets its own line. */
+@container timeline (width < 60rem) {
   .timeline-window {
     flex-direction: column;
     align-items: start;
     justify-content: center;
     row-gap: 0;
+    min-block-size: 5.125rem;
     padding-block: 0.25rem;
-  }
-
-  .timeline-detail {
-    min-block-size: 1.2em;
-  }
-}
-
-/* Here the list is enough. */
-@media (width < 40em) {
-  .timeline {
-    margin: 0 var(--side) 1rem;
-  }
-
-  .rail {
-    display: none;
-  }
-
-  .timeline-step {
-    min-inline-size: var(--control);
-    padding: 0;
-  }
-
-  .timeline-step span {
-    position: absolute;
-    clip-path: inset(50%);
   }
 
   .timeline-choice {
@@ -289,7 +267,32 @@
 
   .timeline-name {
     flex: 1 0 100%;
-    font-size: 1.5rem;
+    font-size: var(--text-version-small);
+  }
+
+  .timeline-detail {
+    min-block-size: 1.2em;
+  }
+}
+
+/* On a phone the list is enough. */
+@media (width < 40em) {
+  .timeline {
+    margin: 0 var(--side) 1rem;
+  }
+
+  .rail {
+    display: none;
+  }
+
+  .timeline-step {
+    min-inline-size: var(--control);
+    padding: 0;
+  }
+
+  .timeline-step span {
+    position: absolute;
+    clip-path: inset(50%);
   }
 }
 

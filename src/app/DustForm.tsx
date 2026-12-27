@@ -41,7 +41,7 @@ export function DustForm({ available }: { available: Availability }) {
       <ChipGroup
         label={texts.currencies} selected={currencies}
         options={available.currencies.map((value) => ({ value, label: currencyName(value) }))}
-        onChange={(next) => next.length > 0 && update({ currencies: next })}
+        onChange={(currencies) => update({ currencies })}
       />
     </Section>
   );

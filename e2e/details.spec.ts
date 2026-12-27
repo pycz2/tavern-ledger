@@ -12,7 +12,7 @@ async function open(page: Page, hash: string) {
 
 /** The rows of the plan: the name of the pack and its number for each side. */
 function plan(page: Page): Promise<{ name: string; counts: number[] }[]> {
-  return section(page, 'Which packs').locator('.plan-row').evaluateAll((rows) => rows.map((row) => ({
+  return section(page, 'Plan').locator('.plan-row').evaluateAll((rows) => rows.map((row) => ({
     name: row.querySelector('.plan-name')!.textContent.trim(),
     counts: [...row.querySelectorAll('.plan-count')].map(({ textContent }) =>
       (textContent.startsWith('less') ? 0 : parseFloat(textContent.replaceAll(',', '')))),
@@ -44,9 +44,9 @@ test('plan_adds_up_to_the_average', async ({ page }) => {
 
 test('long_plan_is_folded', async ({ page }) => {
   await open(page, '');
-  const rows = section(page, 'Which packs').locator('.plan-row');
+  const rows = section(page, 'Plan').locator('.plan-row');
   await expect(rows.filter({ visible: true })).toHaveCount(10);
-  await section(page, 'Which packs').getByText(/\d+ more kinds of packs/).click();
+  await section(page, 'Plan').getByText(/\d+ more kinds of packs/).click();
   await expect(rows.filter({ visible: true })).toHaveCount(await rows.count());
   expect(await rows.count()).toBeGreaterThan(30);
 });
@@ -84,6 +84,6 @@ test('sources_are_safe_links', async ({ page }) => {
 
 test('a_goal_out_of_reach_has_sources_too', async ({ page }) => {
   await open(page, '#v=2018-12-04&sets=HOF&dust=off');
-  await expect(section(page, 'Which packs')).toHaveCount(0);
+  await expect(section(page, 'Plan')).toHaveCount(0);
   await expect(section(page, 'Where these numbers come from').getByRole('link').first()).toBeVisible();
 });

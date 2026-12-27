@@ -31,7 +31,7 @@ export const en = {
   copyLink: 'Copy link',
   linkCopied: 'Link copied',
   /** The browser did not let the page copy anything. */
-  linkNotCopied: 'Copy it from the address bar',
+  linkNotCopied: 'Copy the link from the address bar',
 
   goalTitle: 'What to collect',
   answerTitle: 'How many packs',
@@ -61,6 +61,8 @@ export const en = {
   // The left page
   sets: 'Sets',
   setChoices: { all: 'All', standard: 'Standard', chosen: 'Choose' },
+  /** The format Standard. */
+  standardSince: (date: string) => `It came on ${date}`,
   wholeYear: (year: number) => `All of ${year}`,
   rarities: 'Rarities',
   rarityNames: { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' },
@@ -72,13 +74,15 @@ export const en = {
   copies: 'Copies',
   qualities: { any: 'Any', golden: 'Golden', signature: 'Signature' },
   qualityHints: {
-    any: 'A golden copy counts as a usual one',
+    any: 'Every copy counts: regular, golden or signature',
     golden: 'Only golden copies count',
     signature: 'Only some legendary cards have such a copy',
   },
   signaturesSince: (date: string) => `They came on ${date}`,
-  share: 'How much of it',
-  shareText: (percent: number) => `${percent}% of all copies`,
+  share: 'What share',
+  shareText: (percent: string) => `${percent} of all copies`,
+  /** After a click that would take the last choice of a group. */
+  keepOne: 'At least one has to stay chosen.',
 
   packsTitle: 'Which packs to open',
   mainPack: 'Main kind',
@@ -114,12 +118,16 @@ export const en = {
   countCore: 'Count copies from the Core set',
   countCoreHint: 'Every player has this set for free',
   currencies: 'Show prices in',
+  /** At the end of the settings. */
+  reset: 'Back to the usual settings',
   currencyNames: { gold: 'Gold', runestones: 'Runestones', USD: 'US dollars', EUR: 'Euros', GBP: 'Pounds' } as Record<string, string>,
 
   calculating: 'Calculating…',
   recalculating: 'Recalculating…',
   refining: 'This is a first answer. Working out a more exact one…',
-  failed: 'The calculation did not work. Check your internet connection and try again.',
+  failed: 'The calculation did not work. Check your internet connection and try again. If that does not help, open the site in another browser.',
+  /** The same where there is little room. */
+  failedShort: 'The calculation did not work',
 
   packs: (number: number) => count(number, 'pack', 'packs'),
   /** The word alone, for a number that is drawn apart from it. */
@@ -127,7 +135,6 @@ export const en = {
   enough: (percent: string) => `enough with ${percent} probability`,
   trials: (number: number) => `based on ${count(number, 'trial', 'trials')}`,
   emptyGoal: 'This version has no cards that fit your goal.',
-  unreachable: (copies: number) => `You cannot reach this goal: there is no way to get ${count(copies, 'copy', 'copies')}.`,
 
   // The answer, its price and what stands in the way of a goal. Names, numbers and prices come as finished texts.
   answer: {
@@ -140,7 +147,6 @@ export const en = {
     /** Only for who hears the page: the numbers of the finished answer. */
     ready: (answers: string) => `The answer is ready. ${answers}`,
     emptyGoal: 'The goal is empty.',
-    noAnswer: 'the goal is out of reach',
   },
   chart: {
     title: 'How much depends on luck',
@@ -163,6 +169,8 @@ export const en = {
       },
     },
     wholeGoal: 'All cards of this version',
+    /** Several of the buttons above in one. */
+    fixTogether: (first: string, last: string) => `${first} and ${last}`,
     packs: {
       then: {
         'not-sold': (packs: string) => `The shop did not sell these packs then: ${packs}.`,
@@ -179,15 +187,19 @@ export const en = {
     },
     removePacks: 'Remove these packs',
     openPacks: (packs: string) => `Open ${packs}`,
-    neitherPacksNorDust: 'The packs do not have them, and they cannot be crafted.',
-    dustIsOff: 'The packs do not have them, and dust is off.',
-    signature: 'The packs do not have them, and signature copies cannot be crafted.',
+    unreachable: (copies: number) =>
+      `The chosen packs cannot complete this goal: ${count(copies, 'copy is', 'copies are')} missing.`,
+    // These four go on about the missing copies.
+    neitherPacksNorDust: (copies: number) =>
+      `These packs do not have ${copies === 1 ? 'it, and it' : 'them, and they'} cannot be crafted.`,
+    dustIsOff: (copies: number) => `These packs do not have ${copies === 1 ? 'it' : 'them'}, and dust is off.`,
+    signature: (copies: number) => `These packs do not have ${copies === 1 ? 'it' : 'them'}, and signature copies cannot be crafted.`,
     cards: 'Out of reach:',
     moreCards: (number: number) => `${count(number, 'more card', 'more cards')}`,
     cardNamesFailed: 'The names of the cards did not load.',
-    otherPacks: (packs: string) => `You can find them in ${packs}, but those packs lack other cards of the goal.`,
-    useDust: 'Dust extra copies',
-    buyAdventures: 'Buy adventures',
+    otherPacks: (packs: string, copies: number) =>
+      `You can find ${copies === 1 ? 'it' : 'them'} in ${packs}, but those packs lack other cards of the goal.`,
+    useDust: 'Disenchant extra copies',
     collectLess: (percent: string) => `Collect ${percent}`,
   },
   prices: {
@@ -199,7 +211,8 @@ export const en = {
       then: { 'not-sold': 'not sold', unknown: 'no data' },
       now: { 'not-sold': 'not for sale', unknown: 'no data' },
     },
-    unused: { then: 'nothing was sold for them', now: 'nothing is sold for them' },
+    /** Nothing at all had a price in this currency. It has to fit on one line. */
+    unused: { then: 'not in use', now: 'not in use' },
     withoutWholeSets: 'Without whole sets',
     packsNeeded: 'Packs',
     impossible: 'out of reach',
@@ -238,7 +251,7 @@ export const en = {
   },
   // The sheet under the pages.
   plan: {
-    title: 'Which packs',
+    title: 'Plan',
     explanation: 'How many packs of each kind you buy on average.',
     /** A number that would round to nothing. */
     lessThan: (packs: string) => `less than ${packs}`,
@@ -264,10 +277,8 @@ export const en = {
       version: (date: string) => `The day of the version of ${date} and what changed in it`,
       rules: (date: string) => `The day when the pack rules of ${date} began`,
       drops: (date: string, packs: string) => `Card odds since ${date}: ${packs}`,
-      dropTables: {
-        normal: 'usual packs', golden: 'golden packs', 'golden-expansion': 'golden packs of expansions',
-        signature: 'signature packs', 'catch-up': 'Catch-Up packs',
-      },
+      /** The others have the names of `packTypes`. */
+      dropTables: { normal: 'regular packs', 'golden-expansion': 'golden packs of expansions' },
       pack: (name: string) => `When players could get these packs: ${name}`,
       signature: 'Which signature cards packs give, and since when',
       price: (inCurrency: string, item: string) => `Price ${inCurrency}: ${item}`,

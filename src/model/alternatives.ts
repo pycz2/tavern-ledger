@@ -100,3 +100,14 @@ export function filtersToWiden(data: Data, { version, goal }: Settings): Filter[
   const moment = momentOf(data, version, 'then')!;
   return FILTERS.filter((filter) => goalCards(data, { ...goal, [filter]: WHOLE_GOAL[filter] }, moment).size > 0);
 }
+
+/**
+ * The same for a goal that no single filter can save: the filters that let nothing through even alone. An empty list
+ * means that the goal stays empty without them.
+ */
+export function filtersToWidenTogether(data: Data, { version, goal }: Settings): Filter[] {
+  const moment = momentOf(data, version, 'then')!;
+  const filters = FILTERS.filter((filter) => goalCards(data, { ...WHOLE_GOAL, [filter]: goal[filter] }, moment).size === 0);
+  const wide = Object.fromEntries(filters.map((filter) => [filter, WHOLE_GOAL[filter]]));
+  return goalCards(data, { ...goal, ...wide }, moment).size > 0 ? filters : [];
+}

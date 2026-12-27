@@ -18,6 +18,8 @@
   /* From the text to the other edge. */
   --before-edge: 2rem;
   --head: calc(4 * var(--line));
+  /* The bar with the numbers. */
+  --bar: 3.5rem;
   /* It ends above the first text of the page. */
   --pack: 6.25rem;
 }
@@ -260,12 +262,13 @@ body::before {
   ) 0 0 / 100% var(--line);
 }
 
-.page-answer {
+.answer-place {
   /* Who comes here by a link sees the whole pack. */
   scroll-margin-block-start: 1.75rem;
 }
 
-.page-answer:focus {
+/* The program puts the keyboard here, and it goes on to the first control. */
+:is(.answer-place, .page-goal):focus {
   outline: none;
 }
 
@@ -332,7 +335,7 @@ body::before {
 
 /* The bar with the numbers. */
 
-.phone-bar {
+.numbers-bar {
   display: none;
   position: fixed;
   inset-block-end: 0;
@@ -342,7 +345,7 @@ body::before {
   box-shadow: 0 -1px 0 var(--rule), 0 -4px 12px var(--shade);
 }
 
-.phone-bar a {
+.numbers-bar a {
   display: flex;
   justify-content: center;
   align-items: center;
@@ -354,22 +357,33 @@ body::before {
   white-space: nowrap;
 }
 
-.phone-bar a:focus-visible {
+.numbers-bar a:focus-visible {
   outline-offset: -4px;
 }
 
-.phone-bar .ink-mark {
+.numbers-bar .ink-mark {
   inline-size: 0.75em;
   block-size: 0.75em;
 }
 
-.phone-bar .bar-number {
+.bar-failure {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+}
+
+.bar-failure .icon {
+  color: var(--wax);
+}
+
+.numbers-bar .bar-number {
   color: var(--of-side);
   font: 800 1.375em var(--serif);
   font-variant-numeric: lining-nums;
 }
 
-.phone-bar [aria-busy='true'] strong {
+.numbers-bar [aria-busy='true'] strong {
   opacity: 0.5;
 }
 
@@ -387,8 +401,20 @@ body::before {
     position: sticky;
     /* A page higher than the window stops when its end is in sight. */
     inset-block-start: min(var(--above), 100dvh - var(--page-height, 0px) - 1rem);
-    align-self: start;
     min-block-size: calc(100dvh - var(--above) - 1rem);
+  }
+
+  /* At the upper edge of the right page, where its own numbers went. */
+  .numbers-bar {
+    inset-block: 0 auto;
+    inset-inline: 50% max(var(--side), (100% - var(--wide)) / 2);
+    border-end-start-radius: var(--radius);
+    border-end-end-radius: var(--radius);
+    box-shadow: 0 1px 0 var(--rule), 0 4px 12px var(--shade);
+  }
+
+  .numbers-bar[data-needed] {
+    display: block;
   }
 
   /*
@@ -434,12 +460,11 @@ body::before {
 @media (width < 68.75em) {
   :root {
     --wide: 45rem;
-    --bar: 3.5rem;
     /* What the keyboard goes to must not end under the bar. */
     scroll-padding-block-end: calc(var(--bar) + 0.5rem);
   }
 
-  .phone-bar {
+  .numbers-bar {
     display: block;
   }
 
@@ -447,7 +472,7 @@ body::before {
     padding-block-end: var(--bar);
   }
 
-  .page-answer {
+  .answer-place {
     margin-block-start: 2rem;
   }
 }
@@ -476,9 +501,13 @@ body::before {
   }
 
   /* Each page lies on the end of the one before it. */
-  .page-answer,
+  .answer-place,
   .page-details {
     margin-block-start: 0;
+  }
+
+  .page-answer,
+  .page-details {
     box-shadow: inset 0 1px 0 var(--rim), 0 -3px 10px var(--shade);
   }
 

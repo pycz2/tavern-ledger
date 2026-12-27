@@ -44,6 +44,9 @@ export const pageLink = computed(() => {
   return location.origin + location.pathname + location.search + toLink(data, settings.value, confidence.value);
 });
 
+/** Every setting is as at the first visit, so the link has nothing to say. */
+export const isUsual = computed(() => toLink(data, settings.value, confidence.value) === '');
+
 /** What `confidence` was right after the last link. */
 let linkConfidence = DEFAULT_CONFIDENCE;
 let running: { cancel(): void } | undefined;
@@ -79,8 +82,14 @@ export function updateGoal(change: Partial<Settings['goal']>) {
   update({ goal: { ...settings.value.goal, ...change } });
 }
 
-/** The usual settings. The collection stays, because it is no setting for the player. */
+/**
+ * The usual settings. The collection stays, because it is no setting for the player. "Back" in the browser returns to
+ * the settings before.
+ */
 export function reset() {
+  const before = toLink(data, settings.value, confidence.value);
+  replaceAddress(before);
+  history.pushState(null, '', before || location.pathname + location.search);
   batch(() => {
     confidence.value = DEFAULT_CONFIDENCE;
     update({ ...defaultSettings(data), collection: settings.value.collection });

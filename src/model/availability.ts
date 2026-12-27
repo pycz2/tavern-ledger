@@ -2,8 +2,8 @@
 
 import { goalCards, type Settings } from './buildRequest.ts';
 import {
-  cardsAt, classesOf, coreCopiesAt, currenciesOf, isCurrencyUsed, isOnSale, momentOf, packsAt, packsToBuy, packTypesOf,
-  RARITIES,
+  cardsAt, classesOf, coreCopiesAt, currenciesOf, firstRotation, isCurrencyUsed, isOnSale, momentOf, packsAt, packsToBuy,
+  packTypesOf, RARITIES,
 } from './data.ts';
 import type { Data, Pack, PackType, SetInfo } from './types.ts';
 
@@ -24,6 +24,8 @@ export interface Availability {
   extraPacks: Pack[];
   /** What the shop took for anything at all, then or now. */
   currencies: string[];
+  /** Whether the game had the format Standard already. */
+  hasStandard: boolean;
   /** Whether a goal of signature copies has any cards. */
   hasSignatures: boolean;
   /** Whether Core has free copies of cards that can be in a goal, then or now. */
@@ -57,6 +59,7 @@ export function availabilityAt(data: Data, version: string): Availability {
     packTypes: packTypesOf(data).filter((type) => packsToBuy(data, type, then.date).length > 0),
     extraPacks: packsAt(data, then.date),
     currencies: currenciesOf(data).filter((currency) => moments.some(({ date }) => isCurrencyUsed(data, currency, date))),
+    hasStandard: then.date >= firstRotation(data),
     hasSignatures: goalCards(data, { ...WHOLE_GOAL, quality: 'signature' }, then).size > 0,
     hasCore: moments.some((moment) => {
       const copies = coreCopiesAt(data, moment.version);

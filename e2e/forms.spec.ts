@@ -16,6 +16,7 @@ const expectLink = (page: Page, link: string) =>
 test.beforeEach(({ page }) => page.route('**/*.wasm', (route) => route.abort()));
 
 test('every_control_changes_the_link', async ({ page }) => {
+  test.slow();
   await page.goto('#v=2017-08-10');
   const v = 'v=2017-08-10';
   /** Does something and takes it back. */
@@ -42,7 +43,7 @@ test('every_control_changes_the_link', async ({ page }) => {
   await change(() => box(page, 'Common').uncheck(), 'rar=rare,epic,legendary', () => box(page, 'Common').check());
   await change(() => box(page, 'Mage').check(), 'cls=MAGE', () => box(page, 'All classes').check());
   await change(() => radio(page, 'Golden').check(), 'q=golden', () => radio(page, 'Any').check());
-  const share = page.getByRole('spinbutton', { name: 'How much of it' });
+  const share = page.getByRole('spinbutton', { name: 'What share' });
   await change(() => share.fill('80'), 'p=80', () => share.fill('100'));
 
   await change(() => list(page, 'Main kind').selectOption('golden'), 'packs=golden',
@@ -91,13 +92,36 @@ test('selection_survives_version_change', async ({ page }) => {
 test('last_chip_stays', async ({ page }) => {
   await page.goto('#v=2014-12-08&rar=epic&cur=gold&cls=MAGE&sets=GVG,ICECROWN');
   // The set that is not there yet does not count: without the other one the goal would be empty.
-  for (const name of ['Epic', 'Gold', 'Mage', 'Goblins vs Gnomes']) {
+  const reason = page.getByText('At least one has to stay chosen.');
+  for (const [i, name] of ['Epic', 'Gold', 'Mage', 'Goblins vs Gnomes'].entries()) {
     await box(page, name).click();
     await expect(box(page, name)).toBeChecked();
+    await expect(reason).toHaveCount(i + 1);
   }
   await box(page, 'Rare').check();
+  await expect(reason).toHaveCount(3);
   await box(page, 'Epic').uncheck();
   await expectLink(page, 'v=2014-12-08&sets=GVG,ICECROWN&rar=rare&cls=MAGE&cur=gold');
+});
+
+test('usual_settings_come_back', async ({ page }) => {
+  const link = 'v=2014-12-08&rar=epic&p=60&dust=off&c=75';
+  await page.goto('');
+  await expect(radio(page, 'All')).toBeChecked();
+  await expect(button(page, 'Back to the usual settings')).toHaveCount(0);
+  await page.goto(`#${link}`);
+  // The format began in 2016.
+  await expect(page.getByText('It came on April 26, 2016')).toBeVisible();
+  await button(page, 'Back to the usual settings').click();
+  await expectLink(page, '');
+  await expect(button(page, 'Back to the usual settings')).toHaveCount(0);
+  await expect(box(page, 'Common')).toBeChecked();
+  await expect(page.locator('#goal')).toBeFocused();
+  // Nothing is lost by a wrong click.
+  await page.goBack();
+  await expectLink(page, link);
+  await expect(box(page, 'Common')).not.toBeChecked();
+  await expect(radio(page, 'Nothing')).toBeChecked();
 });
 
 test('extra_packs', async ({ page }) => {

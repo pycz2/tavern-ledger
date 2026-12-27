@@ -20,7 +20,7 @@ export function estimateText(key: string, data: Data, names: GameNames, t: Messa
     case 'model': return texts.pityCurve;
     case 'version': return texts.version(formatDate(name));
     case 'rules': return texts.rules(formatDate(name));
-    case 'drops': return texts.drops(formatDate(rest[0]), texts.dropTables[name as keyof RuleSet['drops']]);
+    case 'drops': return texts.drops(formatDate(rest[0]), dropTable(name as keyof RuleSet['drops'], t));
     case 'pack': {
       const pack = data.packs.find(({ id }) => id === name)!;
       return texts.pack(MANY_ALIKE.includes(pack.type) ? t.packTypes[pack.type] : packName(pack, names, t));
@@ -32,6 +32,11 @@ export function estimateText(key: string, data: Data, names: GameNames, t: Messa
     }
     default: throw new RangeError(`no such estimate: ${key}`);
   }
+}
+
+/** Most tables are for one type of packs. */
+function dropTable(name: keyof RuleSet['drops'], { packTypes, sources: { estimates } }: Messages): string {
+  return name === 'normal' || name === 'golden-expansion' ? estimates.dropTables[name] : packTypes[name];
 }
 
 /** The title of a page of the wiki, or the site of any other page. */

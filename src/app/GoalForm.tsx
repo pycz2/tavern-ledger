@@ -2,9 +2,9 @@
 
 import { useRef } from 'preact/hooks';
 
-import { formatDate, gameNames, t } from '../i18n/index.ts';
+import { formatDate, formatPercent, gameNames, t } from '../i18n/index.ts';
 import type { Availability } from '../model/availability.ts';
-import { classesOf, RARITIES } from '../model/data.ts';
+import { classesOf, firstRotation, RARITIES } from '../model/data.ts';
 import type { Data } from '../model/types.ts';
 import { SetChoice } from './SetChoice.tsx';
 import { locale } from './state/preferences.ts';
@@ -23,7 +23,7 @@ export function GoalForm({ data, available }: { data: Data; available: Availabil
       <ChipGroup
         label={texts.rarities} selected={goal.rarities}
         options={RARITIES.map((value) => ({ value, label: texts.rarityNames[value], mark: <Icon name={value} /> }))}
-        onChange={(rarities) => rarities.length > 0 && updateGoal({ rarities })}
+        onChange={(rarities) => updateGoal({ rarities })}
       />
       <Classes data={data} available={available} />
       <Radio
@@ -39,7 +39,7 @@ export function GoalForm({ data, available }: { data: Data; available: Availabil
         onChange={(quality) => updateGoal({ quality })}
       />
       <Slider
-        label={texts.share} min={1} max={100} value={goal.percent} valueText={texts.shareText(goal.percent)}
+        label={texts.share} min={1} max={100} value={goal.percent} valueText={texts.shareText(formatPercent(goal.percent))}
         onChange={(percent) => updateGoal({ percent })}
       />
     </div>
@@ -63,7 +63,11 @@ function Sets({ data, available }: { data: Data; available: Availability }) {
     <>
       <Radio
         label={texts.sets} value={typeof sets === 'string' ? sets : 'chosen'}
-        options={(['all', 'standard', 'chosen'] as const).map((value) => ({ value, label: texts.setChoices[value] }))}
+        options={(['all', 'standard', 'chosen'] as const).map((value) => ({
+          value,
+          label: texts.setChoices[value],
+          disabled: value === 'standard' && !available.hasStandard ? texts.standardSince(formatDate(firstRotation(data))) : undefined,
+        }))}
         onChange={choose}
       />
       {typeof sets !== 'string' && (
@@ -85,9 +89,8 @@ function Classes({ data, available }: { data: Data; available: Availability }) {
     <ChipGroup
       label={t.value.classes} all={t.value.allClasses} selected={chosen}
       options={shown.map((value) => ({ value, label: names[value], disabled: isThere(value) ? undefined : t.value.notYet }))}
-      onChange={(next) => {
-        if (next.some(isThere)) updateGoal({ classes: available.classes.every((name) => next.includes(name)) ? 'all' : next });
-      }}
+      isEnough={(next) => next.some(isThere)}
+      onChange={(next) => updateGoal({ classes: available.classes.every((name) => next.includes(name)) ? 'all' : next })}
     />
   );
 }

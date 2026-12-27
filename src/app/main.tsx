@@ -28,6 +28,8 @@ import { EmptyTimeline } from './Timeline.tsx';
 const MOST_THREADS = 8;
 
 const root = document.getElementById('root')!;
+// The words for a browser that cannot run this.
+root.replaceChildren();
 
 effect(() => {
   document.documentElement.lang = locale.value;

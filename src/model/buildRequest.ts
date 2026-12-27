@@ -5,6 +5,7 @@ import {
 } from './data.ts';
 import type { Bundle, DustMode, EngineCard, EngineRequest, PackContent } from './engine.ts';
 import { estimateKey } from './estimates.ts';
+import { groupBy } from './groupBy.ts';
 import type {
   CardSpan, CatchUpTable, Data, DropTable, EngineRules, Pack, PackType, PriceItem, Quality, Rarity, SetInfo, Sourced,
 } from './types.ts';
@@ -339,7 +340,7 @@ function buyWholeSets(data: Data, s: Settings, date: string, rules: EngineRules,
 
 /** The whole sets that the player wants to buy. Whether they are on sale is another question. */
 function wholeSetsOf(data: Data, { buyAdventures, buyMiniSets }: Settings, entries: Entry[]): WholeSet[] {
-  const bySet = Map.groupBy(entries, ({ span }) => span.set);
+  const bySet = groupBy(entries, ({ span }) => span.set);
   return data.sets.flatMap((set): WholeSet[] => {
     const cards = bySet.get(set.id) ?? [];
     if (set.kind === 'adventure') return buyAdventures ? [{ set, what: 'adventure', cards }] : [];
@@ -369,8 +370,8 @@ function offeredPacks(
   data: Data, s: Settings, date: string, entries: Entry[], helps: (entry: Entry) => boolean,
 ): Offer[] | null {
   const inPacks = entries.filter(({ packQualities }) => packQualities.includes(true));
-  const ofSet = Map.groupBy(inPacks.filter(({ span }) => !span.noPack), ({ span }) => span.set);
-  const guestsOf = Map.groupBy(inPacks, ({ guestOf }) => guestOf);
+  const ofSet = groupBy(inPacks.filter(({ span }) => !span.noPack), ({ span }) => span.set);
+  const guestsOf = groupBy(inPacks, ({ guestOf }) => guestOf);
   const contents = (pack: Pack): Pick<Offer, 'slots' | 'isOpened'> => {
     const fits = ({ span, packQualities }: Entry) =>
       (pack.class === null || span.classes.includes(pack.class))

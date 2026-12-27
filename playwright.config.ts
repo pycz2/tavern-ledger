@@ -16,8 +16,8 @@ export default defineConfig({
   // Each page starts up to eight threads, so many pages at once only slow each other down.
   workers: 2,
   // All cards of the newest version take four seconds here, and much longer on a computer with two processors.
-  timeout: 90_000,
-  expect: { timeout: 30_000 },
+  timeout: process.env.CI ? 180_000 : 90_000,
+  expect: { timeout: process.env.CI ? 60_000 : 30_000 },
   use: { baseURL: address, trace: 'retain-on-failure' },
   projects: [
     { name: 'chromium', use: devices['Desktop Chrome'] },

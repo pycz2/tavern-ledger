@@ -42,6 +42,9 @@ test('availability_2014', () => {
   assert.deepEqual(availabilityAt(withoutNewPrices, '2014-12-08').currencies, ['gold', 'USD', 'EUR', 'GBP']);
 
   assert.equal(at.hasSignatures, false);
+  assert.equal(at.hasStandard, false);
+  assert.equal(availabilityAt(data, '2015-11-12').hasStandard, false);
+  assert.equal(availabilityAt(data, '2016-04-26').hasStandard, true);
   assert.equal(at.hasAdventures, true);
   assert.equal(at.hasMiniSets, false);
   // There was no Core set, but today it has free copies of the same cards.

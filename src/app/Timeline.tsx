@@ -43,7 +43,11 @@ export function Timeline({ data }: { data: Data }) {
       <Rail
         years={years} chosen={version}
         onKey={(key) => {
-          const next = { ArrowLeft: position - 1, ArrowRight: position + 1, Home: 0, End: items.length - 1 }[key];
+          // The earlier versions stand where a line of text begins.
+          const forward = document.documentElement.dir === 'rtl' ? -1 : 1;
+          const next = {
+            ArrowLeft: position - forward, ArrowRight: position + forward, Home: 0, End: items.length - 1,
+          }[key];
           if (next !== undefined) choose(next);
           return next !== undefined;
         }}

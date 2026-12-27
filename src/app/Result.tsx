@@ -1,6 +1,7 @@
 // The right page: the numbers, the probability and the price. Everything old stays, but pale, until something new comes.
 
 import { useComputed } from '@preact/signals';
+import { useEffect, useRef } from 'preact/hooks';
 
 import { t } from '../i18n/index.ts';
 import { summarize } from '../model/summary.ts';
@@ -8,6 +9,7 @@ import type { Data } from '../model/types.ts';
 import { Answer } from './Answer.tsx';
 import { Distribution } from './Distribution.tsx';
 import { Failure } from './Note.tsx';
+import { areNumbersInSight } from './NumbersBar.tsx';
 import { Prices } from './Prices.tsx';
 import { answeredSides, sidesOf } from './sides.ts';
 import { calculation, confidence, retry, stale } from './state/settings.ts';
@@ -17,14 +19,31 @@ export function Result({ data }: { data: Data }) {
   const { emptyGoal } = calculation.value;
   return (
     <div class="result" aria-busy={stale.value}>
-      {emptyGoal ? <EmptyGoal data={data} /> : (
-        <div class="answers">
-          <div class="sides">{sidesOf(data).map((side) => <Answer key={side.which} data={data} side={side} />)}</div>
-        </div>
-      )}
+      {emptyGoal ? <EmptyGoal data={data} /> : <Answers data={data} />}
       <Progress data={data} />
       <Distribution data={data} />
       <Prices data={data} />
+    </div>
+  );
+}
+
+function Answers({ data }: { data: Data }) {
+  const place = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // The numbers stand in the upper half.
+    const HALF = 0.5;
+    const observer = new IntersectionObserver((entries) => {
+      areNumbersInSight.value = entries.at(-1)!.intersectionRatio >= HALF;
+    }, { threshold: HALF });
+    observer.observe(place.current!);
+    return () => {
+      observer.disconnect();
+      areNumbersInSight.value = true;
+    };
+  }, []);
+  return (
+    <div ref={place} class="answers">
+      <div class="sides">{sidesOf(data).map((side) => <Answer key={side.which} data={data} side={side} />)}</div>
     </div>
   );
 }
@@ -50,13 +69,13 @@ function useReadyText(data: Data) {
   return useComputed(() => {
     const { status, emptyGoal } = calculation.value;
     if (stale.value || status !== 'done') return '';
-    const { answer, packs } = t.value;
+    const { answer, noNumber, packs } = t.value;
     if (emptyGoal) return answer.ready(answer.emptyGoal);
     const answered = answeredSides(data);
     const texts = sidesOf(data).map((side) => {
       const { batches } = answered.find(({ which }) => which === side.which)?.state ?? {};
       const number = batches && summarize(batches, confidence.peek() / 100).packs;
-      return `${side.title}: ${number === undefined ? answer.noAnswer : packs(number)}.`;
+      return `${side.title}: ${number === undefined ? noNumber : packs(number)}.`;
     });
     return answer.ready(texts.join(' '));
   });

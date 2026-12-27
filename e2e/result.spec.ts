@@ -46,7 +46,7 @@ test('prices_of_naxxramas', async ({ page }) => {
     ' | Then | Now',
     'Gold | 89,100 | 73,300', 'packs | 85,600 | 70,500', 'whole sets | 3,500 | 2,800',
     'US dollars | $1,033.79 | not for sale', 'packs | $1,008.80 | $831.84', 'whole sets | $24.99 | not for sale',
-    'Runestones | nothing was sold for them | 85,700', 'packs | 83,200', 'whole sets | 2,500',
+    'Runestones | not in use | 85,700', 'packs | 83,200', 'whole sets | 2,500',
   ]);
 });
 
@@ -68,15 +68,15 @@ test('latest_version_has_one_answer', async ({ page }) => {
 test('unreachable_offers_dust', async ({ page }) => {
   await page.goto('#v=2018-12-04&sets=HOF&dust=off');
   const then = side(page, 'Then');
-  await expect(then).toContainText('there is no way to get 21 copies');
+  await expect(then).toContainText('The chosen packs cannot complete this goal: 21 copies are missing. These packs do not have them, and dust is off.');
   await expect(then.getByRole('listitem').filter({ visible: true })).toHaveCount(8);
   await then.getByText('5 more cards').click();
   await expect(then.getByRole('listitem').filter({ visible: true })).toHaveCount(13);
   await expect(then.getByText('Azure Drake')).toBeVisible();
-  await expect(side(page, 'Now')).toContainText('there is no way to get 5 copies');
+  await expect(side(page, 'Now')).toContainText('5 copies are missing');
   await expect(side(page, 'Now').getByRole('button', { name: 'Open Wild packs' })).toBeVisible();
 
-  await then.getByRole('button', { name: 'Dust extra copies' }).click();
+  await then.getByRole('button', { name: 'Disenchant extra copies' }).click();
   await expect(page).not.toHaveURL(/dust/);
   await expect(page.locator('#answer')).toBeFocused();
   await ready(page);
@@ -87,9 +87,12 @@ test('signature_goal_names_the_card', async ({ page }) => {
   // The longest calculation of all: thousands of packs for each trial.
   test.slow();
   await page.goto('#q=signature');
-  await expect(side(page, 'Today')).toContainText('Gnomelia, S.A.F.E. Pilot');
+  // Today it is one card in both languages. New sets can bring others.
+  const cards = page.locator('.card-names li');
+  await expect(cards.first()).toHaveText(/^[A-Z].+/);
   await page.getByLabel('Language').selectOption('ru');
-  await expect(side(page, 'Сегодня')).toContainText('Гномелия из СПАС');
+  await expect(cards.first()).toHaveText(/^[А-ЯЁ].+/);
+  await expect(side(page, 'Сегодня')).toContainText(/С выбранными паками цели не достичь: не хватит \d+ копи/);
   // Nothing gives the whole goal, so the button asks for a little less.
   await page.getByRole('button', { name: /Собирать \d+\s%/ }).click();
   await expect(page.getByRole('status')).toHaveText(/Ответ готов\./, { timeout: 180_000 });
@@ -102,7 +105,7 @@ test('names_that_did_not_load_can_be_asked_again', async ({ page }) => {
   await expect(page.getByText('The names of the cards did not load.')).toBeVisible();
   await page.unroute('**/cards-en-*.json');
   await button(page, 'Try again').click();
-  await expect(side(page, 'Today')).toContainText('Gnomelia');
+  await expect(page.locator('.card-names li').first()).toHaveText(/^[A-Z].+/);
 });
 
 test('empty_goal_offers_a_fix', async ({ page }) => {
@@ -112,6 +115,16 @@ test('empty_goal_offers_a_fix', async ({ page }) => {
   await button(page, 'All classes').click();
   await expect(side(page, 'Then')).toContainText('856 packs');
   await expect(page).toHaveURL(new RegExp(`${naxxramas}$`));
+});
+
+test('empty_goal_with_two_causes', async ({ page }) => {
+  await page.goto(`${naxxramas}&sets=ICECROWN&cls=DEATHKNIGHT&rar=epic`);
+  await expect(page.getByText('The goal only has cards of these sets: Knights of the Frozen Throne.')).toBeVisible();
+  await expect(page.getByText('The goal only has cards of these classes: Death Knight.')).toBeVisible();
+  await button(page, 'All sets and all classes').click();
+  await expect(side(page, 'Then')).toContainText(/\d packs/);
+  // The rarity was not to blame.
+  await expect(page).toHaveURL(new RegExp(`${naxxramas}&rar=epic$`));
 });
 
 test('missing_packs_offer_others', async ({ page }) => {

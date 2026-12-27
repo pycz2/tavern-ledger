@@ -36,7 +36,7 @@ export function Gallery() {
       <Frame
         goal={(
           <>
-            <Section title={text.rarities} aside={<Button onClick={() => setRarities([...RARITIES])}>{text.allSets}</Button>}>
+            <Section title={text.rarities}>
               <ChipGroup
                 label={text.rarities} selected={rarities} onChange={setRarities}
                 options={RARITIES.map((value) => ({ value, label: text[value], mark: <Icon name={value} /> }))}
@@ -83,7 +83,6 @@ export function Gallery() {
               <div class="gallery-row">
                 <Button kind="solid" onClick={() => setPresses(presses + 1)}>{text.add}</Button>
                 <Button onClick={() => setPresses(presses + 1)}>{text.reset}</Button>
-                <Button onClick={() => {}} disabled>{text.unavailable}</Button>
               </div>
               <Disclosure summary={text.more}><p>{text.moreText}</p></Disclosure>
             </Section>

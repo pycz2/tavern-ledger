@@ -77,6 +77,31 @@
   overflow-x: auto;
 }
 
+/* The end of the table fades while there is more of it. If everything fits, the timeline and its fading do nothing. */
+@supports (animation-timeline: scroll(self inline)) {
+  .table-scroll {
+    mask-image: linear-gradient(to var(--to-end), #000 calc(100% - 3rem), rgb(0 0 0 / var(--end-of-table)));
+    animation: end-of-table linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+
+@property --end-of-table {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+@keyframes end-of-table {
+  from {
+    --end-of-table: 0;
+  }
+
+  90% {
+    --end-of-table: 0;
+  }
+}
+
 .table-scroll .ledger {
   min-inline-size: calc(5.5rem + var(--columns) * var(--price));
 }

@@ -28,8 +28,8 @@ export function Prices({ data }: { data: Data }) {
   const { prices: texts } = t.value;
 
   const hasWholeSets = sides.some(({ state }) => state.built.fixed.length > 0);
-  const others = goal!.percent < 100 && hasWholeSets ? sides.map(withoutWholeSets) : [];
-  const isCompared = others.length > 0 && !others.includes(null);
+  const isCompared = goal!.percent < 100 && hasWholeSets;
+  const others = isCompared ? sides.map(withoutWholeSets) : [];
   const isUsed = ({ date }: Side, currency: string) => isCurrencyUsed(data, currency, date);
   return (
     <Section title={texts.title} class="prices" aria-busy={stale.value}>
@@ -70,14 +70,16 @@ export function Prices({ data }: { data: Data }) {
               <th scope="row">{texts.packsNeeded}</th>
               {others.map((other, i) => (typeof other === 'string'
                 ? <td key={i} rowSpan={1 + currencies.length} class="no-price">{texts.impossible}</td>
-                : <td key={i}>{formatNumber(summarize(other!.batches, confidence.value / 100).packs)}</td>))}
+                : <td key={i}>{other ? formatNumber(summarize(other.batches, confidence.value / 100).packs) : '…'}</td>))}
             </tr>
             {currencies.map((currency, c) => (
               <tr key={currency}>
                 <th scope="row">{t.value.currencyNames[currency]}</th>
                 {others.map((other, i) => (
                   <Fragment key={i}>
-                    {typeof other !== 'string' && <td><Sum price={packsPrice(other!, currency, c)} currency={currency} when={sides[i].when} /></td>}
+                    {typeof other !== 'string' && (
+                      <td>{other ? <Sum price={packsPrice(other, currency, c)} currency={currency} when={sides[i].when} /> : '…'}</td>
+                    )}
                   </Fragment>
                 ))}
               </tr>

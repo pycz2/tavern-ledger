@@ -60,7 +60,8 @@ jobs:
 
   browsers:
     needs: site
-    runs-on: ubuntu-latest
+    # WebKit is far too slow on Linux, and on a Mac it is closer to Safari.
+    runs-on: ${{ matrix.browser == 'webkit' && 'macos-latest' || 'ubuntu-latest' }}
     timeout-minutes: 20
     strategy:
       fail-fast: false

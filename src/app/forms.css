@@ -49,6 +49,11 @@
   margin-block: calc(-1 * var(--line)) var(--line);
 }
 
+/* The way back to the usual settings stands under everything that it changes. */
+.reset {
+  margin-block-end: 0;
+}
+
 /* The parts of one sentence: this pack, so many, add them. */
 .add-packs {
   display: flex;

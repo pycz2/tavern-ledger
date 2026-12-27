@@ -46,6 +46,11 @@ export function isInStandard({ released, standardUntil }: SetInfo, date: string)
   return released <= date && (standardUntil === null || date < standardUntil);
 }
 
+/** The day on which sets left Standard for the first time. The format began with it. */
+export function firstRotation(data: Pick<Data, 'versions'>): string {
+  return data.versions.find(({ reasons }) => reasons.includes('rotation'))!.date;
+}
+
 /** Cards that the player could see in a version. `version` is a position in `data.versions`. */
 export function cardsAt(data: Pick<Data, 'cards'>, version: number): CardSpan[] {
   return data.cards.filter((card) => isThere(card, version));

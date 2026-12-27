@@ -107,7 +107,15 @@
 
 .number-figure > span {
   position: relative;
-  inset-block-start: calc(1.5 * var(--line) - var(--drop) - 0.25rem - 0.255em);
+  /* High enough for the tail of a comma. */
+  inset-block-start: calc(1.5 * var(--line) - var(--drop) - 0.4rem - 0.255em);
+}
+
+/* Here some of its texts take two lines and others one. The page must not move with every step of the probability. */
+@container (width < 13.5rem) {
+  .side-error {
+    min-block-size: calc(2 * var(--line));
+  }
 }
 
 .number-unit {

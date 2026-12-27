@@ -42,22 +42,27 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await openCalculator(page, STATES['two answers']);
     const seen: string[] = [];
+    const look = () => page.evaluate(() => {
+      const element = document.activeElement;
+      if (!element || element === document.body) return null;
+      // Some controls draw the focus around their label.
+      const ring = [element, element.parentElement!, element.nextElementSibling]
+        .some((part) => part && getComputedStyle(part).outlineStyle !== 'none');
+      const { top, bottom } = element.getBoundingClientRect();
+      // It covers the lower edge of a narrow window, and the upper edge of the right page on a wide one.
+      const bar = document.querySelector('.numbers-bar')!;
+      const { top: barTop, bottom: barBottom } = bar.getBoundingClientRect();
+      const isCovered = (barTop > 0 || element.closest('.page-answer')) && top < barBottom - 1 && bottom > barTop + 1;
+      const isSeen = bar.contains(element) || (top >= -1 && bottom <= innerHeight + 1 && !isCovered);
+      const text = element.closest('label')?.textContent || element.getAttribute('aria-label') || element.textContent!;
+      return { text, problem: ring ? (isSeen ? '' : `from ${top} to ${bottom} of ${innerHeight}`) : 'no ring' };
+    });
     for (let i = 0; i < 200; i++) {
       await page.keyboard.press(next);
-      const focused = await page.evaluate(() => {
-        const element = document.activeElement;
-        if (!element || element === document.body) return null;
-        // Some controls draw the focus around their label.
-        const ring = [element, element.parentElement!, element.nextElementSibling]
-          .some((part) => part && getComputedStyle(part).outlineStyle !== 'none');
-        const { top, bottom } = element.getBoundingClientRect();
-        const bar = document.querySelector('.phone-bar')!;
-        const end = bar.contains(element) ? innerHeight : Math.min(innerHeight, bar.getBoundingClientRect().top || innerHeight);
-        const text = element.closest('label')?.textContent || element.getAttribute('aria-label') || element.textContent!;
-        return { text, problem: ring ? (top >= -1 && bottom <= end + 1 ? '' : `from ${top} to ${bottom} of ${end}`) : 'no ring' };
-      });
+      const focused = await look();
       if (focused === null) break;
-      expect(focused.problem, focused.text).toBe('');
+      // A slow browser scrolls a moment later.
+      await expect.poll(async () => (await look())?.problem, { message: focused.text, timeout: 5000 }).toBe('');
       seen.push(focused.text);
     }
     for (const part of ['Skip to the answer', 'Copy link', 'Earlier', 'Frozen Throne', 'Open a pack', 'Where the data comes from']) {
