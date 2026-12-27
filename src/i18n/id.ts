@@ -58,7 +58,7 @@ export const id: Messages = {
 
   // The left page
   sets: 'Set',
-  setChoices: { all: 'Semua', standard: 'Standard', chosen: 'Pilih' },
+  setChoices: { all: 'Semua', standard: 'Standard', chosen: 'Pilih', cards: 'Per kartu' },
   standardSince: (date) => `Baru ada sejak ${date}`,
   wholeYear: (year) => `Semua ${year}`,
   rarities: 'Rarity',
@@ -78,6 +78,32 @@ export const id: Messages = {
   share: 'Seberapa banyak',
   shareText: (percent) => `${percent} dari semua copy`,
   keepOne: 'Minimal satu harus tetap dipilih.',
+
+  goalCards: {
+    choose: 'Pilih kartu',
+    change: 'Tambah atau hapus kartu',
+    noneYet: 'Pilih kartu satu per satu atau tempel kode deck.',
+    chosen: (cards, copies) => `${count(cards, 'kartu')}, ${count(copies, 'copy')}`,
+    added: (cards) => `${count(cards, 'kartu')} ditambahkan secara manual.`,
+    leftOut: (cards) => `${count(cards, 'kartu')} dihapus secara manual.`,
+    undo: 'Batalkan perubahan ini',
+    deck: 'Kode deck',
+    deckHint: 'Salin deck di game atau di situs lain, lalu tempel di sini.',
+    news: {
+      deck: (cards) => `Sekarang ${count(cards, 'kartu')} dari deck itu ada di target.`,
+      free: (cards) => `${count(cards, 'kartu')} ada di Core set yang gratis.`,
+      others: (cards) => `${count(cards, 'kartu')} tidak cocok dengan versi atau jenis copy ini.`,
+      notDeck: 'Tidak ada kode deck di dalamnya.',
+      all: (cards) => `Ditambahkan ke target: ${cards}.`,
+      none: (cards) => `Dihapus dari target: ${cards}.`,
+      undone: 'Perubahan per kartu sudah dibatalkan.',
+    },
+    // The window
+    title: 'Kartu di target',
+    howTo: 'Tandai berapa copy yang kamu mau untuk setiap kartu. Buka sebuah set untuk melihat kartunya.',
+    onlyGoal: 'Hanya kartu di target',
+    cardsOf: (cards, most) => `${cards} dari ${most} kartu`,
+  },
 
   packsTitle: 'Pack yang dibuka',
   mainPack: 'Jenis utama',
@@ -148,7 +174,8 @@ export const id: Messages = {
   },
   trouble: {
     filters: {
-      sets: { reason: (names) => `Target ini hanya berisi kartu dari set berikut: ${names}.`, none: 'Belum ada set di target ini.', fix: 'Semua set' },
+      sets: { reason: (names) => `Target ini hanya berisi kartu dari set berikut: ${names}.`, none: 'Belum ada set atau kartu yang dipilih untuk target ini.', fix: 'Semua set' },
+      cards: { reason: 'Semua kartu yang cocok dengan target ini sudah kamu hapus.', fix: 'Kembalikan kartunya' },
       classes: { reason: (names) => `Target ini hanya berisi kartu dari class berikut: ${names}.`, none: 'Belum ada class di target ini.', fix: 'Semua class' },
       rarities: { reason: 'Tidak ada kartu seperti itu di rarity yang dipilih.', none: 'Belum ada rarity di target ini.', fix: 'Semua rarity' },
       quality: {
@@ -274,6 +301,8 @@ export const id: Messages = {
       title: 'Yang masih harus dicari',
       text: (cards, copies) =>
         `Target ini berisi ${count(cards, 'kartu')}. Satu deck memuat satu copy untuk kartu Legendary dan dua untuk kartu lain, jadi totalnya ${count(copies, 'copy')}.`,
+      textOfChosen: (cards, copies) =>
+        `Target ini berisi ${count(cards, 'kartu')}. Dengan jumlah copy yang kamu pilih, totalnya ${count(copies, 'copy')}.`,
       copies: 'Copy di target',
       owned: 'sudah kamu punya',
       fromSets: 'didapat dari set utuh',
@@ -408,6 +437,56 @@ export const id: Messages = {
       engine: 'Kode perhitungannya',
       checks: 'Perbandingan dengan data yang sudah diketahui',
     },
+  },
+
+  helper: {
+    title: 'Pack yang dibuka berikutnya',
+    open: 'Catat pack yang dibuka',
+    explanation: 'Setiap kali kamu mencatat pack, sarannya dihitung ulang.',
+    nextPack: (chance, copies, dust) =>
+      `Peluang dapat kartu yang kamu butuhkan: ${chance}. Rata-rata pack ini memberi ${copies} copy untuk target dan ${dust} dust.`,
+    own: (packs) => `Kamu sudah punya ${count(packs, 'pack')} seperti ini.`,
+    equal: (kinds) => `${count(kinds, 'jenis pack lain')} sama bagusnya.`,
+    legendary: (packs) => `Dalam ${count(packs, 'pack')} berikutnya pasti ada kartu Legendary.`,
+    reached: 'Kamu tidak butuh pack lagi: kartu dan dust kamu sudah cukup untuk target ini.',
+    craft: 'Craft kartu ini:',
+    useless: 'Tidak satu pun pack ini mendekatkanmu ke target.',
+    notThere: 'Sekarang pack ini tidak bisa dibeli.',
+    failed: 'Saran gagal dihitung.',
+
+    compare: 'Pack yang dibandingkan',
+    ofSettings: 'Dari pengaturan',
+    ofShop: (inCurrency) => `Semua di shop, menurut harga ${inCurrency}`,
+    comparison: 'Perbandingan',
+    perPack: 'Seberapa jauh satu pack mendekatkanmu ke target. Yang terbaik bernilai 100%.',
+    perPrice: 'Seberapa jauh biaya yang sama mendekatkanmu ke target. Pack terbaik bernilai 100%.',
+    price: (price) => `${price}/pack`,
+
+    record: 'Isi pack yang dibuka',
+    card: 'Kartu dari pack',
+    cardHint: 'Tulis sebagian namanya. Tekan Enter untuk menambahkan kartu pertama.',
+    notInPack: 'Tidak ada kartu seperti itu di pack ini.',
+    adds: (card, kind) => `Tambahkan: ${card}, ${kind}`,
+    needed: 'dibutuhkan',
+    save: 'Tambahkan ke koleksi',
+    saveEmpty: 'Catat tanpa kartu',
+    hint: 'Kartu yang tidak kamu butuhkan boleh dilewati, tapi dust-nya jadi tidak dihitung.',
+    recorded: (pack) => `Dicatat: ${pack}.`,
+    copies: (copies) => `${count(copies, 'copy')} untuk target.`,
+    sinceLegendary: 'Pack sejak kartu Legendary terakhir',
+    sinceLegendaryHint: 'Kalau kamu tahu angkanya, sarannya akan lebih tepat.',
+
+    state: 'Sisa menuju target',
+    missing: 'Copy yang masih kurang',
+    dust: 'Dust yang kamu punya',
+    cost: 'Dust untuk craft semua sisanya',
+    missingCards: (cards) => count(cards, 'kartu yang masih kurang'),
+
+    how: 'Cara saran ini dibuat',
+    howText: 'Program ini memakai target, koleksi, dan pengaturan dust kamu. Hingga 40 pack dari setiap jenis dibuka berturut-turut, ribuan kali, lalu dibandingkan seberapa jauh semuanya mendekatkanmu ke target.',
+    howTimers: 'Program ini mencatat sudah berapa lama tidak ada kartu Epic atau Legendary yang keluar, dan memperhitungkan kartu Legendary di sepuluh pack pertama dari suatu set.',
+    howSets: 'Mini-set dan adventure yang kamu pilih untuk dibeli dianggap sudah dibeli.',
+    howReload: 'Setelah membuka banyak pack, muat lagi koleksimu: itu lebih cepat daripada mencatat setiap kartu.',
   },
 
   collection: {

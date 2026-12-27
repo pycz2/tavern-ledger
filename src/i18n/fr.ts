@@ -13,6 +13,11 @@ function form(number: number, one: string, many: string): string {
   return plural('fr-FR', number, { one, many, other: many });
 }
 
+/** The word after a finished number with one decimal: 1,4 exemplaire, but 2,0 exemplaires. */
+function ofTenths(number: string, one: string, many: string): string {
+  return /^[01],/.test(number) ? one : many;
+}
+
 /** The first day of a month: 1er août. `Intl` writes 1 août. */
 function day(date: string): string {
   return String(date).replace(/^1(?=\s)/, '1er');
@@ -65,7 +70,7 @@ export const fr: Messages = {
 
   // La page de gauche
   sets: 'Ensembles',
-  setChoices: { all: 'Tous', standard: 'Standard', chosen: 'Choisir' },
+  setChoices: { all: 'Tous', standard: 'Standard', chosen: 'Choisir', cards: 'Carte par carte' },
   standardSince: (date) => `Ce mode existe depuis le ${day(date)}`,
   wholeYear: (year) => `Tout ${year}`,
   rarities: 'Raretés',
@@ -85,6 +90,31 @@ export const fr: Messages = {
   share: 'Quelle part',
   shareText: (percent) => `${percent} des exemplaires`,
   keepOne: 'Il faut garder au moins un choix.',
+
+  goalCards: {
+    choose: 'Choisir les cartes',
+    change: 'Ajouter ou retirer des cartes',
+    noneYet: 'Choisissez les cartes une par une ou collez un code de deck.',
+    chosen: (cards, copies) => `${count(cards, 'carte', 'cartes')}, ${count(copies, 'exemplaire', 'exemplaires')}`,
+    added: (cards) => `${count(cards, 'carte ajoutée', 'cartes ajoutées')} individuellement.`,
+    leftOut: (cards) => `${count(cards, 'carte retirée', 'cartes retirées')} individuellement.`,
+    undo: 'Annuler ces modifications',
+    deck: 'Code de deck',
+    deckHint: 'Copiez un deck dans le jeu ou sur un autre site et collez-le ici.',
+    news: {
+      deck: (cards) => `L’objectif contient maintenant ${count(cards, 'carte', 'cartes')} du deck.`,
+      free: (cards) => `${count(cards, 'carte fait partie', 'cartes font partie')} de l’ensemble fondamental gratuit.`,
+      others: (cards) => `${count(cards, 'carte ne correspond', 'cartes ne correspondent')} pas à cette version ou à ce type d’exemplaires.`,
+      notDeck: 'Il n’y a pas de code de deck là-dedans.',
+      all: (cards) => `Ajouté à l’objectif : ${cards}.`,
+      none: (cards) => `Retiré de l’objectif : ${cards}.`,
+      undone: 'Les modifications carte par carte sont annulées.',
+    },
+    title: 'Cartes de l’objectif',
+    howTo: 'Indiquez combien d’exemplaires d’une carte vous voulez. Ouvrez un ensemble pour voir ses cartes.',
+    onlyGoal: 'Seulement les cartes de l’objectif',
+    cardsOf: (cards, most) => `${cards} cartes sur ${most}`,
+  },
 
   packsTitle: 'Quels paquets ouvrir',
   mainPack: 'Type principal',
@@ -155,7 +185,8 @@ export const fr: Messages = {
   },
   trouble: {
     filters: {
-      sets: { reason: (names) => `L’objectif ne contient que des cartes de ces ensembles : ${names}.`, none: 'L’objectif n’a aucun ensemble.', fix: 'Tous les ensembles' },
+      sets: { reason: (names) => `L’objectif ne contient que des cartes de ces ensembles : ${names}.`, none: 'L’objectif n’a aucun ensemble ni aucune carte choisie individuellement.', fix: 'Tous les ensembles' },
+      cards: { reason: 'Vous avez retiré toutes les cartes qui correspondent au reste de l’objectif.', fix: 'Remettre les cartes' },
       classes: { reason: (names) => `L’objectif ne contient que des cartes de ces classes : ${names}.`, none: 'L’objectif n’a aucune classe.', fix: 'Toutes les classes' },
       rarities: { reason: 'Il n’y a pas de telles cartes dans les raretés choisies.', none: 'L’objectif n’a aucune rareté.', fix: 'Toutes les raretés' },
       quality: {
@@ -285,6 +316,8 @@ export const fr: Messages = {
       title: 'Ce qu’il reste à trouver',
       text: (cards, copies) =>
         `L’objectif compte ${count(cards, 'carte', 'cartes')}. Un deck accepte un seul exemplaire d’une carte légendaire et deux de toute autre carte, ce qui fait ${count(copies, 'exemplaire', 'exemplaires')}.`,
+      textOfChosen: (cards, copies) =>
+        `L’objectif compte ${count(cards, 'carte', 'cartes')}. Avec le nombre d’exemplaires que vous avez choisi, cela fait ${count(copies, 'exemplaire', 'exemplaires')}.`,
       copies: 'Exemplaires visés',
       owned: 'vous les avez déjà',
       fromSets: 'viennent des en\u00ADsembles complets',
@@ -419,6 +452,56 @@ export const fr: Messages = {
       engine: 'Le code du calcul',
       checks: 'Comparaison avec des données connues',
     },
+  },
+
+  helper: {
+    title: 'Quel paquet ouvrir ensuite',
+    open: 'Noter un paquet ouvert',
+    explanation: 'Après chaque paquet noté, le conseil est recalculé.',
+    nextPack: (chance, copies, dust) =>
+      `Ce paquet a ${chance} de chances de contenir une carte qu’il vous faut. En moyenne, il donne ${copies} ${ofTenths(copies, 'exemplaire', 'exemplaires')} pour l’objectif et ${dust} de poussière.`,
+    own: (packs) => `Vous avez déjà ${count(packs, 'paquet de ce type', 'paquets de ce type')}.`,
+    equal: (kinds) => `${count(kinds, 'autre type de paquets convient', 'autres types de paquets conviennent')} tout aussi bien.`,
+    legendary: (packs) => `Une carte légendaire est garantie ${form(packs, 'dans le prochain paquet', 'dans les # prochains paquets')}.`,
+    reached: 'Vous n’avez plus besoin de paquets : vos cartes et votre poussière suffisent pour l’objectif.',
+    craft: 'Créez ces cartes :',
+    useless: 'Aucun de ces paquets ne vous rapproche de l’objectif.',
+    notThere: 'Ces paquets ne sont pas en vente actuellement.',
+    failed: 'Le conseil n’a pas pu être calculé.',
+
+    compare: 'Quels paquets comparer',
+    ofSettings: 'Ceux des réglages',
+    ofShop: (inCurrency) => `Toute la boutique, par prix ${inCurrency}`,
+    comparison: 'Comparaison',
+    perPack: 'De combien un paquet vous rapproche de l’objectif. Le meilleur est à 100 %.',
+    perPrice: 'De combien la même somme vous rapproche de l’objectif. Le meilleur paquet est à 100 %.',
+    price: (price) => `${price} par paquet`,
+
+    record: 'Ce qu’il y avait dans le paquet',
+    card: 'Carte du paquet',
+    cardHint: 'Écrivez une partie du nom. La touche Entrée ajoute la première carte.',
+    notInPack: 'Il n’y a pas de carte de ce nom dans ce paquet.',
+    adds: (card, kind) => `Ajouter : ${card}, ${kind}`,
+    needed: 'utile',
+    save: 'Ajouter à la collection',
+    saveEmpty: 'Noter sans cartes',
+    hint: 'Vous pouvez laisser de côté les cartes inutiles, mais leur poussière ne sera pas comptée.',
+    recorded: (pack) => `Noté : ${pack}.`,
+    copies: (copies) => `${count(copies, 'exemplaire', 'exemplaires')} pour l’objectif.`,
+    sinceLegendary: 'Paquets depuis la dernière carte légendaire',
+    sinceLegendaryHint: 'Si vous connaissez ce nombre, le conseil sera plus précis.',
+
+    state: 'Où en est l’objectif',
+    missing: 'Exemplaires à trouver',
+    dust: 'Votre poussière',
+    cost: 'Poussière pour créer tout le reste',
+    missingCards: (cards) => count(cards, 'carte manquante', 'cartes manquantes'),
+
+    how: 'Comment le conseil est calculé',
+    howText: 'Le programme prend votre objectif, votre collection et vos réglages de poussière. Il ouvre jusqu’à 40 paquets de chaque type à la suite, des milliers de fois, et compare de combien ils vous rapprochent de l’objectif.',
+    howTimers: 'Il compte depuis combien de paquets vous n’avez pas eu de carte épique ou légendaire, et tient compte de la carte légendaire des dix premiers paquets d’un ensemble.',
+    howSets: 'Les mini-sets et les aventures que vous avez choisi d’acheter comptent comme achetés.',
+    howReload: 'Après beaucoup de paquets, rechargez votre collection : c’est plus rapide que de noter chaque carte.',
   },
 
   collection: {
