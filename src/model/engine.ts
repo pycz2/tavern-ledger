@@ -109,8 +109,8 @@ export interface Advice {
   craftCost: number | null;
   /** Whether `gain` is dust. If dust cannot finish the goal, it is the number of copies. */
   isDust: boolean;
-  /** The kind that the calculation would open now. Null if the goal is reached. */
-  next: number | null;
+  /** The cards and the dust are enough. If not, it can still be that no kind of packs helps. */
+  isReached: boolean;
   /** One for each kind of packs. */
   prospects: Prospect[];
 }

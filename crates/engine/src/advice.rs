@@ -30,8 +30,8 @@ pub struct Advice {
     /// Whether `Stop::gain` is dust. If dust cannot finish the goal, it is the number
     /// of copies.
     pub is_dust: bool,
-    /// The kind that `run` would buy now, for goals that no prospect brings closer.
-    pub next: Option<usize>,
+    /// The cards and the dust are enough. If not, it can still be that no kind helps.
+    pub is_reached: bool,
     /// One for each kind of the request, the gifts too.
     pub prospects: Vec<Prospect>,
 }
@@ -69,7 +69,7 @@ pub fn advise(req: &Request, trials: u32, seed: u64) -> Result<Advice, EngineErr
             "the number of trials must be from 1 to {MOST_TRIALS}"
         ));
     }
-    let (openers, start, mut choice) = prepare_any(req)?;
+    let (openers, start, _) = prepare_any(req)?;
     let is_dust = start.can_dust_finish();
     let mut observer = Recent {
         req,
@@ -106,11 +106,7 @@ pub fn advise(req: &Request, trials: u32, seed: u64) -> Result<Advice, EngineErr
         dust: start.dust(),
         craft_cost: start.craft_cost(),
         is_dust,
-        next: if start.is_done() {
-            None
-        } else {
-            choice.next(&start)
-        },
+        is_reached: start.is_done(),
         prospects,
     })
 }
@@ -299,7 +295,7 @@ mod tests {
             assert_eq!(advice.is_dust, is_dust);
             assert_eq!((advice.missing_copies, advice.dust), (20, 0));
             assert_eq!(advice.craft_cost, Some(800));
-            assert_eq!(advice.next, Some(0));
+            assert!(!advice.is_reached);
             let prospect = &advice.prospects[0];
             assert_eq!(
                 (prospect.helpful, prospect.copies, prospect.dust),
@@ -324,7 +320,7 @@ mod tests {
         );
         req.starting_dust = 800;
         let advice = advise(&req, 10, 1).unwrap();
-        assert_eq!((advice.missing_copies, advice.next), (20, None));
+        assert_eq!((advice.missing_copies, advice.is_reached), (20, true));
         assert_eq!(advice.prospects[0].stops, [Stop::default(); 4]);
         assert_eq!(advice.prospects[0].copies, 0);
     }
@@ -348,7 +344,7 @@ mod tests {
         assert!(!advice.is_dust);
         assert!(worth(&advice.prospects[0]) > 0.0);
         assert_eq!(worth(&advice.prospects[1]), 0.0);
-        assert_eq!(advice.next, Some(0));
+        assert!(!advice.is_reached);
     }
 
     #[test]

@@ -71,9 +71,9 @@ export async function adviseOn(
   if (builts.length === 0) return { kind: 'pack-not-available' };
   const advices = await Promise.all(builts.map(({ request }) => runner.advise(request, TRIALS, SEED, signal)));
 
-  const [{ missingCopies, dust, craftCost, next }] = advices;
+  const [{ missingCopies, dust, craftCost, isReached }] = advices;
   const state = { built: builts[0], missingCopies, dust, craftCost };
-  if (next === null) return { kind: 'reached', state };
+  if (isReached) return { kind: 'reached', state };
   const offers = builts.flatMap((built, i) => offersOf(built, advices[i], scope !== 'settings'));
   const best = Math.max(...offers.map(({ worth }) => worth));
   return {
