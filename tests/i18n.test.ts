@@ -96,15 +96,27 @@ function flawsOf(messages: object, { tag, dir }: { tag: string; dir: string }): 
       const isThere = (text: Text, value: unknown) => digitsOf(say(text, values)).includes(String(value));
       for (const value of values) if (isThere(original, value) && !isThere(text, value)) flaw(`does not show the value ${value}`);
     }
-    if (!wantsNumbers(original) && dir === 'rtl') {
+    const isCount = wantsNumbers(original);
+    if (!isCount && dir === 'rtl') {
       for (const word of WORDS) if (said.split(isolate(word)).join('').includes(word)) flaw(`needs isolate() around ${word}`);
     }
     // `plural` complains about a form that is missing.
     const complaints = mock.method(console, 'error', () => {});
-    if (wantsNumbers(original)) for (const number of counts) text(...NUMBERS.map(() => number));
+    const languages = new Set<string>();
+    const { select } = Intl.PluralRules.prototype;
+    const rules = mock.method(Intl.PluralRules.prototype, 'select', function (this: Intl.PluralRules, number: number) {
+      languages.add(new Intl.Locale(this.resolvedOptions().locale).language);
+      return select.call(this, number);
+    });
+    if (isCount) for (const number of counts) text(...NUMBERS.map(() => number));
     const forms = new Set(complaints.mock.calls.map(({ arguments: [text] }) => /form "\w+"/.exec(text)?.[0]));
     complaints.mock.restore();
+    rules.mock.restore();
     for (const form of forms) flaw(`has no ${form}`);
+    // Somebody copied the English text with its tag.
+    for (const language of languages) {
+      if (language !== new Intl.Locale(tag).language) flaw(`counts by the rules of ${language}`);
+    }
   }
   return flaws;
 }
@@ -138,10 +150,12 @@ test('flaws_of_a_translation_are_found', () => {
     /^chart.withinBoth\(\) does not show the value Qxi/);
   has(flawsOf({ ...ru, packs: (number: number) => plural('ru-RU', number, { one: '# пак', many: '# паков' }) }, russian),
     /^packs\(\) has no form "few"/);
+  has(flawsOf({ ...ru, packs: (number: number) => plural('en-US', number, { one: '# пак', other: '# паков' }) }, russian),
+    /^packs\(\) counts by the rules of en/);
   has(flawsOf({ ...ru, retry: '٣ раза' }, russian), /^retry has other digits/);
   // The Arabic letters of the invented language are fine, and its values are isolated.
   const arabic = pseudoMessages(en, 'rtl');
-  assert.deepEqual(flawsOf(arabic, LANGUAGES.ar).filter((flaw) => !/has no form/.test(flaw)), []);
+  assert.deepEqual(flawsOf(arabic, LANGUAGES.ar).filter((flaw) => !/counts by the rules of en/.test(flaw)), []);
   has(flawsOf({ ...arabic, enough: (percent: string) => `ا ${percent}` }, LANGUAGES.ar), /^enough\(\) needs isolate/);
 });
 
