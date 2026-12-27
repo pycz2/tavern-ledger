@@ -2,6 +2,8 @@
 
 How many packs does it take to collect a set, a class or every card in Hearthstone? Tavern Ledger answers for 63 versions of the game, from March 2014 to today, by the rules and prices of that day and by those of today.
 
+![The page: 342 packs then and 323 now for Knights of the Frozen Throne](public/preview.jpg)
+
 **[Open the site](https://pycz2.github.io/tavern-ledger/)** · [По-русски](#по-русски)
 
 - Choose sets, rarities, classes, golden or signature copies, and what share of them you want.

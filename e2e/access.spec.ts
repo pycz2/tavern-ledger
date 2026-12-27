@@ -7,8 +7,8 @@ const STATES = {
   'two answers': '#v=2017-08-10&sets=ICECROWN',
   'all cards': '',
   'packs that nobody sold': '#v=2018-12-04&sets=HOF&packs=golden&q=golden',
-  'out of reach': '#v=2014-12-08&sets=NAXX&buy=none',
-  'part of the goal, all currencies': '#v=2024-07-23&sets=ISLAND_VACATION&pct=60&extra=golden-whizbangs-workshop:5&cur=gold,USD,EUR,GBP,runestones',
+  'out of reach': '#v=2014-12-08&sets=NAXX&adv=0',
+  'part of the goal, all currencies': '#v=2024-07-23&sets=ISLAND_VACATION&p=60&extra=icecrown:5&cur=gold,USD,EUR,GBP,runestones',
 };
 
 async function openCalculator(page: Page, hash: string) {

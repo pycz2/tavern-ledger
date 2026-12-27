@@ -381,12 +381,14 @@ body::before {
   }
 
   .page-answer {
-    position: sticky;
-    /* The numbers stay in sight. The end of a page higher than the window comes with the end of the left page. */
     /* The pack stands out over the page, and it also stays in the window. */
-    inset-block-start: 2rem;
+    --above: 2rem;
+
+    position: sticky;
+    /* A page higher than the window stops when its end is in sight. */
+    inset-block-start: min(var(--above), 100dvh - var(--page-height, 0px) - 1rem);
     align-self: start;
-    min-block-size: calc(100dvh - 3rem);
+    min-block-size: calc(100dvh - var(--above) - 1rem);
   }
 
   /*
