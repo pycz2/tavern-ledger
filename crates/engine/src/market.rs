@@ -13,6 +13,7 @@ pub(crate) struct Market<'a> {
     pub(crate) cards: &'a [Card],
     pub(crate) protection: Protection,
     pub(crate) mode: DustMode,
+    reroll: bool,
     pub(crate) kinds: Vec<Kind<'a>>,
     pub(crate) slots: Vec<Slot<'a>>,
     /// The slots that hold each card, as positions in `slots`.
@@ -76,33 +77,42 @@ impl<'a> Market<'a> {
             cards: &req.cards,
             protection: req.rules.protection,
             mode: req.dust,
+            reroll: req.rules.reroll,
             kinds,
             slots,
             slots_of,
         }
     }
 
-    /// A slot and a card in it that is sure to help, sooner or later: with a copy
+    /// A slot to buy from and the card that will help, sooner or later: with a copy
     /// for the goal, or else with a normal copy for one of the cheapest upgrades.
     /// The first of several.
     ///
     /// The cheapest upgrades are enough, because `out_of_reach` counts on them
     /// first.
+    ///
+    /// If the slots give no such card, an extra copy of another one may still turn
+    /// into it. This is not certain, because it may also turn into a third card.
     pub(crate) fn first_useful(&self, c: &Collection) -> Option<(usize, u32)> {
         self.first(|slot, card| self.copies_from(slot, card, c) > 0)
+            .or_else(|| self.first_by_rarity(|slot, card| self.upgrades_from(slot, card, c) > 0))
+            .or_else(|| self.first_by_rarity(|slot, card| self.helps_by_reroll(slot, card, c)))
             .or_else(|| {
-                Rarity::ALL.into_iter().find_map(|rarity| {
-                    self.first(|slot, card| {
-                        self.cards[card as usize].rarity == rarity
-                            && self.upgrades_from(slot, card, c) > 0
-                    })
-                })
+                // The copy for the reroll has to come first.
+                let ways = (0..).zip(self.ways_to_normal(c));
+                ways.filter_map(|(card, way)| Some((way?, card)))
+                    .filter(|&(_, card)| self.needs_normal(card, c))
+                    .min_by_key(|&(_, card)| self.cards[card as usize].rarity as usize)
             })
     }
 
-    /// Whether the card would still help as in `first_useful`.
+    /// Whether the card would still help as in `first_useful`. `false` if it needs a
+    /// copy from another slot first: the best slot may change with every pack then.
     pub(crate) fn is_useful(&self, slot: usize, card: u32, c: &Collection) -> bool {
-        self.copies_from(slot, card, c) > 0 || self.upgrades_from(slot, card, c) > 0
+        self.slots_of[card as usize].contains(&(slot as u32))
+            && (self.copies_from(slot, card, c) > 0
+                || self.upgrades_from(slot, card, c) > 0
+                || self.helps_by_reroll(slot, card, c))
     }
 
     fn first(&self, passes: impl Fn(usize, u32) -> bool) -> Option<(usize, u32)> {
@@ -112,23 +122,36 @@ impl<'a> Market<'a> {
         })
     }
 
+    fn first_by_rarity(&self, passes: impl Fn(usize, u32) -> bool) -> Option<(usize, u32)> {
+        Rarity::ALL.into_iter().find_map(|rarity| {
+            self.first(|slot, card| {
+                self.cards[card as usize].rarity == rarity && passes(slot, card)
+            })
+        })
+    }
+
     /// How many of the copies that the goal still needs may never come, however
-    /// many packs the player buys.
+    /// many packs the player buys. Counts on every card that a reroll can bring,
+    /// even if there are not enough extra copies for all of them.
     pub(crate) fn out_of_reach(&self, c: &Collection) -> u32 {
         if c.can_dust_finish() {
             return 0;
         }
         let mut needed = c.missing_copies();
         let mut prices = Vec::new();
+        let ways = self.ways_to_normal(c);
         for (card, slots) in (0..).zip(&self.slots_of) {
+            let by_reroll = |copies| ways[card as usize].map_or(0, |_| copies);
             let most = |from: &dyn Fn(usize) -> u8| {
                 let slots = slots.iter().map(|&slot| from(slot as usize));
                 slots.max().unwrap_or(0)
             };
-            let dropped = most(&|slot| self.copies_from(slot, card, c));
+            let dropped = most(&|slot| self.copies_from(slot, card, c))
+                .max(by_reroll(self.copies_by_normal(card, c)));
             needed = needed.saturating_sub(u32::from(dropped));
             let left = c.missing_of(card) - dropped;
-            let upgrades = most(&|slot| self.upgrades_from(slot, card, c));
+            let upgrades = most(&|slot| self.upgrades_from(slot, card, c))
+                .max(by_reroll(self.upgrades_by_normal(card, c)));
             prices.extend(c.craft_prices(card, upgrades).take(usize::from(left)));
         }
         // Without a dust mode there is only the dust from the start.
@@ -170,13 +193,104 @@ impl<'a> Market<'a> {
     /// How many upgrades of the card the slot is sure to make possible with normal
     /// copies, sooner or later.
     fn upgrades_from(&self, slot: usize, card: u32, c: &Collection) -> u8 {
-        // With a dust mode there is dust for the full price too. Without one the
-        // player keeps every card, so that no card waits forever for the others.
-        if self.mode == DustMode::Off && self.can_give(slot, card, Quality::Normal, c) {
-            c.missing_upgrades(card)
+        // Without a dust mode the player keeps every card, so that no card waits
+        // forever for the others.
+        if self.can_give(slot, card, Quality::Normal, c) {
+            self.upgrades_by_normal(card, c)
         } else {
             0
         }
+    }
+
+    /// How many missing copies of the card normal ones can be.
+    fn copies_by_normal(&self, card: u32, c: &Collection) -> u8 {
+        match c.gain(card, Quality::Normal).goal_copies {
+            0 => 0,
+            _ => c.missing_of(card),
+        }
+    }
+
+    /// How many more upgrades of the card would help, if normal copies came.
+    fn upgrades_by_normal(&self, card: u32, c: &Collection) -> u8 {
+        match self.mode {
+            DustMode::Off => c.missing_upgrades(card),
+            // There is dust for the full price too.
+            _ => 0,
+        }
+    }
+
+    fn needs_normal(&self, card: u32, c: &Collection) -> bool {
+        self.copies_by_normal(card, c) > 0 || self.upgrades_by_normal(card, c) > 0
+    }
+
+    /// Whether the card needs a normal copy, and one that the player has may turn
+    /// into it in this slot.
+    fn helps_by_reroll(&self, slot: usize, card: u32, c: &Collection) -> bool {
+        let rarity = self.cards[card as usize].rarity;
+        self.reroll
+            && self.needs_normal(card, c)
+            && c.can_take_normal(card)
+            && self
+                .of_rarity(slot, rarity)
+                .any(|other| c.owned(other, Quality::Normal) > 0 && self.turns_over(slot, other, c))
+    }
+
+    fn of_rarity(&self, slot: usize, rarity: Rarity) -> impl Iterator<Item = u32> {
+        let cards = self.slots[slot].cards.iter().copied();
+        cards.filter(move |&card| self.cards[card as usize].rarity == rarity)
+    }
+
+    /// Whether the slot can give a better copy of the card, which turns an extra
+    /// normal one into another card, now or later.
+    fn turns_over(&self, slot: usize, card: u32, c: &Collection) -> bool {
+        let comes_and_stays =
+            |quality| self.can_give(slot, card, quality, c) && !c.dusts_at_once(card, quality);
+        comes_and_stays(Quality::Signature)
+            || comes_and_stays(Quality::Golden)
+                && !self.may_wait_forever(slot, card, Quality::Golden, c)
+    }
+
+    /// For each card that may still come as a normal copy which the player keeps:
+    /// the slot to buy from now. This slot gives the copy, or the first one of a
+    /// chain of rerolls. Without rerolls all are `None`.
+    fn ways_to_normal(&self, c: &Collection) -> Vec<Option<usize>> {
+        let mut ways = vec![None; self.cards.len()];
+        if !self.reroll {
+            return ways;
+        }
+        for (card, slots) in (0..).zip(&self.slots_of) {
+            // No such card waits forever: with a dust mode, a legendary card that
+            // keeps one more copy is not owned yet.
+            let gives = |&slot: &usize| self.can_give(slot, card, Quality::Normal, c);
+            if c.keeps_normal(card) {
+                ways[card as usize] = slots.iter().map(|&slot| slot as usize).find(gives);
+            }
+        }
+        let mut is_changed = true;
+        while is_changed {
+            is_changed = false;
+            for slot in 0..self.slots.len() {
+                for rarity in Rarity::ALL {
+                    let source = self.of_rarity(slot, rarity).find_map(|card| {
+                        let is_owned = c.owned(card, Quality::Normal) > 0;
+                        let way = if is_owned {
+                            Some(slot)
+                        } else {
+                            ways[card as usize]
+                        };
+                        way.filter(|_| self.turns_over(slot, card, c))
+                    });
+                    let Some(way) = source else { continue };
+                    for card in self.of_rarity(slot, rarity) {
+                        if ways[card as usize].is_none() && c.can_take_normal(card) {
+                            ways[card as usize] = Some(way);
+                            is_changed = true;
+                        }
+                    }
+                }
+            }
+        }
+        ways
     }
 
     /// Whether the slot can give the card in this quality, now or later.

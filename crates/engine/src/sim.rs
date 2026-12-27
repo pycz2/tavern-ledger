@@ -1271,6 +1271,212 @@ mod tests {
         assert_unreachable(&req, 1);
     }
 
+    /// The check before the first trial must see it.
+    fn assert_unreachable_at_once(req: &Request) {
+        let expected = Some(EngineError::Unreachable { missing_copies: 1 });
+        assert_eq!(prepare(req).err(), expected, "{req:?}");
+    }
+
+    /// Golden packs with common cards outside the goal and with five legendary ones.
+    /// The last of these comes only as a normal copy, so it needs a reroll of an
+    /// extra one. The player owns a normal copy of the first `owned`.
+    fn needs_a_reroll(owned: usize) -> Request {
+        let mut cards = cards([5, 0, 0, 5]);
+        cards[..5].iter_mut().for_each(|card| card.in_goal = false);
+        cards[5..5 + owned]
+            .iter_mut()
+            .for_each(|card| card.owned = [1, 0, 0]);
+        cards[9].pack_qualities = [true, false, false];
+        let packs = vec![buy(legendary_row(&cards, Golden))];
+        let mut req = request(&cards, packs, DustMode::Off);
+        req.rules.reroll = true;
+        req
+    }
+
+    /// A pack with all of the cards. Legendary ones are frequent.
+    fn legendary_row(cards: &[Card], quality: Quality) -> FixedPack {
+        let filler = quality.min(Golden);
+        pack_of(cards, vec![drop(Legendary, quality, 0.5, 4)], filler, 0.0)
+    }
+
+    #[test]
+    fn a_reroll_gives_a_card_that_no_pack_gives() {
+        for protection in PROTECTIONS {
+            for goal in [Normal, Golden] {
+                let mut req = needs_a_reroll(4);
+                req.rules.protection = protection;
+                req.goal.quality = goal;
+                // A golden goal upgrades the normal copy. This takes 1600 dust.
+                req.rules.golden_upgrade = true;
+                req.starting_dust = if goal == Golden { 1_600 } else { 0 };
+                req.cards[..9]
+                    .iter_mut()
+                    .for_each(|card| card.craftable = false);
+                assert!(run(&req, 200, 1).is_ok(), "{protection:?} {goal:?}");
+
+                let without = |change: fn(&mut Request)| {
+                    let mut req = req.clone();
+                    change(&mut req);
+                    assert_unreachable_at_once(&req);
+                };
+                without(|req| req.rules.reroll = false);
+                without(|req| req.cards.iter_mut().for_each(|card| card.owned = [0; 3]));
+                // A copy of a card from another pack does not help.
+                without(|req| {
+                    req.cards.iter_mut().for_each(|card| card.owned = [0; 3]);
+                    req.cards.push(Card {
+                        in_goal: false,
+                        ..card(Legendary, [1, 0, 0])
+                    });
+                });
+                if goal == Golden {
+                    // A collected signature copy makes the card complete.
+                    without(|req| req.cards[9].owned = [0, 0, 1]);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_reroll_needs_a_better_copy_that_stays() {
+        // The last two modes dust golden copies at once, and signature copies too if
+        // the rules allow it.
+        for (dust, quality, signature_dust, is_reachable) in [
+            (DustMode::Extras, Golden, true, true),
+            (DustMode::ExtrasAndPremium, Golden, true, false),
+            (DustMode::ExtrasAndPremium, Signature, true, false),
+            (DustMode::ExtrasAndPremium, Signature, false, true),
+            (DustMode::OutsideGoal, Golden, true, false),
+        ] {
+            let mut req = needs_a_reroll(4);
+            req.packs = vec![buy(legendary_row(&req.cards, quality))];
+            req.dust = dust;
+            req.rules.signature_dust = signature_dust;
+            req.cards.iter_mut().for_each(|card| card.craftable = false);
+            if is_reachable {
+                assert!(run(&req, 50, 1).is_ok(), "{dust:?} {quality:?}");
+            } else {
+                assert_unreachable_at_once(&req);
+            }
+        }
+
+        // The locked copy of one card is enough, so the player never owns another
+        // one. With the protection of 2017 all golden copies are of this card.
+        let mut req = needs_a_reroll(3);
+        req.dust = DustMode::Extras;
+        req.cards[8].locked = 1;
+        req.cards.iter_mut().for_each(|card| card.craftable = false);
+        assert!(run(&req, 50, 1).is_ok());
+        req.rules.protection = Protection::Legendary;
+        assert_unreachable_at_once(&req);
+    }
+
+    #[test]
+    fn a_trial_gives_up_when_no_reroll_is_left() {
+        // Two cards need a reroll, but there is only one normal copy for them.
+        let mut req = needs_a_reroll(1);
+        req.cards[8].pack_qualities[Golden as usize] = false;
+        for protection in PROTECTIONS {
+            req.rules.protection = protection;
+            assert!(prepare(&req).is_ok());
+            assert_unreachable(&req, 1);
+        }
+        // Another one is enough.
+        req.cards[6].owned = [1, 0, 0];
+        for protection in PROTECTIONS {
+            req.rules.protection = protection;
+            assert!(run(&req, 200, 1).is_ok(), "{protection:?}");
+        }
+    }
+
+    #[test]
+    fn another_pack_gives_the_copy_for_a_reroll() {
+        // The player starts from zero. The second pack gives normal copies of two
+        // legendary cards, but not of the last one.
+        let mut req = needs_a_reroll(0);
+        req.packs.push(buy(legendary_row(&req.cards[..7], Normal)));
+        for only_the_last in [false, true] {
+            if only_the_last {
+                req.cards[..9]
+                    .iter_mut()
+                    .for_each(|card| card.in_goal = false);
+            }
+            for protection in PROTECTIONS {
+                req.rules.protection = protection;
+                for seed in 0..50 {
+                    let by_kind = run(&req, 1, seed).unwrap().by_kind;
+                    assert!(by_kind.iter().all(|&n| n > 0), "{by_kind:?}");
+                }
+            }
+        }
+        // Nobody buys it for a copy that the player has.
+        let mut with_copy = req.clone();
+        with_copy.cards[6].owned = [1, 0, 0];
+        assert_eq!(run(&with_copy, 50, 1).unwrap().by_kind[1], 0);
+        // Locked copies of the two are enough, so new normal ones are dusted.
+        req.dust = DustMode::Extras;
+        req.cards[9].craftable = false;
+        req.cards[5].locked = 1;
+        assert!(run(&req, 50, 1).is_ok());
+        req.cards[6].locked = 1;
+        assert_unreachable_at_once(&req);
+    }
+
+    #[test]
+    fn one_reroll_can_lead_to_another() {
+        // Only the second pack turns over the copy that the player has. It becomes
+        // card 8, and the first pack turns this one into card 9.
+        let mut req = needs_a_reroll(1);
+        req.cards[..9]
+            .iter_mut()
+            .for_each(|card| card.in_goal = false);
+        req.cards[8].pack_qualities[Signature as usize] = false;
+        let with_legendary = |numbers: [u32; 2], quality| {
+            let mut pack = legendary_row(&req.cards, quality);
+            pack.cards.truncate(5);
+            pack.cards.extend(numbers);
+            buy(pack)
+        };
+        req.packs = vec![
+            with_legendary([8, 9], Golden),
+            with_legendary([5, 8], Signature),
+        ];
+        for protection in PROTECTIONS {
+            req.rules.protection = protection;
+            for seed in 0..50 {
+                let by_kind = run(&req, 1, seed).unwrap().by_kind;
+                assert!(by_kind.iter().all(|&n| n > 0), "{by_kind:?}");
+            }
+        }
+        // The locked copy of card 8 is enough, so the normal one is dusted.
+        req.dust = DustMode::Extras;
+        req.cards[9].craftable = false;
+        assert!(run(&req, 50, 1).is_ok());
+        req.cards[8].locked = 1;
+        assert_unreachable_at_once(&req);
+    }
+
+    #[test]
+    fn rerolls_finish_a_set_with_golden_packs() {
+        // The player owns every second card, but not the two without a golden copy.
+        let mut cards = cards([49, 36, 27, 23]);
+        for card in cards.iter_mut().step_by(2) {
+            card.owned = [card.rarity.max_copies(), 0, 0];
+        }
+        for number in [113, 133] {
+            cards[number].pack_qualities[Golden as usize] = false;
+        }
+        let drops = vec![
+            drop(Legendary, Golden, 0.056, 40),
+            drop(Epic, Golden, 0.224, 10),
+        ];
+        let packs = vec![buy(pack_of(&cards, drops, Golden, 0.0986))];
+        let mut req = request(&cards, packs, DustMode::Off);
+        req.rules.reroll = true;
+        let [packs, by_hand] = [mean_packs(&req, 300), round_robin(&req, 300)];
+        assert_close(packs, by_hand, by_hand * 0.1);
+    }
+
     #[test]
     fn a_trial_gives_up_after_too_many_cards() {
         // Protection makes 20 packs exactly enough, and three of them are gifts.
@@ -1317,14 +1523,19 @@ mod tests {
         let (mut finished, mut unreachable, mut rejected) = (0, 0, 0);
         for round in 0..6_000 {
             let req = random_request(&mut rng);
-            match run(&req, 3, round) {
+            // Without a limit, so that a trial that waits for nothing never ends.
+            match run_with_limit(&req, 3, round, usize::MAX) {
                 Ok(_) => finished += 1,
                 Err(EngineError::Unreachable { missing_copies }) => {
                     assert!(missing_copies > 0);
-                    // No trial gives up after it has begun.
-                    assert!(prepare(&req).is_err(), "{req:?}");
-                    unreachable += 1;
-                    assert_never_finishes(&req, missing_copies);
+                    if prepare(&req).is_err() {
+                        unreachable += 1;
+                        assert_never_finishes(&req, missing_copies);
+                    } else {
+                        // The extra copies for rerolls ran out during a trial. Without
+                        // rerolls only a gift could do that, and none does here.
+                        assert!(req.rules.reroll, "{req:?}");
+                    }
                 }
                 Err(EngineError::InvalidRequest(reason)) => {
                     let is_expected = ["places", "rare_share"].iter().any(|s| reason.contains(s));
@@ -1353,15 +1564,15 @@ mod tests {
     }
 
     /// Opens a lot of packs of all kinds in turn. It never finishes the goal, and
-    /// without a dust mode it comes as close as `missing_copies` says.
+    /// without a dust mode and rerolls it comes as close as `missing_copies` says.
     fn assert_never_finishes(req: &Request, missing_copies: u32) {
-        // A card that may drop only before another one that is always dusted, and a
-        // reroll into a card that never comes from a pack, are possible but not
-        // certain.
-        let may_wait = req.rules.protection == Protection::Legendary && req.dust != DustMode::Off;
-        if may_wait || req.rules.reroll {
+        // A card that may drop only before another one that is always dusted is
+        // possible but not certain.
+        if req.rules.protection == Protection::Legendary && req.dust != DustMode::Off {
             return;
         }
+        // `missing_copies` does not count how many copies there are for rerolls.
+        let is_exact = req.dust == DustMode::Off && !req.rules.reroll;
         let bought = req.packs.iter().filter(|kind| kind.gift.is_none());
         let new_opener = |kind| PackOpener::new(kind, &req.cards).unwrap();
         let mut openers: Vec<PackOpener> = bought.map(new_opener).collect();
@@ -1383,8 +1594,7 @@ mod tests {
                 opener.open(&mut c, rules, &mut rng);
                 assert!(!c.is_done(), "{req:?}");
             }
-            is_as_close =
-                *dust != DustMode::Off || missing_after_crafting(&c, cards) == missing_copies;
+            is_as_close = !is_exact || missing_after_crafting(&c, cards) == missing_copies;
         }
         panic!("{missing_copies} of {c:?}: {req:?}");
     }

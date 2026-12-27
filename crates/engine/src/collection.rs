@@ -99,6 +99,11 @@ impl Holding {
         self.owned != [0; 3]
     }
 
+    /// Whether an extra copy of another card may turn into this one.
+    fn can_take(&self, quality: Quality) -> bool {
+        self.collected() < self.rarity.max_copies() && self.pack_qualities[quality as usize]
+    }
+
     /// Whether another copy would bring the same, and the same copies may drop.
     /// More copies of one quality than two make no difference.
     fn is_like(&self, other: &Holding) -> bool {
@@ -215,10 +220,7 @@ impl Collection {
         new.gain(quality);
         // This card is complete: it has an extra copy besides the new one.
         let can_take = |other: u32, extra: Quality| {
-            let holding = &self.cards[other as usize];
-            other != card
-                && holding.collected() < holding.rarity.max_copies()
-                && holding.pack_qualities[extra as usize]
+            other != card && self.cards[other as usize].can_take(extra)
         };
         if let Some(extra) = self.rerolled_quality(&new, quality)
             && let Some(replacement) = rng.pick(pool, |other| can_take(other, extra))
@@ -304,6 +306,25 @@ impl Collection {
         self.with_copy(&self.cards[card as usize], quality)
             .0
             .is_owned()
+    }
+
+    /// Whether the player has one more normal copy of the card after `add`.
+    pub(crate) fn keeps_normal(&self, card: u32) -> bool {
+        let card = &self.cards[card as usize];
+        let normal = Quality::Normal as usize;
+        self.with_copy(card, Quality::Normal).0.owned[normal] > card.owned[normal]
+    }
+
+    /// Whether an extra normal copy of another card may turn into this one, and the
+    /// player keeps it.
+    pub(crate) fn can_take_normal(&self, card: u32) -> bool {
+        let holding = &self.cards[card as usize];
+        holding.can_take(Quality::Normal) && self.keeps_normal(card)
+    }
+
+    /// Whether the mode dusts every copy of the card in this quality, needed or not.
+    pub(crate) fn dusts_at_once(&self, card: u32, quality: Quality) -> bool {
+        self.dusts_all(&self.cards[card as usize], quality)
     }
 
     /// The card after `add` without a reroll, and the dust from it.

@@ -150,7 +150,8 @@ pub struct FixedPack {
 #[serde(rename_all = "camelCase")]
 pub struct CatchUpPack {
     /// One slot for each set: the cards that it can give, as positions in the
-    /// list of all cards.
+    /// list of all cards. The collected share counts every card listed here, so
+    /// leave out those that never come as normal copies.
     pub slots: Vec<Vec<u32>>,
     /// From the most valuable to the simplest. Here every number of a `Drop`
     /// counts cards and not packs, and a card comes from at most one row.

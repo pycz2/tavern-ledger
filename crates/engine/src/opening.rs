@@ -49,17 +49,16 @@ impl Opener {
         kinds.extend(pack.drops.iter().map(|drop| (drop.rarity, drop.quality)));
         for (rarity, quality) in kinds {
             let pool = &pools[rarity as usize];
-            let is_lacking = |quality| {
-                invalid(format!(
-                    "no card of the pack can be {rarity:?} and {quality:?}"
-                ))
-            };
             if !pool.can_give(quality) {
-                return is_lacking(quality);
+                return invalid(format!(
+                    "no card of the pack can be {rarity:?} and {quality:?}"
+                ));
             }
-            // Golden cards come instead when no new signature card is left.
             if quality == Quality::Signature && !pool.can_give(Quality::Golden) {
-                return is_lacking(Quality::Golden);
+                return invalid(format!(
+                    "signature cards fall back to golden ones when all are collected, \
+                     but no card of the pack can be {rarity:?} and Golden"
+                ));
             }
         }
 
@@ -1120,10 +1119,12 @@ mod tests {
         // When all signature cards are collected, golden ones come.
         let mut cards = all;
         cards[3].pack_qualities[Golden as usize] = false;
-        for (quality, is_accepted) in [(Normal, true), (Signature, false)] {
-            let pack = legendary_first(&cards, quality);
-            assert_eq!(Opener::new(&pack, &cards, 0).is_ok(), is_accepted);
-        }
+        assert!(Opener::new(&legendary_first(&cards, Normal), &cards, 0).is_ok());
+        let result = Opener::new(&legendary_first(&cards, Signature), &cards, 0);
+        let Err(EngineError::InvalidRequest(message)) = result else {
+            panic!("a signature row without golden cards");
+        };
+        assert!(message.contains("fall back to golden"), "{message}");
     }
 
     #[test]
