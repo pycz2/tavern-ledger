@@ -71,7 +71,7 @@ export const it: Messages = {
 
   // La pagina di sinistra
   sets: 'Set',
-  setChoices: { all: 'Tutti', standard: 'Standard', chosen: 'Scegli' },
+  setChoices: { all: 'Tutti', standard: 'Standard', chosen: 'Scegli', cards: 'Carte singole' },
   standardSince: (date) => `Esiste ${since(date)}`,
   wholeYear: (year) => `Tutto il ${year}`,
   rarities: 'Rarità',
@@ -91,6 +91,31 @@ export const it: Messages = {
   share: 'Quanta parte',
   shareText: (percent) => `${share(percent)} di tutte le copie`,
   keepOne: 'Almeno una scelta deve restare.',
+
+  goalCards: {
+    choose: 'Scegli le carte',
+    change: 'Aggiungi o togli singole carte',
+    noneYet: 'Scegli le carte una per una o incolla il codice di un mazzo.',
+    chosen: (cards, copies) => `${count(cards, 'carta', 'carte')}, ${count(copies, 'copia', 'copie')}`,
+    added: (cards) => `${count(cards, 'carta aggiunta', 'carte aggiunte')} singolarmente.`,
+    leftOut: (cards) => `${count(cards, 'carta tolta', 'carte tolte')} singolarmente.`,
+    undo: 'Annulla queste modifiche',
+    deck: 'Codice del mazzo',
+    deckHint: 'Copia un mazzo nel gioco o da un altro sito e incollalo qui.',
+    news: {
+      deck: (cards) => `Ora l’obiettivo ha ${count(cards, 'carta', 'carte')} del mazzo.`,
+      free: (cards) => `${count(cards, 'carta fa parte', 'carte fanno parte')} del set Principale, che è gratis.`,
+      others: (cards) => `${count(cards, 'carta non è adatta', 'carte non sono adatte')} a questa versione o a questo tipo di copie.`,
+      notDeck: 'Qui non c’è il codice di un mazzo.',
+      all: (cards) => `Aggiunte all’obiettivo: ${cards}.`,
+      none: (cards) => `Tolte dall’obiettivo: ${cards}.`,
+      undone: 'Le modifiche alle singole carte sono annullate.',
+    },
+    title: 'Carte dell’obiettivo',
+    howTo: 'Segna quante copie di una carta vuoi. Apri un set per vedere le sue carte.',
+    onlyGoal: 'Solo le carte dell’obiettivo',
+    cardsOf: (cards, most) => `${cards} carte su ${most}`,
+  },
 
   packsTitle: 'Quali buste aprire',
   mainPack: 'Tipo principale',
@@ -162,7 +187,8 @@ export const it: Messages = {
   },
   trouble: {
     filters: {
-      sets: { reason: (names) => `L’obiettivo ha solo carte di questi set: ${names}.`, none: 'L’obiettivo non ha nessun set.', fix: 'Tutti i set' },
+      sets: { reason: (names) => `L’obiettivo ha solo carte di questi set: ${names}.`, none: 'L’obiettivo non ha né set né carte singole.', fix: 'Tutti i set' },
+      cards: { reason: 'Hai tolto tutte le carte adatte al resto dell’obiettivo.', fix: 'Rimetti le carte' },
       classes: { reason: (names) => `L’obiettivo ha solo carte di queste classi: ${names}.`, none: 'L’obiettivo non ha nessuna classe.', fix: 'Tutte le classi' },
       rarities: { reason: 'Nelle rarità scelte non ci sono carte così.', none: 'L’obiettivo non ha nessuna rarità.', fix: 'Tutte le rarità' },
       quality: {
@@ -292,6 +318,8 @@ export const it: Messages = {
       title: 'Cosa resta da trovare',
       text: (cards, copies) =>
         `L’obiettivo ha ${count(cards, 'carta', 'carte')}. In un mazzo ci sta una sola copia di una carta leggendaria e due di ogni altra, quindi in tutto ${form(copies, 'serve # copia', 'servono # copie')}.`,
+      textOfChosen: (cards, copies) =>
+        `L’obiettivo ha ${count(cards, 'carta', 'carte')}. Con il numero di copie che hai scelto, in tutto ${form(copies, 'serve # copia', 'servono # copie')}.`,
       copies: 'Copie nell’obiettivo',
       owned: 'le hai già',
       fromSets: 'arrivano con i set completi',
@@ -426,6 +454,56 @@ export const it: Messages = {
       engine: 'Il codice del calcolo',
       checks: 'Confronto con dati noti',
     },
+  },
+
+  helper: {
+    title: 'La prossima busta da aprire',
+    open: 'Registra una busta',
+    explanation: 'Dopo ogni busta registrata il consiglio viene ricalcolato.',
+    nextPack: (chance, copies, dust) =>
+      `Probabilità di trovarci una carta che ti serve: ${chance}. In media dà ${copies} copie per l’obiettivo e ${dust} di polvere.`,
+    own: (packs) => `Hai già ${count(packs, 'busta', 'buste')} di questo tipo.`,
+    equal: (kinds) => `${count(kinds, 'altro tipo di buste vale', 'altri tipi di buste valgono')} altrettanto.`,
+    legendary: (packs) => `Una carta leggendaria esce di sicuro ${form(packs, 'nella prossima busta', 'entro le prossime # buste')}.`,
+    reached: 'Non ti servono più buste: le tue carte e la tua polvere bastano per l’obiettivo.',
+    craft: 'Crea queste carte:',
+    useless: 'Nessuna di queste buste ti avvicina all’obiettivo.',
+    notThere: 'Ora queste buste non si possono comprare.',
+    failed: 'Il calcolo del consiglio non è riuscito.',
+
+    compare: 'Quali buste confrontare',
+    ofSettings: 'Quelle delle impostazioni',
+    ofShop: (inCurrency) => `Tutto il negozio, per prezzo ${inCurrency}`,
+    comparison: 'Confronto',
+    perPack: 'Quanto ti avvicina all’obiettivo una busta. La migliore è al 100%.',
+    perPrice: 'Quanto ti avvicina all’obiettivo la stessa somma. La busta migliore è al 100%.',
+    price: (price) => `${price} a busta`,
+
+    record: 'Cosa c’era nella busta',
+    card: 'Carta della busta',
+    cardHint: 'Scrivi una parte del nome. Con Invio aggiungi la prima carta.',
+    notInPack: 'In questa busta non c’è una carta così.',
+    adds: (card, kind) => `Aggiungi: ${card}, ${kind}`,
+    needed: 'ti serve',
+    save: 'Aggiungi alla collezione',
+    saveEmpty: 'Registra senza carte',
+    hint: 'Puoi saltare le carte che non ti servono, ma così la loro polvere non viene contata.',
+    recorded: (pack) => `Registrata: ${pack}.`,
+    copies: (copies) => `${count(copies, 'copia', 'copie')} per l’obiettivo.`,
+    sinceLegendary: 'Buste dopo l’ultima carta leggendaria',
+    sinceLegendaryHint: 'Se conosci il numero, il consiglio sarà più preciso.',
+
+    state: 'Quanto manca all’obiettivo',
+    missing: 'Copie da trovare',
+    dust: 'Polvere che hai',
+    cost: 'Polvere per creare tutto il resto',
+    missingCards: (cards) => count(cards, 'carta mancante', 'carte mancanti'),
+
+    how: 'Come nasce il consiglio',
+    howText: 'Il programma parte dal tuo obiettivo, dalla tua collezione e dalle impostazioni della polvere. Apre di fila fino a 40 buste di ogni tipo, migliaia di volte, e confronta quanto ti avvicinano all’obiettivo.',
+    howTimers: 'Conta da quanto non esce una carta epica o leggendaria, e tiene conto della carta leggendaria nelle prime dieci buste di un set.',
+    howSets: 'I mini-set e le avventure che hai scelto di comprare contano come già comprati.',
+    howReload: 'Dopo molte buste carica di nuovo la collezione: è più veloce che inserire ogni carta.',
   },
 
   collection: {

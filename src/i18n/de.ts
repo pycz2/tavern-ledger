@@ -60,7 +60,7 @@ export const de: Messages = {
 
   // Die linke Seite
   sets: 'Sets',
-  setChoices: { all: 'Alle', standard: 'Standard', chosen: 'Auswählen' },
+  setChoices: { all: 'Alle', standard: 'Standard', chosen: 'Auswählen', cards: 'Einzelne Karten' },
   standardSince: (date) => `Gibt es seit dem ${date}`,
   wholeYear: (year) => `Ganz ${year}`,
   rarities: 'Seltenheiten',
@@ -80,6 +80,31 @@ export const de: Messages = {
   share: 'Welcher Anteil',
   shareText: (percent) => `${percent} aller Kopien`,
   keepOne: 'Mindestens eins muss ausgewählt bleiben.',
+
+  goalCards: {
+    choose: 'Karten auswählen',
+    change: 'Karten hinzufügen oder weglassen',
+    noneYet: 'Wähle die Karten einzeln aus oder füge einen Deckcode ein.',
+    chosen: (cards, copies) => `${count(cards, 'Karte', 'Karten')}, ${count(copies, 'Kopie', 'Kopien')}`,
+    added: (cards) => `${count(cards, 'Karte', 'Karten')} einzeln hinzugefügt.`,
+    leftOut: (cards) => `${count(cards, 'Karte', 'Karten')} einzeln weggelassen.`,
+    undo: 'Änderungen zurücknehmen',
+    deck: 'Deckcode',
+    deckHint: 'Kopiere ein Deck im Spiel oder auf einer anderen Seite und füge es hier ein.',
+    news: {
+      deck: (cards) => `Aus dem Deck ${form(cards, 'ist jetzt # Karte', 'sind jetzt # Karten')} im Ziel.`,
+      free: (cards) => `${count(cards, 'Karte steckt', 'Karten stecken')} im kostenlosen Kernset.`,
+      others: (cards) => `${count(cards, 'Karte passt', 'Karten passen')} nicht zu dieser Version oder zur Art der Kopien.`,
+      notDeck: 'Darin steckt kein Deckcode.',
+      all: (cards) => `Zum Ziel hinzugefügt: ${cards}.`,
+      none: (cards) => `Aus dem Ziel entfernt: ${cards}.`,
+      undone: 'Die Änderungen an einzelnen Karten sind zurückgenommen.',
+    },
+    title: 'Karten im Ziel',
+    howTo: 'Markiere, wie viele Kopien einer Karte du willst. Öffne ein Set, um seine Karten zu sehen.',
+    onlyGoal: 'Nur Karten aus dem Ziel',
+    cardsOf: (cards, most) => `${cards} von ${most} Karten`,
+  },
 
   packsTitle: 'Welche Packungen du öffnest',
   mainPack: 'Hauptsorte',
@@ -150,7 +175,8 @@ export const de: Messages = {
   },
   trouble: {
     filters: {
-      sets: { reason: (names) => `Zum Ziel gehören nur Karten aus diesen Sets: ${names}.`, none: 'Im Ziel ist kein Set ausgewählt.', fix: 'Alle Sets' },
+      sets: { reason: (names) => `Zum Ziel gehören nur Karten aus diesen Sets: ${names}.`, none: 'Im Ziel sind weder Sets noch einzelne Karten ausgewählt.', fix: 'Alle Sets' },
+      cards: { reason: 'Du hast alle Karten weggelassen, die sonst zum Ziel gehören würden.', fix: 'Karten zurückholen' },
       classes: { reason: (names) => `Zum Ziel gehören nur Karten dieser Klassen: ${names}.`, none: 'Im Ziel ist keine Klasse ausgewählt.', fix: 'Alle Klassen' },
       rarities: { reason: 'In den gewählten Seltenheiten gibt es keine solchen Karten.', none: 'Im Ziel ist keine Seltenheit ausgewählt.', fix: 'Alle Seltenheiten' },
       quality: {
@@ -281,6 +307,8 @@ export const de: Messages = {
       title: 'Was noch fehlt',
       text: (cards, copies) =>
         `Zum Ziel ${plural('de-DE', cards, { one: 'gehört # Karte', other: 'gehören # Karten' })}. In ein Deck passt eine legendäre Karte nur einmal, jede andere zweimal. Das macht ${count(copies, 'Kopie', 'Kopien')}.`,
+      textOfChosen: (cards, copies) =>
+        `Zum Ziel ${plural('de-DE', cards, { one: 'gehört # Karte', other: 'gehören # Karten' })}. Mit der Anzahl pro Karte, die du gewählt hast, macht das ${count(copies, 'Kopie', 'Kopien')}.`,
       copies: 'Kopien im Ziel',
       owned: 'hast du schon',
       fromSets: 'kommen mit kom\u00ADpletten Sets',
@@ -415,6 +443,56 @@ export const de: Messages = {
       engine: 'Der Code der Berechnung',
       checks: 'Vergleich mit bekannten Daten',
     },
+  },
+
+  helper: {
+    title: 'Was du als Nächstes öffnest',
+    open: 'Packung eintragen',
+    explanation: 'Nach jeder eingetragenen Packung wird die Empfehlung neu berechnet.',
+    nextPack: (chance, copies, dust) =>
+      `Mit ${chance} Wahrscheinlichkeit steckt darin eine Karte, die du brauchst. Im Schnitt bringt so eine Packung ${copies} Kopien für das Ziel und ${dust} Staub.`,
+    own: (packs) => `Davon hast du schon ${count(packs, 'Packung', 'Packungen')}.`,
+    equal: (kinds) => `${count(kinds, 'andere Packungssorte ist', 'andere Packungssorten sind')} genauso gut.`,
+    legendary: (packs) => `In ${form(packs, 'der nächsten Packung', 'den nächsten # Packungen')} steckt garantiert eine legendäre Karte.`,
+    reached: 'Du brauchst keine Packungen mehr: Deine Karten und dein Staub reichen für das Ziel.',
+    craft: 'Stelle diese Karten her:',
+    useless: 'Keine dieser Packungen bringt dich dem Ziel näher.',
+    notThere: 'Diese Packungen kannst du jetzt nicht kaufen.',
+    failed: 'Die Empfehlung konnte nicht berechnet werden.',
+
+    compare: 'Welche Packungen du vergleichst',
+    ofSettings: 'Aus den Einstellungen',
+    ofShop: (inCurrency) => `Alle im Shop, nach Preis ${inCurrency}`,
+    comparison: 'Vergleich',
+    perPack: 'Wie viel näher dich eine Packung ans Ziel bringt. Die beste steht bei 100 %.',
+    perPrice: 'Wie viel näher dich derselbe Betrag ans Ziel bringt. Die beste Packung steht bei 100 %.',
+    price: (price) => `${price} pro Packung`,
+
+    record: 'Was in der Packung war',
+    card: 'Karte aus der Packung',
+    cardHint: 'Gib einen Teil des Namens ein. Enter fügt die erste Karte hinzu.',
+    notInPack: 'So eine Karte gibt es in dieser Packung nicht.',
+    adds: (card, kind) => `Hinzufügen: ${card}, ${kind}`,
+    needed: 'brauchst du',
+    save: 'In die Sammlung',
+    saveEmpty: 'Ohne Karten eintragen',
+    hint: 'Karten, die du nicht brauchst, kannst du weglassen. Ihr Staub zählt dann aber nicht mit.',
+    recorded: (pack) => `Eingetragen: ${pack}.`,
+    copies: (copies) => `${count(copies, 'Kopie', 'Kopien')} für das Ziel.`,
+    sinceLegendary: 'Packungen seit der letzten legendären Karte',
+    sinceLegendaryHint: 'Wenn du die Zahl kennst, wird die Empfehlung genauer.',
+
+    state: 'Was bis zum Ziel noch fehlt',
+    missing: 'Fehlende Kopien',
+    dust: 'Dein Staub',
+    cost: 'Staub, um den Rest herzustellen',
+    missingCards: (cards) => count(cards, 'fehlende Karte', 'fehlende Karten'),
+
+    how: 'Wie die Empfehlung entsteht',
+    howText: 'Das Programm nimmt dein Ziel, deine Sammlung und deine Einstellungen zum Staub. Es öffnet von jeder Sorte bis zu 40 Packungen hintereinander, und das Tausende Male. Dann vergleicht es, wie viel näher sie dich ans Ziel bringen.',
+    howTimers: 'Es zählt mit, wie lange keine epische oder legendäre Karte kam, und berücksichtigt die legendäre Karte in den ersten zehn Packungen eines Sets.',
+    howSets: 'Mini-Sets und Abenteuer, die du kaufen willst, gelten als gekauft.',
+    howReload: 'Nach vielen Packungen lädst du deine Sammlung am besten neu. Das geht schneller, als jede Karte einzutragen.',
   },
 
   collection: {

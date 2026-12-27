@@ -61,7 +61,7 @@ export const pl: Messages = {
 
   // Lewa strona
   sets: 'Zestawy',
-  setChoices: { all: 'Wszystkie', standard: 'Standard', chosen: 'Wybierz' },
+  setChoices: { all: 'Wszystkie', standard: 'Standard', chosen: 'Wybierz', cards: 'Pojedyncze karty' },
   standardSince: (date) => `Istnieje od ${date}`,
   wholeYear: (year) => `Cały ${year}`,
   rarities: 'Rzadkość',
@@ -81,6 +81,31 @@ export const pl: Messages = {
   share: 'Jaka część',
   shareText: (percent) => `${percent} wszystkich kopii`,
   keepOne: 'Coś musi pozostać wybrane.',
+
+  goalCards: {
+    choose: 'Wybierz karty',
+    change: 'Dodaj lub usuń pojedyncze karty',
+    noneYet: 'Wybierz karty pojedynczo albo wklej kod talii.',
+    chosen: (cards, copies) => `${count(cards, 'karta', 'karty', 'kart')}, ${count(copies, 'kopia', 'kopie', 'kopii')}`,
+    added: (cards) => `Dodano osobno ${count(cards, 'kartę', 'karty', 'kart')}.`,
+    leftOut: (cards) => `Usunięto osobno ${count(cards, 'kartę', 'karty', 'kart')}.`,
+    undo: 'Cofnij te zmiany',
+    deck: 'Kod talii',
+    deckHint: 'Skopiuj talię w grze lub na innej stronie i wklej ją tutaj.',
+    news: {
+      deck: (cards) => `W celu ${form(cards, 'jest teraz # karta', 'są teraz # karty', 'jest teraz # kart')} z tej talii.`,
+      free: (cards) => `${count(cards, 'karta należy', 'karty należą', 'kart należy')} do darmowego zestawu bazowego.`,
+      others: (cards) => `${count(cards, 'karta nie pasuje', 'karty nie pasują', 'kart nie pasuje')} do tej wersji lub rodzaju kopii.`,
+      notDeck: 'Nie ma tu kodu talii.',
+      all: (cards) => `Dodano do celu: ${cards}.`,
+      none: (cards) => `Usunięto z celu: ${cards}.`,
+      undone: 'Zmiany pojedynczych kart zostały cofnięte.',
+    },
+    title: 'Karty w celu',
+    howTo: 'Zaznacz, ile kopii karty chcesz mieć. Otwórz zestaw, aby zobaczyć jego karty.',
+    onlyGoal: 'Tylko karty z celu',
+    cardsOf: (cards, most) => `Karty: ${cards} z ${most}`,
+  },
 
   packsTitle: 'Jakie pakiety otwierać',
   mainPack: 'Główny rodzaj',
@@ -151,7 +176,8 @@ export const pl: Messages = {
   },
   trouble: {
     filters: {
-      sets: { reason: (names) => `Cel obejmuje tylko karty z tych zestawów: ${names}.`, none: 'W celu nie ma żadnego zestawu.', fix: 'Wszystkie zestawy' },
+      sets: { reason: (names) => `Cel obejmuje tylko karty z tych zestawów: ${names}.`, none: 'W celu nie ma żadnych zestawów ani pojedynczych kart.', fix: 'Wszystkie zestawy' },
+      cards: { reason: 'Z celu usunięto wszystkie karty, które pasują do reszty ustawień.', fix: 'Przywróć karty' },
       classes: { reason: (names) => `Cel obejmuje tylko karty tych klas: ${names}.`, none: 'W celu nie ma żadnej klasy.', fix: 'Wszystkie klasy' },
       rarities: { reason: 'Nie ma takich kart o wybranej rzadkości.', none: 'W celu nie wybrano żadnej rzadkości.', fix: 'Każda rzadkość' },
       quality: {
@@ -280,6 +306,8 @@ export const pl: Messages = {
       title: 'Co jeszcze trzeba znaleźć',
       text: (cards, copies) =>
         `W celu ${form(cards, 'jest # karta', 'są # karty', 'jest # kart')}. Talia mieści jedną kopię karty legendarnej i dwie każdej innej, co daje ${count(copies, 'kopię', 'kopie', 'kopii')}.`,
+      textOfChosen: (cards, copies) =>
+        `W celu ${form(cards, 'jest # karta', 'są # karty', 'jest # kart')}. Przy wybranej liczbie kopii daje to ${count(copies, 'kopię', 'kopie', 'kopii')}.`,
       copies: 'Kopie w celu',
       owned: 'już masz',
       fromSets: 'dadzą całe zestawy',
@@ -414,6 +442,57 @@ export const pl: Messages = {
       engine: 'Kod obliczeń',
       checks: 'Porównanie ze znanymi danymi',
     },
+  },
+
+  helper: {
+    title: 'Następny pakiet do otwarcia',
+    open: 'Zapisz otwarty pakiet',
+    explanation: 'Po każdym zapisanym pakiecie podpowiedź liczy się od nowa.',
+    // After a number with a decimal the word is always "kopii".
+    nextPack: (chance, copies, dust) =>
+      `Szansa na potrzebną kartę wynosi ${chance}. Taki pakiet daje średnio ${copies} kopii do celu i ${dust} pyłu.`,
+    own: (packs) => `Masz już ${count(packs, 'taki pakiet', 'takie pakiety', 'takich pakietów')}.`,
+    equal: (kinds) => `${count(kinds, 'inny rodzaj pakietów jest równie dobry', 'inne rodzaje pakietów są równie dobre', 'innych rodzajów pakietów jest równie dobrych')}.`,
+    legendary: (packs) => `W ${form(packs, 'następnym pakiecie', 'następnych # pakietach', 'następnych # pakietach')} na pewno będzie karta legendarna.`,
+    reached: 'Więcej pakietów nie trzeba: twoje karty i pył wystarczą do celu.',
+    craft: 'Stwórz te karty:',
+    useless: 'Żaden z tych pakietów nie przybliża do celu.',
+    notThere: 'Tych pakietów nie można teraz kupić.',
+    failed: 'Nie udało się obliczyć podpowiedzi.',
+
+    compare: 'Jakie pakiety porównać',
+    ofSettings: 'Z ustawień',
+    ofShop: (inCurrency) => `Wszystkie w sklepie, według ceny ${inCurrency}`,
+    comparison: 'Porównanie',
+    perPack: 'Jak bardzo jeden pakiet przybliża do celu. Najlepszy ma 100%.',
+    perPrice: 'Jak bardzo ta sama kwota przybliża do celu. Najlepszy pakiet ma 100%.',
+    price: (price) => `${price} za pakiet`,
+
+    record: 'Co było w pakiecie',
+    card: 'Karta z pakietu',
+    cardHint: 'Wpisz fragment nazwy. Enter dodaje pierwszą kartę.',
+    notInPack: 'W tym pakiecie nie ma takiej karty.',
+    adds: (card, kind) => `Dodaj: ${card}, ${kind}`,
+    needed: 'potrzebna',
+    save: 'Dodaj do kolekcji',
+    saveEmpty: 'Zapisz bez kart',
+    hint: 'Niepotrzebnych kart nie musisz wpisywać, ale wtedy ich pył się nie liczy.',
+    recorded: (pack) => `Zapisano: ${pack}.`,
+    copies: (copies) => `${count(copies, 'kopia', 'kopie', 'kopii')} do celu.`,
+    sinceLegendary: 'Pakiety od ostatniej karty legendarnej',
+    sinceLegendaryHint: 'Jeśli znasz tę liczbę, podpowiedź będzie dokładniejsza.',
+
+    state: 'Ile brakuje do celu',
+    missing: 'Kopie do znalezienia',
+    dust: 'Twój pył',
+    cost: 'Pył na stworzenie całej reszty',
+    missingCards: (cards) => count(cards, 'brakująca karta', 'brakujące karty', 'brakujących kart'),
+
+    how: 'Skąd bierze się podpowiedź',
+    howText: 'Program bierze pod uwagę twój cel, kolekcję i ustawienia pyłu. Tysiące razy otwiera po kolei do 40 pakietów każdego rodzaju i porównuje, jak bardzo przybliżają do celu.',
+    howTimers: 'Liczy, od jak dawna nie było karty epickiej lub legendarnej, i pamięta o karcie legendarnej w pierwszych dziesięciu pakietach zestawu.',
+    howSets: 'Miniserie i przygody, które chcesz kupić, liczą się jako kupione.',
+    howReload: 'Po wielu pakietach wczytaj kolekcję od nowa: to szybsze niż wpisywanie każdej karty.',
   },
 
   collection: {
