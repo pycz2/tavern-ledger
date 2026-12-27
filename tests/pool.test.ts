@@ -42,9 +42,10 @@ class FakeWorker {
 
 /** What the next downloads of the engine give. Without anything in the list they work. */
 let downloads: (() => Promise<Response>)[];
-let downloaded: number;
-const download = () => {
-  downloaded++;
+/** How each download so far has treated the store of the browser. */
+let caches: (RequestCache | undefined)[];
+const download = (_url: URL, init?: RequestInit) => {
+  caches.push(init?.cache);
   return downloads.shift()?.() ?? Promise.resolve(new Response('the engine'));
 };
 const real = { Worker: globalThis.Worker, fetch: globalThis.fetch };
@@ -52,7 +53,7 @@ const real = { Worker: globalThis.Worker, fetch: globalThis.fetch };
 beforeEach(() => {
   FakeWorker.all = [];
   downloads = [];
-  downloaded = 0;
+  caches = [];
   Object.assign(globalThis, { Worker: FakeWorker, fetch: download });
 });
 
@@ -130,6 +131,8 @@ test('broken_thread_is_replaced', async () => {
   // The file could be the reason, so it is downloaded again.
   const engines = [broken, FakeWorker.all[1]].map(({ tasks }) => new TextDecoder().decode(tasks[0].engine));
   assert.deepEqual(engines, ['damaged', 'the engine']);
+  // The browser can have kept the damaged file, so the second one comes from the site itself.
+  assert.deepEqual(caches, ['default', 'reload']);
   FakeWorker.all[1].answer();
   assert.equal((await other as Batch[]).length, 1);
 });
@@ -148,8 +151,38 @@ test('threads_that_never_start_fail_each_run_once', async () => {
   await assert.rejects(run, /did not start/);
   await aMoment();
   assert.equal(FakeWorker.all.length, 6);
-  // Once at the start and once for the run.
-  assert.equal(downloaded, 2);
+  // The threads that broke first never got the engine, so it is not to blame.
+  assert.equal(caches.length, 1);
+});
+
+test('threads_that_break_together_share_one_download', async () => {
+  const pool = new WorkerPool(3);
+  const run = assert.rejects(pool.run(request, 500, 1n), /damaged/);
+  const other = pool.run(request, 300, 7000n);
+  await aMoment();
+  for (const thread of [...FakeWorker.all]) {
+    thread.onerror!({ message: 'damaged' });
+    await aMoment();
+  }
+  await run;
+  assert.deepEqual(caches, ['default', 'reload']);
+  for (let round = 0; round < 2; round++) {
+    for (const thread of FakeWorker.alive) thread.answer();
+    await aMoment();
+  }
+  assert.equal((await other as Batch[]).length, 6);
+});
+
+test('browser_without_threads_fails_the_run', async () => {
+  // Without this class the page must still open, or nobody can say what is wrong.
+  Object.assign(globalThis, { Worker: undefined });
+  const pool = new WorkerPool(2);
+  await assert.rejects(pool.run(request, 50, 1n), TypeError);
+  Object.assign(globalThis, { Worker: FakeWorker });
+  const run = pool.run(request, 50, 1n);
+  await aMoment();
+  FakeWorker.all[0].answer();
+  assert.equal((await run as Batch[]).length, 1);
 });
 
 test('engine_that_did_not_load_is_loaded_again', async () => {
@@ -164,6 +197,7 @@ test('engine_that_did_not_load_is_loaded_again', async () => {
   await aMoment();
   FakeWorker.all[0].answer();
   assert.equal((await run as Batch[]).length, 1);
+  assert.deepEqual(caches, ['default', 'reload', 'reload', 'reload']);
 });
 
 test('closed_pool_leaves_nobody_waiting', async () => {

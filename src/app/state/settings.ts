@@ -41,6 +41,8 @@ export const pageLink = computed(() => {
   return location.origin + location.pathname + location.search + toLink(data, settings.value, confidence.value);
 });
 
+/** What `confidence` was right after the last link. */
+let linkConfidence = DEFAULT_CONFIDENCE;
 let running: { cancel(): void } | undefined;
 let nextRun: ReturnType<typeof setTimeout> | undefined;
 let nextLink: ReturnType<typeof setTimeout> | undefined;
@@ -52,6 +54,10 @@ export function start(gameData: Data, engine: EngineRunner) {
   readAddress();
   run();
   addEventListener('hashchange', readAddress);
+  // The page sets the confidence without `update`.
+  effect(() => {
+    if (confidence.value !== linkConfidence) hasLinkFlaws.value = false;
+  });
   effect(() => {
     const link = toLink(data, settings.value, confidence.value);
     clearTimeout(nextLink);
@@ -115,7 +121,7 @@ function readAddress() {
   batch(() => {
     // A link never has a collection.
     apply({ ...link.settings, collection: settings.value?.collection ?? null });
-    confidence.value = link.confidence;
+    linkConfidence = confidence.value = link.confidence;
     hasLinkFlaws.value = link.ignored.length > 0;
   });
 }

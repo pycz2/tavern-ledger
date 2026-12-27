@@ -1,7 +1,7 @@
 // The settings of the page, its address and the calculation that follows them. Here a few lines stand for the browser.
 
 import assert from 'node:assert/strict';
-import { beforeEach, mock, test } from 'node:test';
+import { before, beforeEach, mock, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { defaultSettings } from '../src/app/state/link.ts';
@@ -57,22 +57,33 @@ async function wait(time: number) {
   await settle();
 }
 
-beforeEach(() => {
+/** It has a flaw: no goal is 0% of the cards. */
+const FIRST_LINK = '#v=2017-08-10&sets=ICECROWN&c=75&p=0';
+const seenAtOnce: unknown[] = [];
+
+before(() => {
+  location.hash = FIRST_LINK;
+  start(data, runner);
+  seenAtOnce.push(settings.value.version, confidence.value, hasLinkFlaws.value, stale.value, calculation.value.then.kind);
+});
+
+/** Every test begins with the first link and its finished answer. */
+beforeEach(async () => {
+  isBroken = false;
+  gate = Promise.resolve();
+  update({ collection: null });
+  openLink(FIRST_LINK);
+  await wait(200);
   requests.length = 0;
   addresses.length = 0;
 });
 
 test('first_calculation_starts_at_once', async () => {
-  location.hash = '#v=2017-08-10&sets=ICECROWN&c=75&p=0';
-  start(data, runner);
-  assert.equal(settings.value.version, '2017-08-10');
-  assert.deepEqual([confidence.value, hasLinkFlaws.value], [75, true]);
-  assert.deepEqual([stale.value, calculation.value.then.kind], [true, 'waiting']);
-  await settle();
-  assert.deepEqual([stale.value, calculation.value.status], [false, 'done']);
+  assert.deepEqual(seenAtOnce, ['2017-08-10', 75, true, true, 'waiting']);
+  assert.deepEqual([stale.value, calculation.value.status, hasLinkFlaws.value], [false, 'done', true]);
   // Nobody has changed anything, so the address stays, even with its flaw.
   await wait(1000);
-  assert.deepEqual(addresses, []);
+  assert.deepEqual([addresses, location.hash], [[], FIRST_LINK]);
 });
 
 test('changes_run_once_after_a_pause', async () => {
@@ -95,15 +106,42 @@ test('changes_run_once_after_a_pause', async () => {
   assert.ok(requests.every(({ goal, dust }) => goal.percent === 60 && dust === 'off'));
 });
 
+test('retry_does_not_wait_for_the_pause', async () => {
+  update({ dust: 'off' });
+  await wait(100);
+  retry();
+  await settle();
+  assert.deepEqual([stale.value, calculation.value.status], [false, 'done']);
+  const { length } = requests;
+  assert.ok(requests.every(({ dust }) => dust === 'off'));
+  // The change that waited is in this answer already.
+  await wait(200);
+  assert.deepEqual([requests.length, stale.value], [length, false]);
+});
+
+test('link_pasted_in_the_pause_wins', async () => {
+  update({ version: '2018-04-12', dust: 'off' });
+  await wait(100);
+  openLink('#v=2014-03-11&p=50');
+  await wait(199);
+  assert.deepEqual([requests.length, stale.value], [0, true]);
+  await wait(1);
+  assert.equal(stale.value, false);
+  assert.ok(requests.length > 0 && requests.every(({ goal, dust }) => goal.percent === 50 && dust === 'extras'));
+  // Nothing of the change before gets into the address.
+  await wait(1000);
+  assert.deepEqual([addresses, location.hash], [[], '#v=2014-03-11&p=50']);
+});
+
 test('answer_for_earlier_settings_never_comes', async () => {
   const before = calculation.value;
   const { promise, resolve } = Promise.withResolvers<void>();
   gate = promise;
-  update({ dust: 'extras' });
+  update({ dust: 'off' });
   await wait(200);
   assert.equal(requests.length, 1);
   // The engine answers in the pause after the next change.
-  update({ dust: 'off' });
+  update({ dust: 'extras' });
   resolve();
   await settle();
   assert.deepEqual([calculation.value === before, stale.value], [true, true]);
@@ -114,9 +152,14 @@ test('answer_for_earlier_settings_never_comes', async () => {
 test('confidence_does_not_run_again', async () => {
   confidence.value = 80;
   assert.equal(stale.value, false);
+  // This is a change of the player too, so the note about the link has done its work.
+  assert.equal(hasLinkFlaws.value, false);
   await wait(200);
-  assert.deepEqual(addresses, ['#v=2018-04-12&sets=ICECROWN&p=60&dust=off&c=80']);
+  assert.deepEqual(addresses, ['#v=2017-08-10&sets=ICECROWN&c=80']);
   assert.equal(requests.length, 0);
+  // The next link brings another probability and a flaw of its own.
+  openLink('#p=0&c=60');
+  assert.deepEqual([confidence.value, hasLinkFlaws.value], [60, true]);
 });
 
 test('pasted_link_keeps_the_collection', async () => {
@@ -139,7 +182,7 @@ test('pasted_link_keeps_the_collection', async () => {
 });
 
 test('place_on_the_page_is_no_link', async () => {
-  update({ version: '2017-08-10' });
+  update({ version: '2018-04-12' });
   await wait(200);
   addresses.length = 0;
   requests.length = 0;
@@ -148,25 +191,23 @@ test('place_on_the_page_is_no_link', async () => {
   assert.equal(settings.value, before);
   assert.deepEqual([stale.value, hasLinkFlaws.value], [false, false]);
   // The address still says what the page shows, for a reload and for everybody who copies it.
-  assert.deepEqual(addresses, ['#v=2017-08-10']);
+  assert.deepEqual(addresses, ['#v=2018-04-12&sets=ICECROWN&c=75']);
   await wait(200);
   assert.equal(requests.length, 0);
 });
 
-test('page_link_is_ahead_of_the_address', async () => {
-  addresses.length = 0;
+test('page_link_is_ahead_of_the_address', () => {
   updateGoal({ percent: 40 });
-  assert.equal(pageLink.value, 'https://example.com/tavern-ledger/#v=2017-08-10&p=40');
+  assert.equal(pageLink.value, 'https://example.com/tavern-ledger/#v=2017-08-10&sets=ICECROWN&p=40&c=75');
   assert.deepEqual(addresses, []);
   reset();
   assert.equal(pageLink.value, 'https://example.com/tavern-ledger/');
-  await wait(200);
 });
 
 test('failed_calculation_can_be_repeated', async (t) => {
   t.mock.method(console, 'error', () => {});
   isBroken = true;
-  update({ version: '2014-03-11' });
+  update({ version: '2018-04-12' });
   await wait(200);
   assert.deepEqual([calculation.value.status, calculation.value.then.kind, stale.value], ['failed', 'waiting', false]);
   isBroken = false;

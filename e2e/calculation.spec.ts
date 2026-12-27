@@ -109,6 +109,19 @@ test('broken_thread_shows_retry', async ({ page }) => {
   await expectAnswers(page, '342 packs', '323 packs');
 });
 
+test('browser_without_threads_shows_retry', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, { RealWorker: Worker });
+    Reflect.deleteProperty(window, 'Worker');
+  });
+  await page.goto(frozenThrone);
+  await expect(page.getByRole('alert')).toContainText('The calculation did not work');
+  await expect(version(page)).toHaveValue('2017-08-10');
+  await page.evaluate(() => Object.assign(window, { Worker: (window as unknown as { RealWorker: unknown }).RealWorker }));
+  await retry(page).click();
+  await expectAnswers(page, '342 packs', '323 packs');
+});
+
 test('broken_data_shows_retry', async ({ page }) => {
   await page.route('**/prices-*.json', (route) => route.fulfill({ status: 503 }));
   await page.goto(frozenThrone);

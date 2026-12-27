@@ -16,16 +16,21 @@ export class WorkerPool implements EngineRunner {
   readonly #count: number;
   /** Each thread with its job, null if it has none. */
   readonly #threads = new Map<Worker, Job | null>();
-  /** Threads that have got the engine with their first job. */
-  readonly #equipped = new WeakSet<Worker>();
+  /** The download from which each thread has got the engine with its first job. */
+  readonly #equipment = new WeakMap<Worker, Promise<ArrayBuffer>>();
   #waiting: Job[] = [];
   #engine: Promise<ArrayBuffer> | null = null;
+  #cache: RequestCache = 'default';
 
   constructor(count: number) {
     this.#count = count;
     // The engine and the threads get ready while the page downloads the data. The first run reports what fails here.
     this.#loadEngine().catch(() => {});
-    while (this.#threads.size < count) this.#open();
+    try {
+      while (this.#threads.size < count) this.#open();
+    } catch {
+      // This browser has no threads. The page opens all the same.
+    }
   }
 
   async run(
@@ -68,13 +73,18 @@ export class WorkerPool implements EngineRunner {
   async #start() {
     if (this.#waiting.length === 0) return;
     try {
-      const engine = await this.#loadEngine();
+      const download = this.#loadEngine();
+      const engine = await download;
       while (this.#waiting.length > 0) {
         const thread = this.#freeThread();
         if (!thread) return;
         const [job] = this.#waiting;
-        thread.postMessage(this.#equipped.has(thread) ? job.task : { ...job.task, engine });
-        this.#equipped.add(thread);
+        if (this.#equipment.has(thread)) {
+          thread.postMessage(job.task);
+        } else {
+          thread.postMessage({ ...job.task, engine });
+          this.#equipment.set(thread, download);
+        }
         this.#threads.set(thread, job);
         this.#waiting.shift();
       }
@@ -102,8 +112,9 @@ export class WorkerPool implements EngineRunner {
       const job = this.#threads.get(thread);
       thread.terminate();
       this.#threads.delete(thread);
-      // Perhaps the engine itself came damaged.
-      this.#engine = null;
+      // Perhaps the engine itself came damaged. The other threads with the same copy can break after this one, when a
+      // new copy is already on its way.
+      if (this.#equipment.get(thread) === this.#engine) this.#engine = null;
       job?.fail(new Error(message || 'a thread of the engine did not start'));
       this.#start();
     };
@@ -112,16 +123,18 @@ export class WorkerPool implements EngineRunner {
 
   /** The next run tries again after a failure. */
   #loadEngine(): Promise<ArrayBuffer> {
-    this.#engine ??= loadEngine().catch((error) => {
+    this.#engine ??= loadEngine(this.#cache).catch((error) => {
       this.#engine = null;
       throw error;
     });
+    // Every later download comes after a failure, and the browser could have kept the file that caused it.
+    this.#cache = 'reload';
     return this.#engine;
   }
 }
 
-async function loadEngine(): Promise<ArrayBuffer> {
-  const response = await fetch(new URL('../../../crates/engine-wasm/pkg/engine_wasm_bg.wasm', import.meta.url));
+async function loadEngine(cache: RequestCache): Promise<ArrayBuffer> {
+  const response = await fetch(new URL('../../../crates/engine-wasm/pkg/engine_wasm_bg.wasm', import.meta.url), { cache });
   if (!response.ok) throw new Error(`the engine is not there: ${response.status}`);
   return response.arrayBuffer();
 }
