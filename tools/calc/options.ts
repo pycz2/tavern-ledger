@@ -5,7 +5,7 @@ import { availableParallelism } from 'node:os';
 import { parseArgs } from 'node:util';
 
 import { fromLink } from '../../src/app/state/link.ts';
-import { type Collection, MOST_EXTRA_PACKS, type Settings } from '../../src/model/buildRequest.ts';
+import { type Collection, MOST_EXTRA_PACKS, playset, type Settings } from '../../src/model/buildRequest.ts';
 import { readCollection } from '../../src/model/collection.ts';
 import type { Data, PackType } from '../../src/model/types.ts';
 import {
@@ -33,7 +33,7 @@ const MOST_SEED = 2n ** 64n - 1n;
 
 const FLAGS = ['no-adventures', 'no-mini-sets', 'core', 'help'] as const;
 const WITH_VALUE = [
-  'version', 'sets', 'rarities', 'classes', 'quality', 'percent', 'packs', 'class', 'extra', 'dust', 'collection',
+  'version', 'sets', 'cards', 'rarities', 'classes', 'quality', 'percent', 'packs', 'class', 'extra', 'dust', 'collection',
   'currencies', 'confidence', 'trials', 'seed', 'threads', 'link',
 ] as const;
 
@@ -80,6 +80,7 @@ export function parseOptions(args: string[], data: Data): Options | null {
         classes: text('classes', 'all').toLowerCase() === 'all' ? 'all' : listOf('--classes', values.classes!, classNames),
         quality: oneOf('--quality', text('quality', 'any'), qualityNames),
         percent: Number(whole('percent', '100', 1n, 100n)),
+        cards: values.cards === undefined ? {} : singleCards(values.cards, data),
       },
       mainPack,
       packClass: values.class === undefined ? null : oneOf('--class', values.class, playable),
@@ -159,6 +160,7 @@ function version(text: string, { versions }: Data): string {
 
 function sets(text: string, data: Data): Settings['goal']['sets'] {
   const format = text.trim().toLowerCase();
+  if (format === 'none') return [];
   return format === 'all' || format === 'standard' ? format : listOf('--sets', text, goalSets(data));
 }
 
@@ -167,6 +169,18 @@ function goalSets({ sets }: Data): Record<string, string> {
   return Object.fromEntries(sets
     .filter(({ kind }) => kind !== 'free' && kind !== 'reward')
     .map(({ id }) => [id, setNames[id]]));
+}
+
+function singleCards(text: string, { cards }: Data): Settings['goal']['cards'] {
+  return Object.fromEntries(text.split(',').map((part) => {
+    const [id, copies, ...rest] = part.trim().split('=');
+    const card = cards.find((card) => String(card.id) === id);
+    if (copies === undefined || rest.length > 0) {
+      throw new OptionError(`--cards: нужно писать «номер карты=копии», например 1014=2, а не «${part}».`);
+    }
+    if (!card) throw new OptionError(`--cards: нет карты с номером «${id}». Подходит dbfId, он есть на странице карты в HSReplay.`);
+    return [id, Number(wholeNumber('--cards', copies, 0n, BigInt(playset(card))))];
+  }));
 }
 
 function extraPacks(text: string, data: Data): Settings['extraPacks'] {
@@ -227,7 +241,8 @@ export function help(data: Data): string {
 
 Цель
   --version ДАТА       версия игры, список ниже. Без параметра последняя
-  --sets НАБОРЫ        all - все, standard - Стандарт на эту дату, или коды через запятую. Без параметра all
+  --sets НАБОРЫ        all - все, standard - Стандарт на эту дату, none - ни одного, или коды через запятую. Без параметра all
+  --cards КАРТЫ        сколько копий отдельных карт нужно, например 1014=2,559=0. Число до знака - dbfId карты
   --rarities СПИСОК    редкости через запятую. Без параметра все
   --classes СПИСОК     классы через запятую, NEUTRAL - нейтральные карты. Без параметра all, то есть все
   --quality КОПИИ      какие копии нужны. Без параметра any

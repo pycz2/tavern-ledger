@@ -2,10 +2,12 @@
 
 import { batch, signal } from '@preact/signals';
 
-import type { Collection } from '../../model/buildRequest.ts';
+import type { Collection, Settings } from '../../model/buildRequest.ts';
 import {
   type Address, collectionAddress, isEmpty, NO_COLLECTION, pageAddress, readCollection, understand, writeCollection,
 } from '../../model/collection.ts';
+import { type Drawn, withPack } from '../../model/packRecord.ts';
+import type { Data, Pack } from '../../model/types.ts';
 import { settings, update } from './settings.ts';
 
 const KEY = 'tavern-ledger.collection';
@@ -18,6 +20,8 @@ const MOST_BYTES = 10_000_000;
 export type News =
   | { kind: 'loaded'; ignored: number }
   | { kind: 'all' | 'none'; cards: string }
+  /** `pack` is the name of the opened pack, and `copies` says how many cards of it the goal needed. */
+  | { kind: 'recorded'; pack: string; copies: number }
   | { kind: 'cleared' | 'saved' | 'back' | 'nothing-inside' | 'other-tab' }
   | { kind: 'link' | 'no-number' | 'closed' | 'unreadable' | 'paste-refused' };
 
@@ -34,6 +38,9 @@ export const address = signal<Address | null>(null);
 
 /** The link that went away with the last large change. */
 let addressBefore: Address | null = null;
+
+/** The pack that the player had and has recorded with the last change, by `Pack.id`. */
+let openedOwn: string | null = null;
 
 /** The stored text that the page knows. */
 let known: string | null = null;
@@ -102,6 +109,7 @@ export function editMany(change: (collection: Collection) => Collection, what: N
   batch(() => {
     before.value = settings.value.collection;
     addressBefore = null;
+    openedOwn = null;
     set(change(settings.value.collection ?? NO_COLLECTION));
     news.value = what;
   });
@@ -112,8 +120,26 @@ export function takeBack() {
     set(before.value ?? NO_COLLECTION);
     before.value = undefined;
     if (addressBefore) remember(addressBefore);
+    if (openedOwn) update({ extraPacks: withExtra(openedOwn, 1) });
     news.value = { kind: 'back' };
   });
+}
+
+/** The cards of an opened pack go to the collection. If the player had such packs, there is one less of them. */
+export function recordPack(data: Data, pack: Pack, drawn: Drawn[], what: Omit<Extract<News, { kind: 'recorded' }>, 'kind'>) {
+  batch(() => {
+    editMany((collection) => withPack(data, collection, pack, drawn), { kind: 'recorded', ...what });
+    if (!settings.value.extraPacks.some(({ id }) => id === pack.id)) return;
+    update({ extraPacks: withExtra(pack.id, -1) });
+    openedOwn = pack.id;
+  });
+}
+
+/** The packs of the player with one more or one less of a kind. */
+function withExtra(id: string, change: 1 | -1): Settings['extraPacks'] {
+  const { extraPacks } = settings.value;
+  const packs = extraPacks.some((pack) => pack.id === id) ? extraPacks : [...extraPacks, { id, count: 0 }];
+  return packs.map((pack) => (pack.id === id ? { id, count: pack.count + change } : pack)).filter(({ count }) => count > 0);
 }
 
 export function clear() {

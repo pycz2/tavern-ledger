@@ -1,6 +1,6 @@
 // How the answer came about: the numbers behind the explanation on the page.
 
-import { type Built, countedCopies, playset } from './buildRequest.ts';
+import { type Built, countedCopies } from './buildRequest.ts';
 import { RARITIES } from './data.ts';
 import type { Batch, Bundle, Journal, PackContent } from './engine.ts';
 import { quantile, sortedPacks } from './summary.ts';
@@ -48,8 +48,8 @@ export function goalTable({ request, boughtCopies }: Built): GoalTable {
   const { cards, goal, dust, rules } = request;
   const table: GoalTable = { cards: 0, copies: 0, owned: 0, fromSets: 0, toFind: RARITIES.map(() => 0), enough: 0 };
   cards.forEach((card, i) => {
-    if (!card.inGoal) return;
-    const most = playset(card);
+    if (card.wanted === 0) return;
+    const most = card.wanted;
     const counted = (bought: number) => {
       const [normal, golden, signature] = card.owned;
       const owned: typeof card.owned = [normal - bought, golden, signature];

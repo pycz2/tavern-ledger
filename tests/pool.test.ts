@@ -99,7 +99,7 @@ test('account_of_one_trial_is_one_task', async () => {
   const account = pool.explain(request, 77n);
   await aMoment();
   const [thread, other] = FakeWorker.all;
-  assert.deepEqual([thread.tasks[0].trials, thread.tasks[0].seed, other.tasks.length], [null, 77n, 0]);
+  assert.deepEqual([thread.tasks[0].what, thread.tasks[0].seed, other.tasks.length], ['explain', 77n, 0]);
   thread.onmessage!({ data: JSON.stringify({ bought: [5] }) });
   assert.deepEqual(await account, { bought: [5] });
 

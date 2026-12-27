@@ -1,6 +1,6 @@
 // Who runs the engine: threads of Node for the command line, web workers for the site.
 
-import type { Batch, EngineError, EngineRequest, Journal } from './engine.ts';
+import type { Advice, Batch, EngineError, EngineRequest, Journal } from './engine.ts';
 
 export interface EngineRunner {
   /**
@@ -13,4 +13,7 @@ export interface EngineRunner {
 
   /** The account of the trial with this seed. It is rejected if the trial does not reach the goal. */
   explain(request: EngineRequest, seed: bigint, signal?: AbortSignal): Promise<Journal>;
+
+  /** What the next pack should be, from trials that go before everything that still waits. */
+  advise(request: EngineRequest, trials: number, seed: bigint, signal?: AbortSignal): Promise<Advice>;
 }

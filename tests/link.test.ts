@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { DEFAULT_CONFIDENCE, defaultSettings, fromLink, isPlace, toLink } from '../src/app/state/link.ts';
-import { MOST_EXTRA_PACKS, type Settings } from '../src/model/buildRequest.ts';
+import { MOST_EXTRA_PACKS, playset, type Settings } from '../src/model/buildRequest.ts';
 import type { PackType, Rarity } from '../src/model/types.ts';
 import { loadData } from '../tools/data/load.ts';
 
@@ -45,6 +45,7 @@ function randomSettings(random: () => number): Settings {
       classes: oneOf(['all', someOf(CLASSES)]),
       quality: oneOf(['any', 'golden', 'signature']),
       percent: 1 + Math.floor(random() * 100),
+      cards: isOn() ? {} : Object.fromEntries(someOf(data.cards.slice(0, 200)).map((card) => [card.id, Math.floor(random() * (playset(card) + 1))])),
     },
     mainPack,
     packClass: mainPack === 'class' ? oneOf([null, ...CLASSES.filter((name) => name !== 'NEUTRAL')]) : null,
@@ -70,7 +71,7 @@ function read(hash: string) {
 test('default_settings', () => {
   assert.deepEqual(usual, {
     version: data.versions.at(-1)!.id,
-    goal: { sets: 'all', rarities: RARITIES, classes: 'all', quality: 'any', percent: 100 },
+    goal: { sets: 'all', rarities: RARITIES, classes: 'all', quality: 'any', percent: 100, cards: {} },
     mainPack: 'expansion', packClass: null, extraPacks: [], dust: 'extras', buyAdventures: true, buyMiniSets: true,
     countCore: false, collection: null, currencies: ['gold', 'USD', 'runestones'],
   });
@@ -85,11 +86,11 @@ test('defaults_give_an_empty_link', () => {
 test('link_has_the_documented_form', () => {
   const settings: Settings = {
     version: '2017-08-10',
-    goal: { sets: ['UNGORO', 'ICECROWN'], rarities: ['common', 'epic'], classes: ['MAGE'], quality: 'golden', percent: 80 },
+    goal: { sets: ['UNGORO', 'ICECROWN'], rarities: ['common', 'epic'], classes: ['MAGE'], quality: 'golden', percent: 80, cards: { 138: 0, 1014: 2, 140: 2, 559: 1 } },
     mainPack: 'class', packClass: 'MAGE', extraPacks: [{ id: 'be', count: 10 }, { id: 'wild', count: 5 }],
     dust: 'off', buyAdventures: false, buyMiniSets: false, countCore: true, collection: null, currencies: ['gold', 'USD'],
   };
-  const link = '#v=2017-08-10&sets=UNGORO,ICECROWN&rar=common,epic&cls=MAGE&q=golden&p=80&packs=class:MAGE'
+  const link = '#v=2017-08-10&sets=UNGORO,ICECROWN&cards=2:140.1014,1:559,0:138&rar=common,epic&cls=MAGE&q=golden&p=80&packs=class:MAGE'
     + '&extra=be:10,wild:5&dust=off&adv=0&mini=0&core=1&cur=gold,USD&c=95';
   assert.equal(toLink(data, settings, 95), link);
   assert.deepEqual(fromLink(data, link), { settings, confidence: 95, ignored: [] });
@@ -160,6 +161,12 @@ test('link_keeps_what_it_can_read', () => {
     ['#sets=NOPE', { ignored: ['sets'] }],
     ['#sets=', { ignored: ['sets'] }],
     ['#sets=none', { sets: [], ignored: [] }],
+    ['#cards=none', { ignored: [] }],
+    ['#cards=2:140', { cards: { 140: 2 }, ignored: [] }],
+    // One legendary card is all that a deck holds, nobody knows the last number, and a card has only one place.
+    ['#cards=2:559.140,1:140.7777777', { cards: { 140: 2 }, ignored: ['cards'] }],
+    ['#cards=3:140', { ignored: ['cards'] }],
+    ['#cards=1:__proto__,x:9,1:9:9,1', { ignored: ['cards'] }],
     ['#rar=epic,epic,EPIC', { rarities: ['epic'], ignored: ['rar'] }],
     ['#p=0', { ignored: ['p'] }],
     ['#p=1', { percent: 1, ignored: [] }],

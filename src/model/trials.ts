@@ -1,6 +1,6 @@
 // Splits a series of trials into parts that several threads can run, and joins their answers.
 
-import type { Batch, EngineError, Journal } from './engine.ts';
+import type { Advice, Batch, EngineError, Journal } from './engine.ts';
 
 export interface TrialPart {
   trials: number;
@@ -41,4 +41,26 @@ export function joinParts(answers: string[]): Batch[] | EngineError {
     batches.push(answer);
   }
   return batches;
+}
+
+/** The same for the parts of an advice: their sums add up. */
+export function joinAdvice(answers: string[]): Advice {
+  const parts = answers.map((text) => {
+    const answer: Advice | { error: EngineError } = JSON.parse(text);
+    if ('error' in answer) throw new Error(`no advice: ${JSON.stringify(answer.error)}`);
+    return answer;
+  });
+  return parts.reduce((sum, part) => ({
+    ...sum,
+    trials: sum.trials + part.trials,
+    prospects: sum.prospects.map((prospect, kind) => {
+      const { stops, helpful, copies, dust } = part.prospects[kind];
+      return {
+        stops: prospect.stops.map(({ gain, packs }, i) => ({ gain: gain + stops[i].gain, packs: packs + stops[i].packs })),
+        helpful: prospect.helpful + helpful,
+        copies: prospect.copies + copies,
+        dust: prospect.dust + dust,
+      };
+    }),
+  }));
 }

@@ -37,7 +37,7 @@ export interface Availability {
 }
 
 /** All cards that can be in a goal. */
-export const WHOLE_GOAL: Settings['goal'] = { sets: 'all', rarities: RARITIES, classes: 'all', quality: 'any', percent: 100 };
+export const WHOLE_GOAL: Settings['goal'] = { sets: 'all', rarities: RARITIES, classes: 'all', quality: 'any', percent: 100, cards: {} };
 
 export function availabilityAt(data: Data, version: string): Availability {
   const then = momentOf(data, version, 'then');

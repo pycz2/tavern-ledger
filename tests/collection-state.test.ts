@@ -45,7 +45,7 @@ function writeElsewhere(text: string | null, isHeard: boolean) {
 
 stored.set(KEY, writeCollection(one));
 const never = () => new Promise<never>(() => {});
-start(data, { run: never, explain: never }, openCollection());
+start(data, { run: never, explain: never, advise: never }, openCollection());
 
 beforeEach(() => {
   isFull = false;

@@ -158,7 +158,7 @@ test('drop_tables_are_valid', () => {
     for (const size of sizes) {
       const slots = Array.from({ length: size?.sets ?? 1 }, (_, slot) => Array.from({ length: 12 }, (_, i) => slot * 12 + i));
       const cards = slots.flat().map((card) => ({
-        rarity: rarities[card % 4], inGoal: true, craftable: true, packQualities: [true, true, card % 4 === 3], owned: [0, 0, 0], locked: 0,
+        rarity: rarities[card % 4], wanted: card % 4 === 3 ? 1 : 2, craftable: true, packQualities: [true, true, card % 4 === 3], owned: [0, 0, 0], locked: 0,
       }));
       const { drops, rareShare } = table;
       const content = size === null

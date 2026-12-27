@@ -335,7 +335,7 @@ test('calc_rejects_wrong_options', async () => {
 });
 
 test('calc_takes_all_settings', () => {
-  const words = '--version 2023-08-01 --sets titans,battle_of_the_bands --rarities epic,legendary --classes mage,neutral '
+  const words = '--version 2023-08-01 --sets titans,battle_of_the_bands --cards 559=1,140=0 --rarities epic,legendary --classes mage,neutral '
     + '--quality golden --percent 50 --packs class --class mage --extra golden-titans=5,titans=3 --dust off '
     + '--no-adventures --no-mini-sets --core --currencies eur,gold --confidence 75 --trials 2000 --seed 18446744073709551615 --threads 3';
   assert.deepEqual(parseOptions(words.split(' '), data), {
@@ -343,7 +343,7 @@ test('calc_takes_all_settings', () => {
       version: '2023-08-01',
       goal: {
         sets: ['TITANS', 'BATTLE_OF_THE_BANDS'], rarities: ['epic', 'legendary'], classes: ['MAGE', 'NEUTRAL'],
-        quality: 'golden', percent: 50,
+        quality: 'golden', percent: 50, cards: { 559: 1, 140: 0 },
       },
       mainPack: 'class', packClass: 'MAGE', extraPacks: [{ id: 'golden-titans', count: 5 }, { id: 'titans', count: 3 }],
       dust: 'off', buyAdventures: false, buyMiniSets: false, countCore: true, collection: null, currencies: ['EUR', 'gold'],

@@ -3,19 +3,20 @@
 import { readFileSync } from 'node:fs';
 import { parentPort } from 'node:worker_threads';
 
-import { explain, initSync, run } from '../crates/engine-wasm/pkg/engine_wasm.js';
+import { advise, explain, initSync, run } from '../crates/engine-wasm/pkg/engine_wasm.js';
 
 export interface Task {
+  /** `explain` is about the one trial with this seed. */
+  what: 'run' | 'explain' | 'advise';
   /** An `EngineRequest` as JSON. */
   request: string;
-  /** Null asks for the account of the one trial with this seed. */
-  trials: number | null;
+  trials: number;
   seed: bigint;
 }
 
 const wasm = new URL('../crates/engine-wasm/pkg/engine_wasm_bg.wasm', import.meta.url);
 initSync({ module: readFileSync(wasm) });
 
-parentPort!.on('message', ({ request, trials, seed }: Task) => {
-  parentPort!.postMessage(trials === null ? explain(request, seed) : run(request, trials, seed));
+parentPort!.on('message', ({ what, request, trials, seed }: Task) => {
+  parentPort!.postMessage(what === 'explain' ? explain(request, seed) : { run, advise }[what](request, trials, seed));
 });

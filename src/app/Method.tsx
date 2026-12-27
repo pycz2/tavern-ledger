@@ -6,7 +6,7 @@ import { useEffect, useState } from 'preact/hooks';
 import {
   asLabel, formatMoney, formatNumber, formatPercent, formatShare, formatSmall, formatTenths, t,
 } from '../i18n/index.ts';
-import type { Settings } from '../model/buildRequest.ts';
+import { playset, type Settings } from '../model/buildRequest.ts';
 import { coreCopiesAt, isCurrencyUsed, momentOf, RARITIES } from '../model/data.ts';
 import type { Journal } from '../model/engine.ts';
 import {
@@ -144,15 +144,17 @@ function GoalStep({ data, sides, settings, isNamed }: {
   /** The free copies are normal ones, and they came long after the first versions. */
   const hasCore = ({ when, state: { built } }: BuiltSide) => {
     const core = coreCopiesAt(data, momentOf(data, settings.version, when)!.version);
-    return built.request.cards.some(({ inGoal }, i) => inGoal && core.has(built.cardIds[i]));
+    return built.request.cards.some(({ wanted }, i) => wanted > 0 && core.has(built.cardIds[i]));
   };
+  /** The player wants other numbers of copies than a deck holds. */
+  const isChosen = sides[0].state.built.request.cards.some((card) => card.wanted > 0 && card.wanted !== playset(card));
   const some = (number: number) => (number > 0 ? formatNumber(number) : null);
   return (
     <Step
       title={texts.title}
       words={(
         <>
-          <p>{texts.text(every[0].cards, every[0].copies)}</p>
+          <p>{(isChosen ? texts.textOfChosen : texts.text)(every[0].cards, every[0].copies)}</p>
           {settings.countCore && quality === 'any' && sides.some(hasCore) && <p>{texts.core}</p>}
           {every.every(({ enough }) => enough === 0) && <p>{texts.nothing}</p>}
         </>

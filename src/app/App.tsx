@@ -8,7 +8,7 @@ import type { Data } from '../model/types.ts';
 import { CollectionSection } from './collection/CollectionSection.tsx';
 import { DustForm } from './DustForm.tsx';
 import { Frame } from './Frame.tsx';
-import { GoalForm } from './GoalForm.tsx';
+import { GoalForm } from './goal/GoalForm.tsx';
 import { Method } from './Method.tsx';
 import { Note } from './Note.tsx';
 import { NumbersBar } from './NumbersBar.tsx';

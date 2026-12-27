@@ -6,7 +6,7 @@
   margin-block-start: var(--line);
 }
 
-.collection-news {
+.news {
   display: flex;
   flex-wrap: wrap;
   align-items: start;
@@ -51,7 +51,7 @@
 
 /* The window */
 
-.collection-window {
+.window {
   position: fixed;
   inset: 0;
   inline-size: min(70rem, 100vw - 3rem);
@@ -64,11 +64,11 @@
   color: inherit;
 }
 
-.collection-window::backdrop {
+.window::backdrop {
   background: color-mix(in srgb, var(--wood) 45%, rgb(0 0 0 / 0.6));
 }
 
-.collection-window > .page-head {
+.window > .page-head {
   flex: none;
   justify-content: space-between;
   align-items: center;
@@ -77,7 +77,7 @@
   padding-block: 0.5rem;
 }
 
-.collection-window h2:focus {
+.window h2:focus {
   outline: none;
 }
 
@@ -104,65 +104,65 @@
 }
 
 /* What has just happened stands under the page, wherever the player has scrolled to. */
-.collection-window > .collection-news {
+.window > .news {
   position: relative;
   flex: none;
   align-items: center;
   background: var(--page-raised);
 }
 
-.collection-window > .collection-news:has(p:not(:empty)) {
+.window > .news:has(p:not(:empty)) {
   padding: 0.5rem var(--before-edge) 0.5rem calc(var(--before-margin) + var(--after-margin));
   box-shadow: 0 -1px 0 var(--rule), 0 -4px 12px -4px var(--shade);
 }
 
-.collection-window > .collection-news .button {
+.window > .news .button {
   margin: 0;
 }
 
-.collection-tools {
+.window-tools {
   display: flex;
   flex-wrap: wrap;
   column-gap: 1.5rem;
 }
 
-.collection-tools .field {
+.window-tools .field {
   margin: 0;
   padding-block-end: var(--line);
 }
 
-.collection-search {
+.search-field {
   flex: 1 1 14rem;
 }
 
-.collection-search .control {
+.search-field .control {
   display: block;
   inline-size: 100%;
   margin-block-end: var(--gap);
   padding-inline: 0.75rem;
 }
 
-.collection-legend {
+.legend {
   display: flex;
   flex-wrap: wrap;
   column-gap: 1.25rem;
   list-style: none;
 }
 
-.collection-legend li {
+.legend li {
   display: flex;
   gap: 0.375rem;
 }
 
-.collection-legend .icon {
+.legend .icon {
   margin-block-start: 0.1875rem;
 }
 
-.collection-year {
+.shelf-year {
   padding-block-start: var(--line);
 }
 
-.collection-year h3 {
+.shelf-year h3 {
   font-size: var(--text-section);
 }
 
@@ -387,11 +387,6 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
   column-gap: 2.5rem;
-  --kinds: 2;
-}
-
-.cards.has-signatures {
-  --kinds: 3;
 }
 
 .card-row {
@@ -442,7 +437,7 @@
   stroke-linejoin: round;
 }
 
-.collection-legend .kind-mark {
+.legend .kind-mark {
   margin-block-start: 0.1875rem;
 }
 
@@ -518,12 +513,12 @@
 }
 
 @media (width < 40em) {
-  .collection-window {
+  .window {
     inline-size: 100vw;
     block-size: 100dvh;
   }
 
-  .collection-window > .page-head {
+  .window > .page-head {
     padding-block: 0.25rem;
     min-block-size: calc(2 * var(--line));
   }

@@ -2,13 +2,14 @@
 
 import { fileURLToPath } from 'node:url';
 
+import { adviseOn } from '../src/model/advice.ts';
 import { runGoal, waysOut, withoutWholeSets } from '../src/model/alternatives.ts';
 import { buildRequest } from '../src/model/buildRequest.ts';
 import { summarize } from '../src/model/summary.ts';
 import { cardsOutOfReach } from '../src/model/unreachable.ts';
 import { help, OptionError, type Options, parseOptions } from './calc/options.ts';
 import {
-  count, describeAnswer, describeEstimates, describeMissingPacks, describeSettings, describeUnreachable, heading,
+  count, describeAdvice, describeAnswer, describeEstimates, describeMissingPacks, describeSettings, describeUnreachable, heading,
 } from './calc/report.ts';
 import { EngineThreads, isEngineBuilt } from './calc/threads.ts';
 import { loadData } from './data/load.ts';
@@ -60,6 +61,7 @@ async function calculate(options: Options) {
     const packsOnly = other && { built: other.built, summary: summarize(other.batches, confidence / 100) };
     const summary = summarize(answer, confidence / 100);
     console.log(describeAnswer(data, settings, when, { built, summary }, confidence, packsOnly));
+    if (when === 'now') console.log(`\n${describeAdvice(data, await adviseOn(data, engine, settings, 'settings'))}`);
   }
   const seconds = (performance.now() - start) / 1000;
   await engine.close();

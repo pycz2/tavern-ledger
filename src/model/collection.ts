@@ -1,6 +1,6 @@
 // The collection of the player: the file of HSReplay, how full each set is, and quick changes of many cards.
 
-import { type Collection, playset } from './buildRequest.ts';
+import { type Collection, type PackRecord, playset } from './buildRequest.ts';
 import { cardsAt, type Moment } from './data.ts';
 import type { CardSpan, Data, Rarity } from './types.ts';
 
@@ -17,12 +17,14 @@ export const MOST_DUST = 9_999_999;
 export const NO_COLLECTION: Collection = { cards: {}, dust: 0 };
 
 export function isEmpty(collection: Collection | null): boolean {
-  return collection === null || (collection.dust === 0 && Object.keys(collection.cards).length === 0);
+  const { dust, cards, packs = {} } = collection ?? NO_COLLECTION;
+  return dust === 0 && Object.keys(cards).length === 0 && Object.keys(packs).length === 0;
 }
 
 /**
  * Reads what `https://hsreplay.net/api/v1/collection/` gives. `ignored` is the number of cards that make no sense, and
- * of the dust if it makes none. Old files have only normal and golden copies.
+ * of the dust if it makes none. Old files have only normal and golden copies. A file of this site can have the pity
+ * timers of the packs too, see `writeCollection`.
  */
 export function readCollection(text: string): { collection: Collection; ignored: number } | 'not-a-collection' {
   const file = parse(text);
@@ -37,7 +39,29 @@ export function readCollection(text: string): { collection: Collection; ignored:
   }
   const { dust = 0 } = file;
   const isDust = isWhole(dust);
-  return { collection: { cards, dust: isDust ? Math.min(dust, MOST_DUST) : 0 }, ignored: ignored + (isDust ? 0 : 1) };
+  const packs = readPacks(file[PACKS]);
+  return {
+    collection: { cards, dust: isDust ? Math.min(dust, MOST_DUST) : 0, ...(packs && { packs }) },
+    ignored: ignored + (isDust ? 0 : 1),
+  };
+}
+
+/** HSReplay knows nothing of this part of a file. */
+const PACKS = 'openedPacks';
+const MOST_WAITED = 1000;
+
+/** What makes no sense here only makes the advice a little less exact, so nobody has to hear of it. */
+function readPacks(packs: unknown): Record<string, PackRecord> | undefined {
+  if (!isObject(packs)) return undefined;
+  const records = Object.entries(packs).flatMap(([id, record]): [string, PackRecord][] => {
+    if (!/^[a-z\d-]{1,60}$/.test(id) || !isObject(record) || !isObject(record.waited)) return [];
+    const waited = Object.entries(record.waited).flatMap(([key, timer]) => {
+      const isGood = /^[a-z]+-[a-z]+$/.test(key) && isObject(timer) && isWhole(timer.count);
+      return isGood ? [[key, { count: Math.min(Number(timer.count), MOST_WAITED), isExact: timer.isExact === true }]] : [];
+    });
+    return [[id, { isNew: record.isNew === true, waited: Object.fromEntries(waited) }]];
+  });
+  return records.length > 0 ? Object.fromEntries(records) : undefined;
 }
 
 /** Where HSReplay keeps the collection of one account. The number stays text: it can be too long for a number. */
@@ -110,8 +134,8 @@ function isWhole(value: unknown): value is number {
 }
 
 /** The same format, so other programs can read the file too. */
-export function writeCollection({ cards, dust }: Collection): string {
-  return JSON.stringify({ collection: cards, dust });
+export function writeCollection({ cards, dust, packs }: Collection): string {
+  return JSON.stringify({ collection: cards, dust, [PACKS]: packs });
 }
 
 /** The cards that the player can mark. What every player has for free in every kind says nothing. */

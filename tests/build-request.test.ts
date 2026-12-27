@@ -25,7 +25,7 @@ function settings({ goal, ...changes }: Changes): Settings {
   return {
     version: '2026-10-20',
     goal: {
-      sets: 'all', rarities: ['common', 'rare', 'epic', 'legendary'], classes: 'all', quality: 'any', percent: 100, ...goal,
+      sets: 'all', rarities: ['common', 'rare', 'epic', 'legendary'], classes: 'all', quality: 'any', percent: 100, cards: {}, ...goal,
     },
     mainPack: 'expansion', packClass: null, extraPacks: [],
     dust: 'extras', buyAdventures: true, buyMiniSets: false, countCore: false, collection: null, currencies: ['USD'],
@@ -45,7 +45,7 @@ function errorOf(changes: Changes, when: 'then' | 'now' = 'then'): BuildError['k
 }
 
 function goalOf({ request, cardIds }: Built): number[] {
-  return cardIds.filter((_, i) => request.cards[i].inGoal);
+  return cardIds.filter((_, i) => request.cards[i].wanted > 0);
 }
 
 function cardOf({ request, cardIds }: Built, id: number): EngineCard {
@@ -113,10 +113,10 @@ test('goal_card_is_taken_from_its_new_set', () => {
   // Leeroy Jenkins was in the Hall of Fame for a year, and no pack gave him.
   const changes: Changes = { version: '2020-04-07', goal: { sets: ['HOF'] } };
   const [then, now] = [build(changes), build(changes, 'now')];
-  assert.equal(cardOf(then, 559).inGoal, true);
+  assert.equal(cardOf(then, 559).wanted, 1);
   assert.equal(cardOf(then, 559).craftable, true);
   assert.ok(!packed(then).has(559));
-  assert.equal(cardOf(now, 559).inGoal, true);
+  assert.equal(cardOf(now, 559).wanted, 1);
   assert.ok(poolOf(now, 'expert1').includes(559));
 });
 
@@ -130,7 +130,7 @@ test('now_uses_current_rules_and_packs', () => {
   const [then, now] = thenAndNow({ version: '2020-11-17', goal: { sets: ['DARKMOON_FAIRE'] } });
   const added = poolOf(now, 'darkmoon-faire').filter((id) => !poolOf(then, 'darkmoon-faire').includes(id));
   assert.equal(added.length, 35);
-  for (const id of added) assert.equal(cardOf(now, id).inGoal, false, `card ${id}`);
+  for (const id of added) assert.equal(cardOf(now, id).wanted, 0, `card ${id}`);
 });
 
 test('goal_filters', () => {
@@ -168,8 +168,8 @@ test('adventure_is_fixed', () => {
   const cards = cardsOf('NAXX', '2014-07-22');
   assert.equal(cards.length, 30);
   for (const card of cards) {
-    const { inGoal, owned, locked } = cardOf(built, card.id);
-    assert.deepEqual([inGoal, owned, locked], [true, [playset(card), 0, 0], 0], `card ${card.id}`);
+    const { wanted, owned, locked } = cardOf(built, card.id);
+    assert.deepEqual([wanted, owned, locked], [playset(card), [playset(card), 0, 0], 0], `card ${card.id}`);
     assert.ok(!packed(built).has(card.id), `card ${card.id}`);
   }
 });
@@ -259,8 +259,8 @@ test('all_cards_of_an_adventure_are_bought', () => {
   const built = build({ version: '2016-08-11', dust: 'outside-goal', goal: { sets: ['KARA'], rarities: ['legendary'] } });
   assert.equal(built.fixed.length, 1);
   for (const card of cardsOf('KARA', '2016-08-11')) {
-    const { inGoal, owned } = cardOf(built, card.id);
-    assert.deepEqual([inGoal, owned], [card.rarity === 'legendary', [playset(card), 0, 0]], `card ${card.id}`);
+    const { wanted, owned } = cardOf(built, card.id);
+    assert.deepEqual([wanted, owned], [card.rarity === 'legendary' ? 1 : 0, [playset(card), 0, 0]], `card ${card.id}`);
   }
 });
 
@@ -269,7 +269,7 @@ test('adventure_that_is_not_sold_can_only_be_crafted', () => {
   const built = build({ version: '2016-08-11', goal: { sets: ['NAXX'] } });
   assert.deepEqual(built.fixed, []);
   assert.deepEqual(cardOf(built, LOATHEB), {
-    rarity: 'legendary', inGoal: true, craftable: true, packQualities: [false, false, false], owned: [0, 0, 0], locked: 0,
+    rarity: 'legendary', wanted: 1, craftable: true, packQualities: [false, false, false], owned: [0, 0, 0], locked: 0,
   });
   assert.ok(!packed(built).has(LOATHEB));
 
@@ -318,11 +318,11 @@ test('path_of_arthas_is_sold_like_a_mini_set', () => {
   const changes: Changes = { version: '2022-12-06', goal: { sets: ['PATH_OF_ARTHAS'] }, currencies: ['gold'] };
   const bought = build({ ...changes, buyMiniSets: true });
   assert.deepEqual(bought.fixed, [{ set: 'PATH_OF_ARTHAS', what: 'mini-set', prices: { gold: 2000 } }]);
-  assert.ok(bought.request.cards.filter((card) => card.inGoal).every((card) => card.owned[0] === playset(card)));
+  assert.ok(bought.request.cards.filter((card) => card.wanted > 0).every((card) => card.owned[0] === playset(card)));
 
   const crafted = build(changes);
   assert.deepEqual(crafted.fixed, []);
-  for (const card of crafted.request.cards.filter(({ inGoal }) => inGoal)) {
+  for (const card of crafted.request.cards.filter(({ wanted }) => wanted > 0)) {
     assert.deepEqual([card.craftable, card.owned, card.packQualities], [true, [0, 0, 0], [false, false, false]]);
   }
 });
@@ -360,7 +360,7 @@ test('collection_goes_into_the_request', () => {
   assert.deepEqual(cardOf(built, second.id).owned, [255, 0, 0]);
   // For the mode that dusts everything outside the goal.
   for (const card of [outside, adventure]) {
-    assert.equal(cardOf(built, card.id).inGoal, false);
+    assert.equal(cardOf(built, card.id).wanted, 0);
     assert.equal(cardOf(built, card.id).owned[0], 2);
   }
   assert.ok(!packed(built).has(adventure.id));
@@ -405,7 +405,7 @@ test('free_copies_count_only_in_a_normal_goal', () => {
 
   // Outside the goal a free copy makes the other ones extra, and that brings dust.
   const outside = build({ version, countCore: true, goal: { sets: ['TITANS'], quality: 'golden' }, mainPack: 'wild' });
-  assert.deepEqual([cardOf(outside, CENARIUS).inGoal, cardOf(outside, CENARIUS).locked], [false, 1]);
+  assert.deepEqual([cardOf(outside, CENARIUS).wanted, cardOf(outside, CENARIUS).locked], [0, 1]);
 });
 
 test('future_and_unknown_cards_are_skipped', () => {

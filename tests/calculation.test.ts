@@ -43,6 +43,7 @@ function fakeRunner(answer: (call: Call, index: number) => Answer | Promise<Answ
       accounts.push(seed);
       return { bought: [Number(seed)] } as Journal;
     },
+    advise: () => assert.fail('the calculation needs no advice'),
   };
   return { runner, calls, accounts };
 }

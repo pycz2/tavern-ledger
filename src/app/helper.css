@@ -1,0 +1,123 @@
+/* Which pack to open next: its part of the right page and its window. */
+
+.advice-pack {
+  color: var(--brass);
+  font: 700 var(--text-section) / var(--line) var(--serif);
+}
+
+[aria-busy='true'] > .advice,
+[aria-busy='true'] .goal-state {
+  opacity: 0.5;
+}
+
+.helper-open {
+  margin-block-start: var(--line);
+}
+
+.copies-left {
+  margin-inline-start: 0.375rem;
+}
+
+/* The window */
+
+.helper {
+  display: grid;
+  gap: var(--line) 3rem;
+}
+
+.helper .section {
+  margin-block-start: var(--line);
+}
+
+.helper .section:last-child {
+  padding-block-end: 0;
+}
+
+.helper-how {
+  margin-block-start: var(--line);
+}
+
+@container page (width >= 56rem) {
+  .helper {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .helper > div + div > .section:first-child {
+    margin-block-start: 0;
+  }
+}
+
+.record-search .field,
+.record-timer .field {
+  margin: 0;
+}
+
+.goal-state .ledger th:first-child {
+  inline-size: 75%;
+  font-weight: 400;
+}
+
+.record .cards {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.drawn {
+  list-style: none;
+}
+
+.drawn-card {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.drawn-card .kind-mark {
+  margin-block-start: 0.1875rem;
+}
+
+.drawn-card .card-name > button {
+  display: flex;
+  align-items: start;
+  min-inline-size: var(--control);
+  min-block-size: calc(2 * var(--line));
+}
+
+.drawn-needed {
+  color: var(--brass);
+}
+
+.record-save {
+  margin-block-end: var(--line);
+}
+
+/* One pack has its bar beside the name, and the words under the name need more room than the bar. */
+.comparison {
+  container: to-buy / inline-size;
+}
+
+/* The single cards of the goal */
+
+.single-cards-buttons {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.single-cards .deck-field {
+  margin: 0;
+}
+
+.deck-field {
+  flex: 1 1 14rem;
+}
+
+.deck-field .control {
+  display: block;
+  inline-size: 100%;
+  margin-block-end: var(--gap);
+  padding-inline: 0.75rem;
+}
+
+@container page (width >= 56rem) {
+  .goal-window .set-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}

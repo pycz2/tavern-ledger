@@ -66,7 +66,7 @@ export const en = {
 
   // The left page
   sets: 'Sets',
-  setChoices: { all: 'All', standard: 'Standard', chosen: 'Choose' },
+  setChoices: { all: 'All', standard: 'Standard', chosen: 'Choose', cards: 'Single cards' },
   /** The format Standard. */
   standardSince: (date: string) => `It came on ${date}`,
   wholeYear: (year: number) => `All of ${year}`,
@@ -90,6 +90,34 @@ export const en = {
   /** After a click that would take the last choice of a group. */
   keepOne: 'At least one has to stay chosen.',
 
+  /** The goal card by card, in the form and in a window of its own. */
+  goalCards: {
+    choose: 'Choose the cards',
+    change: 'Add or leave out single cards',
+    noneYet: 'Choose the cards one by one or paste the code of a deck.',
+    chosen: (cards: number, copies: number) => `${count(cards, 'card', 'cards')}, ${count(copies, 'copy', 'copies')}`,
+    added: (cards: number) => `${count(cards, 'card', 'cards')} added one by one.`,
+    leftOut: (cards: number) => `${count(cards, 'card', 'cards')} left out one by one.`,
+    undo: 'Undo these changes',
+    deck: 'Deck code',
+    deckHint: 'Copy a deck in the game or on another site and paste it here.',
+    news: {
+      deck: (cards: number) => `Cards of the deck that are in the goal now: ${count(cards, 'card', 'cards')}.`,
+      free: (cards: number) => `${count(cards, 'card comes', 'cards come')} with the free Core set.`,
+      others: (cards: number) => `${count(cards, 'card does', 'cards do')} not fit this version or kind of copies.`,
+      notDeck: 'There is no deck code in it.',
+      all: (cards: string) => `Added to the goal: ${cards}.`,
+      none: (cards: string) => `Left out of the goal: ${cards}.`,
+      undone: 'No single cards are changed any more.',
+    },
+    // The window
+    title: 'Cards of the goal',
+    howTo: 'Mark how many copies of a card you want. Open a set to see its cards.',
+    onlyGoal: 'Only cards of the goal',
+    /** After the name of a set. */
+    cardsOf: (cards: string, most: string) => `${cards} of ${most} cards`,
+  },
+
   packsTitle: 'Which packs to open',
   mainPack: 'Main kind',
   /** One of `packTypes` in a list. */
@@ -101,6 +129,7 @@ export const en = {
   pack: 'Pack',
   packCount: 'How many',
   addPacks: 'Add packs',
+  /** Also for a card on the list of a pack. */
   removePacks: (pack: string) => `Remove: ${pack}`,
 
   dustTitle: 'Dust and purchases',
@@ -167,7 +196,8 @@ export const en = {
   },
   trouble: {
     filters: {
-      sets: { reason: (names: string) => `The goal only has cards of these sets: ${names}.`, none: 'The goal has no set.', fix: 'All sets' },
+      sets: { reason: (names: string) => `The goal only has cards of these sets: ${names}.`, none: 'The goal has no sets and no single cards.', fix: 'All sets' },
+      cards: { reason: 'You left out all cards that the rest of the goal allows.', fix: 'Take the cards back' },
       classes: { reason: (names: string) => `The goal only has cards of these classes: ${names}.`, none: 'The goal has no class.', fix: 'All classes' },
       rarities: { reason: 'The chosen rarities have no such cards.', none: 'The goal has no rarity.', fix: 'All rarities' },
       quality: {
@@ -308,6 +338,9 @@ export const en = {
       title: 'What is left to find',
       text: (cards: number, copies: number) =>
         `The goal has ${count(cards, 'card', 'cards')}. A deck holds one copy of a legendary card and two of any other, so that makes ${count(copies, 'copy', 'copies')}.`,
+      /** The same if the player chose how many copies of some cards to collect. */
+      textOfChosen: (cards: number, copies: number) =>
+        `The goal has ${count(cards, 'card', 'cards')}. With the number of copies that you chose, that makes ${count(copies, 'copy', 'copies')}.`,
       copies: 'Copies in the goal',
       owned: 'you have already',
       fromSets: 'come with whole sets',
@@ -444,6 +477,61 @@ export const en = {
       engine: 'The code of the calculation',
       checks: 'Comparison with known data',
     },
+  },
+
+  // Which pack to open next: beside the answer, and in a window where the player records what was in the packs.
+  helper: {
+    title: 'What to open next',
+    open: 'Record an opened pack',
+    explanation: 'After each pack that you record, the advice is worked out again.',
+    /** About the next pack. `copies` and `dust` are averages. */
+    nextPack: (chance: string, copies: string, dust: string) =>
+      `It has a card that you need with ${chance} probability. On average it gives ${copies} copies for the goal and ${dust} dust.`,
+    own: (packs: number) => `You already have ${count(packs, 'such pack', 'such packs')}.`,
+    equal: (kinds: number) => `${count(kinds, 'other kind of packs is', 'other kinds of packs are')} just as good.`,
+    /** The pack at this limit has the card for certain. */
+    legendary: (packs: number) => `A legendary card is at most ${count(packs, 'pack', 'packs')} away.`,
+    reached: 'You need no more packs: your cards and dust are enough for the goal.',
+    craft: 'Craft these cards:',
+    useless: 'None of these packs brings the goal closer.',
+    notThere: 'You cannot buy these packs now.',
+    failed: 'The advice could not be worked out.',
+
+    compare: 'Which packs to compare',
+    ofSettings: 'From the settings',
+    /** `inCurrency` is one of `sources.estimates.inCurrency`. */
+    ofShop: (inCurrency: string) => `All in the shop, by price ${inCurrency}`,
+    comparison: 'Comparison',
+    perPack: 'How much closer one pack brings the goal. The best one is 100%.',
+    perPrice: 'How much closer the same money brings the goal. The best pack is 100%.',
+    price: (price: string) => `${price} per pack`,
+
+    record: 'What was in the pack',
+    card: 'Card from the pack',
+    cardHint: 'Type a part of the name. Enter adds the first card.',
+    notInPack: 'This pack has no such card.',
+    adds: (card: string, kind: string) => `Add: ${card}, ${kind}`,
+    needed: 'needed',
+    save: 'Add to the collection',
+    saveEmpty: 'Record without cards',
+    hint: 'You can leave out cards that you do not need, but then their dust is not counted.',
+    recorded: (pack: string) => `Recorded: ${pack}.`,
+    /** After `recorded`. */
+    copies: (copies: number) => `${count(copies, 'copy', 'copies')} for the goal.`,
+    sinceLegendary: 'Packs since the last legendary card',
+    sinceLegendaryHint: 'If you know the number, the advice will be more exact.',
+
+    state: 'How far the goal is',
+    missing: 'Copies left to find',
+    dust: 'Dust that you have',
+    cost: 'Dust to craft everything that is left',
+    missingCards: (cards: number) => `${count(cards, 'missing card', 'missing cards')}`,
+
+    how: 'How the advice is made',
+    howText: 'The program takes your goal, collection and dust settings. It opens up to 40 packs of each kind in a row, thousands of times, and compares how much closer they bring the goal.',
+    howTimers: 'It counts how long there was no epic or legendary card, and remembers the legendary card in the first ten packs of a set.',
+    howSets: 'Mini-sets and adventures that you chose to buy count as bought.',
+    howReload: 'After many packs, load your collection again: that is quicker than writing down every card.',
   },
 
   // The collection of the player. Numbers and names come as finished texts, unless the type says something else.

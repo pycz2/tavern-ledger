@@ -1,8 +1,8 @@
 // Runs the engine in several web workers. Their number does not change the answer.
 
-import type { Batch, EngineError, EngineRequest, Journal } from '../../model/engine.ts';
+import type { Advice, Batch, EngineError, EngineRequest, Journal } from '../../model/engine.ts';
 import type { EngineRunner } from '../../model/runner.ts';
-import { joinParts, readJournal, splitTrials } from '../../model/trials.ts';
+import { joinAdvice, joinParts, readJournal, splitTrials } from '../../model/trials.ts';
 import type { Task } from './engine.worker.ts';
 
 interface Job {
@@ -40,14 +40,23 @@ export class WorkerPool implements EngineRunner {
     const text = JSON.stringify(request);
     // A thread cannot stop in the middle of a part, so the parts are as small as they may be. After a cancelled run
     // the threads are soon free for the next one.
-    const parts = splitTrials(trials, seed, Infinity).map((part) => ({ request: text, ...part }));
+    const parts = splitTrials(trials, seed, Infinity).map((part): Task => ({ what: 'run', request: text, ...part }));
     return joinParts(await this.#do(parts, signal));
   }
 
   async explain(request: EngineRequest, seed: bigint, signal?: AbortSignal): Promise<Journal> {
     signal?.throwIfAborted();
-    const [answer] = await this.#do([{ request: JSON.stringify(request), trials: null, seed }], signal);
+    const task: Task = { what: 'explain', request: JSON.stringify(request), trials: 1, seed };
+    const [answer] = await this.#do([task], signal);
     return readJournal(answer);
+  }
+
+  /** The player waits for it with a pack in the hand, so it goes before the parts of a longer calculation. */
+  async advise(request: EngineRequest, trials: number, seed: bigint, signal?: AbortSignal): Promise<Advice> {
+    signal?.throwIfAborted();
+    const text = JSON.stringify(request);
+    const parts = splitTrials(trials, seed, 2 * this.#count).map((part): Task => ({ what: 'advise', request: text, ...part }));
+    return joinAdvice(await this.#do(parts, signal, true));
   }
 
   close(): void {
@@ -57,7 +66,7 @@ export class WorkerPool implements EngineRunner {
     for (const job of jobs) job?.fail(new Error('the pool is closed'));
   }
 
-  async #do(tasks: Task[], signal?: AbortSignal): Promise<string[]> {
+  async #do(tasks: Task[], signal?: AbortSignal, isUrgent = false): Promise<string[]> {
     const answers = tasks.map(() => Promise.withResolvers<string>());
     const fail = (error: unknown) => {
       this.#waiting = this.#waiting.filter((job) => !jobs.includes(job));
@@ -66,7 +75,8 @@ export class WorkerPool implements EngineRunner {
     const jobs = tasks.map((task, i): Job => ({ task, resolve: answers[i].resolve, fail }));
     const cancel = () => fail(signal!.reason);
     signal?.addEventListener('abort', cancel);
-    this.#waiting.push(...jobs);
+    if (isUrgent) this.#waiting.unshift(...jobs);
+    else this.#waiting.push(...jobs);
     this.#start();
     try {
       return await Promise.all(answers.map(({ promise }) => promise));

@@ -88,7 +88,8 @@ export async function waysOut(
   };
 }
 
-const FILTERS = ['sets', 'classes', 'rarities', 'quality'] as const;
+/** What the player left out card by card comes first: to take it back changes the least. */
+export const FILTERS = ['cards', 'sets', 'classes', 'rarities', 'quality'] as const;
 /** A part of the goal that lets only some cards through. */
 export type Filter = (typeof FILTERS)[number];
 

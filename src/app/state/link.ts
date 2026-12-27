@@ -5,6 +5,7 @@
 // |---------|--------------------------------------------|----------------------------------------------------------|
 // | `v`     | version                                    | `Version.id`                                             |
 // | `sets`  | sets of the goal                           | `all`, `standard` or a list of `SetInfo.id`              |
+// | `cards` | single cards that differ from the filters  | a list of `copies:id.id.id`, `2:138.1014,0:559`          |
 // | `rar`   | rarities of the goal                       | a list                                                   |
 // | `cls`   | classes of the goal                        | `all` or a list                                          |
 // | `q`     | copies                                     | `any`, `golden`, `signature`                             |
@@ -23,7 +24,7 @@
 // A list has commas between its parts, and `none` is a list without parts. A link has only the fields that differ from
 // the usual settings. Without `v` it means the newest version of the day when somebody opens it.
 
-import { MOST_EXTRA_PACKS, type Settings } from '../../model/buildRequest.ts';
+import { MOST_EXTRA_PACKS, playset, type Settings } from '../../model/buildRequest.ts';
 import { classesOf, currenciesOf, packTypesOf, RARITIES } from '../../model/data.ts';
 import type { DustMode } from '../../model/engine.ts';
 import type { Data } from '../../model/types.ts';
@@ -43,7 +44,7 @@ type MainPack = Pick<Settings, 'mainPack' | 'packClass'>;
 export function defaultSettings(data: Data): Settings {
   return {
     version: data.versions.at(-1)!.id,
-    goal: { sets: 'all', rarities: [...RARITIES], classes: 'all', quality: 'any', percent: 100 },
+    goal: { sets: 'all', rarities: [...RARITIES], classes: 'all', quality: 'any', percent: 100, cards: {} },
     mainPack: 'expansion',
     packClass: null,
     extraPacks: [],
@@ -73,13 +74,14 @@ export function isPlace(hash: string): boolean {
 
 /** Nothing here needs an escape: the codes of the data have only letters, digits, `-` and `_`. */
 function fieldsOf(data: Data, s: Settings, confidence: number): [name: string, value: string][] {
-  const { sets, rarities, classes, quality, percent } = s.goal;
+  const { sets, rarities, classes, quality, percent, cards } = s.goal;
   const list = (parts: string[]) => (parts.length === 0 ? EMPTY_LIST : parts.join(','));
   const inOrder = (all: string[], chosen: string[]) => list(all.filter((name) => chosen.includes(name)));
   const flag = (isOn: boolean) => (isOn ? '1' : '0');
   return [
     ['v', s.version],
     ['sets', typeof sets === 'string' ? sets : inOrder(data.sets.map(({ id }) => id), sets)],
+    ['cards', list(cardGroups(cards))],
     ['rar', inOrder(RARITIES, rarities)],
     ['cls', classes === 'all' ? classes : inOrder(classesOf(data), classes)],
     ['q', quality],
@@ -132,6 +134,7 @@ export function fromLink(
       classes: read('cls', usual.goal.classes, (text, skip) => oneOf(['all'])(text) ?? listOf(classesOf(data))(text, skip)),
       quality: read('q', usual.goal.quality, oneOf(QUALITIES)),
       percent: read('p', usual.goal.percent, (text) => wholeNumber(text, 1, 100)),
+      cards: read('cards', usual.goal.cards, (text, skip) => singleCards(data, text, skip)),
     },
     ...read<MainPack>('packs', { mainPack: usual.mainPack, packClass: usual.packClass }, (text, skip) =>
       mainPack(data, text, skip)),
@@ -201,6 +204,35 @@ function extraPacks(data: Data, text: string, skip: () => void): Settings['extra
     else counts.set(id, before + count);
   }
   return counts.size > 0 ? extraPacksInOrder(data, [...counts].map(([id, count]) => ({ id, count }))) : null;
+}
+
+/** The most copies first, and the cards by their numbers. */
+function cardGroups(cards: Settings['goal']['cards']): string[] {
+  // The keys of an object that look like numbers are always in order.
+  const ids = Object.keys(cards).map(Number);
+  return [2, 1, 0].map((copies) => ({ copies, group: ids.filter((id) => cards[id] === copies) }))
+    .filter(({ group }) => group.length > 0)
+    .map(({ copies, group }) => `${copies}:${group.join('.')}`);
+}
+
+function singleCards(data: Data, text: string, skip: () => void): Settings['goal']['cards'] | null {
+  if (text === EMPTY_LIST) return {};
+  const most = new Map(data.cards.map((card) => [card.id, playset(card)]));
+  const cards = new Map<number, number>();
+  for (const part of text.split(',')) {
+    const [number, ids = '', ...rest] = part.split(':');
+    const copies = wholeNumber(number, 0, 2);
+    if (copies === null || rest.length > 0) {
+      skip();
+      continue;
+    }
+    for (const id of ids.split('.')) {
+      const card = wholeNumber(id, 1, 1e9) ?? 0;
+      if (!most.has(card) || cards.has(card) || copies > most.get(card)!) skip();
+      else cards.set(card, copies);
+    }
+  }
+  return cards.size > 0 ? Object.fromEntries(cards) : null;
 }
 
 /** Each pack once, in the order of the data. */

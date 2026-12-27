@@ -7,7 +7,8 @@ import type { Availability } from '../model/availability.ts';
 import { MOST_EXTRA_PACKS } from '../model/buildRequest.ts';
 import { packTypesOf } from '../model/data.ts';
 import type { Data } from '../model/types.ts';
-import { packName, packPart, packTypeSince } from './packName.ts';
+import { packOptions } from './helper/packOptions.ts';
+import { packName, packTypeSince } from './packName.ts';
 import { settings, update } from './state/settings.ts';
 import { Button } from './ui/Button.tsx';
 import { Disclosure } from './ui/Disclosure.tsx';
@@ -73,12 +74,7 @@ function ExtraPacks({ data, available }: { data: Data; available: Availability }
   const adding = useRef<HTMLDivElement>(null);
 
   // The newest pack of each kind first. It is what most players have.
-  const offered = available.extraPacks.toReversed();
-  const options = packTypesOf(data).flatMap((type) => offered.filter((pack) => pack.type === type)).map((pack) => {
-    const part = packPart(pack, names, texts);
-    const ofType = asLabel(texts.packTypes[pack.type]);
-    return part === null ? { value: pack.id, label: ofType } : { value: pack.id, label: part, group: ofType };
-  });
+  const options = packOptions(data, available.extraPacks);
   const chosen = options.some(({ value }) => value === choice) ? choice : options[0].value;
 
   const setPacks = (id: string, count: number) => update({

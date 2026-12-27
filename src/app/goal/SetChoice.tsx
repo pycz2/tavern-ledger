@@ -2,12 +2,12 @@
 
 import { useId } from 'preact/hooks';
 
-import { gameNames, t } from '../i18n/index.ts';
-import type { Data, SetInfo } from '../model/types.ts';
-import { setGroups } from './setGroups.ts';
-import { settings } from './state/settings.ts';
-import { Chip } from './ui/Chip.tsx';
-import { useRefusal } from './ui/useRefusal.ts';
+import { gameNames, t } from '../../i18n/index.ts';
+import type { Data, SetInfo } from '../../model/types.ts';
+import { setGroups } from '../setGroups.ts';
+import { settings } from '../state/settings.ts';
+import { Chip } from '../ui/Chip.tsx';
+import { useRefusal } from '../ui/useRefusal.ts';
 
 interface Choice {
   /** The sets of the version. */

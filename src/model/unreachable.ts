@@ -1,6 +1,6 @@
 // Which cards stand in the way of a goal that cannot be reached.
 
-import { type Built, countedCopies, playset } from './buildRequest.ts';
+import { type Built, countedCopies } from './buildRequest.ts';
 import type { EngineCard, PackContent } from './engine.ts';
 import type { Quality } from './types.ts';
 
@@ -30,7 +30,7 @@ export function cardsOutOfReach({ request, cardIds }: Built): number[] {
 
   return cardIds.filter((_, position) => {
     const card = cards[position];
-    const isMissing = card.inGoal && countedCopies(card, goal.quality, dust, rules) < playset(card);
+    const isMissing = countedCopies(card, goal.quality, dust, rules) < card.wanted;
     return isMissing && (dust === 'off' || !card.craftable) && !canCome(card, position);
   });
 }
@@ -42,10 +42,9 @@ export function percentInReach(built: Built): number | null {
   let copies = 0;
   let missing = 0;
   cards.forEach((card, position) => {
-    if (!card.inGoal) return;
-    copies += playset(card);
+    copies += card.wanted;
     if (outOfReach.has(built.cardIds[position])) {
-      missing += playset(card) - countedCopies(card, goal.quality, dust, rules);
+      missing += card.wanted - countedCopies(card, goal.quality, dust, rules);
     }
   });
   return Math.floor(100 * (copies - missing) / copies) || null;

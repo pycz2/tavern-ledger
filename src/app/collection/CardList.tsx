@@ -1,37 +1,42 @@
-// Single cards with a button for each kind of copy. A click adds a copy, and after the last one it starts from none.
+// Single cards, each with its buttons. What the buttons do is up to the window: it gives one component for each card.
 
 import { useComputed } from '@preact/signals';
-import type { TargetedFocusEvent, TargetedKeyboardEvent } from 'preact';
-import { useEffect, useMemo, useRef } from 'preact/hooks';
+import type { ComponentType, TargetedFocusEvent, TargetedKeyboardEvent } from 'preact';
+import { useEffect, useRef } from 'preact/hooks';
 
 import { formatNumber, gameNames, listOf, t } from '../../i18n/index.ts';
-import { type Collection, playset } from '../../model/buildRequest.ts';
-import { type Kind, withCount } from '../../model/collection.ts';
-import type { CardSpan, Data } from '../../model/types.ts';
+import { playset } from '../../model/buildRequest.ts';
+import type { Kind } from '../../model/collection.ts';
+import type { CardSpan } from '../../model/types.ts';
 import { CardName } from '../CardName.tsx';
 import { useCardNames } from '../cardNames.ts';
-import { edit, editMany } from '../state/collection.ts';
-import { settings } from '../state/settings.ts';
 import { classes } from '../ui/root.ts';
 
 /** `isMixed` is for cards of several sets, which then say where they are from. */
-export function CardList({ data, cards, label, isMixed = false }: {
-  data: Data;
+export function CardList({ cards, label, isMixed = false, columns, Marks, noteOf, onDigit }: {
   cards: CardSpan[];
   label: string;
   isMixed?: boolean;
+  /** The most buttons that a card has. */
+  columns: 1 | 2 | 3;
+  /** The buttons of a card. They have the class `copy-mark` and the attributes `data-card` and `data-kind`. */
+  Marks: ComponentType<{ card: CardSpan; name: string }>;
+  /** Something more about a card. The row of the card follows the signals in it. */
+  noteOf?(card: CardSpan): string | null;
+  /** The player pressed a digit on a button. */
+  onDigit?(card: number, kind: Kind, digit: number): void;
 }) {
   const list = useRef<HTMLUListElement>(null);
-  const signatures = useMemo(() => new Set(data.signature.map(({ id }) => id)), [data]);
-  // Most lists have no such cards, and the names need the room.
-  const hasSignatures = useComputed(() => cards.some(({ id }) => signatures.has(id) || settings.value.collection?.cards[id]?.[3])).value;
   // Hundreds of buttons are one stop for the keyboard, and the arrows go on from there.
   useEffect(() => {
     if (!list.current!.querySelector('button[tabindex="0"]')) list.current!.querySelector('button')!.tabIndex = 0;
   });
   return (
-    <ul ref={list} class={classes('cards', hasSignatures && 'has-signatures')} aria-label={label} onFocusIn={stopHere} onKeyDown={moveByKeys}>
-      {cards.map((card) => <CardRow key={card.id} card={card} hasSignature={signatures.has(card.id)} isMixed={isMixed} />)}
+    <ul
+      ref={list} class="cards" style={{ '--kinds': columns }} aria-label={label}
+      onFocusIn={stopHere} onKeyDown={(event) => moveByKeys(event, onDigit)}
+    >
+      {cards.map((card) => <CardRow key={card.id} card={card} isMixed={isMixed} Marks={Marks} noteOf={noteOf} />)}
     </ul>
   );
 }
@@ -41,12 +46,12 @@ function stopHere({ target, currentTarget }: TargetedFocusEvent<HTMLElement>) {
   (target as HTMLElement).tabIndex = 0;
 }
 
-function moveByKeys(event: TargetedKeyboardEvent<HTMLElement>) {
+function moveByKeys(event: TargetedKeyboardEvent<HTMLElement>, onDigit?: (card: number, kind: Kind, digit: number) => void) {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   const button = event.target as HTMLButtonElement;
   const { card, kind } = button.dataset;
-  if (kind && /^\d$/.test(event.key)) {
-    edit((collection) => withCount(collection, Number(card), kind as Kind, Number(event.key)));
+  if (kind && onDigit && /^\d$/.test(event.key)) {
+    onDigit(Number(card), kind as Kind, Number(event.key));
     return;
   }
   const buttons = [...event.currentTarget.querySelectorAll('button')];
@@ -70,46 +75,40 @@ function moveByKeys(event: TargetedKeyboardEvent<HTMLElement>) {
   steps[event.key]()?.focus();
 }
 
-function CardRow({ card, hasSignature, isMixed }: { card: CardSpan; hasSignature: boolean; isMixed: boolean }) {
+function CardRow({ card, isMixed, Marks, noteOf }: Pick<Parameters<typeof CardList>[0], 'Marks' | 'noteOf'> & { card: CardSpan; isMixed: boolean }) {
   const { names } = useCardNames();
-  // Each row follows only its own card.
-  const counts = useComputed(() => settings.value.collection?.cards[card.id]).value;
-  const [normal, golden, diamond, signature] = counts ?? [0, 0, 0, 0];
+  const note = useComputed(() => noteOf?.(card) ?? null).value;
   const { sets, classes: classNames } = gameNames.value;
-  const { kinds } = t.value.collection;
   const about = card.classes.map((name) => classNames[name]);
   if (isMixed) about.unshift(sets[card.set].short);
-  if (diamond > 0) about.push(`${kinds.diamond}${t.value.colon}${formatNumber(diamond)}`);
-  const name = names?.[card.id] ?? '…';
+  if (note !== null) about.push(note);
   return (
     <li class="card-row">
       <div>
         <CardName id={card.id} tabIndex={-1} />
         <span class="hint">{listOf(about)}</span>
       </div>
-      {/* The normal copies of a few cards are gifts for everybody. */}
-      {card.gift === 'normal' ? <span /> : <Mark card={card} name={name} kind="normal" count={normal} />}
-      <Mark card={card} name={name} kind="golden" count={golden} />
-      {hasSignature || signature > 0 ? <Mark card={card} name={name} kind="signature" count={signature} /> : null}
+      <Marks card={card} name={names?.[card.id] ?? '…'} />
     </li>
   );
 }
 
-function Mark({ card, name, kind, count }: { card: CardSpan; name: string; kind: Exclude<Kind, 'diamond'>; count: number }) {
-  const { kinds, of } = t.value.collection;
+/** A button with a small card for each copy that a deck can have. A click adds one, and after the last it starts from none. */
+export function CopyMark({ card, kind, count, title, label, onChange }: {
+  card: CardSpan;
+  kind: Exclude<Kind, 'diamond'>;
+  count: number;
+  title?: string;
+  /** Without the number. */
+  label: string;
+  onChange(next: number): void;
+}) {
   const most = playset(card);
-  const next = count >= most ? 0 : count + 1;
-  const change = () => {
-    const mark = (collection: Collection) => withCount(collection, card.id, kind, next);
-    // More copies than a deck holds come from a file, and clicks cannot bring them back.
-    if (count > most) editMany(mark, { kind: 'none', cards: name });
-    else edit(mark);
-  };
   return (
     <button
-      type="button" class={classes('copy-mark', count > 0 && 'is-on')} data-card={card.id} data-kind={kind} title={kinds[kind]} tabIndex={-1}
-      aria-label={`${name}, ${kinds[kind]}: ${formatNumber(count)} ${of(formatNumber(most))}`}
-      onClick={change}
+      type="button" class={classes('copy-mark', count > 0 && 'is-on')} data-card={card.id} data-kind={kind} title={title} tabIndex={-1}
+      aria-label={`${label}: ${formatNumber(count)} ${t.value.collection.of(formatNumber(most))}`}
+      onClick={() => onChange(count >= most ? 0 : count + 1)}
     >
       {count > most
         ? <><KindMark kind={kind} isOn /><span>{formatNumber(count)}</span></>

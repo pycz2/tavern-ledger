@@ -3,7 +3,7 @@
 import type { ComponentChildren } from 'preact';
 
 import { formatPercent, gameNames, inSentence, listOf, sentences, t } from '../i18n/index.ts';
-import { filtersToWiden, filtersToWidenTogether, type Filter } from '../model/alternatives.ts';
+import { type Filter, FILTERS, filtersToWiden, filtersToWidenTogether } from '../model/alternatives.ts';
 import { packsNotThere, WHOLE_GOAL } from '../model/availability.ts';
 import type { Settings } from '../model/buildRequest.ts';
 import type { Data } from '../model/types.ts';
@@ -32,7 +32,7 @@ export function EmptyGoal({ data }: { data: Data }) {
   // Without a single one that is to blame, several of them can have nothing in this version.
   const together = filters.length > 0 ? [] : filtersToWidenTogether(data, settings);
   const fixes = together.map((filter) => trouble.filters[filter].fix).map((text, i) => (i === 0 ? text : inSentence(text)));
-  const goalWith = (names: Filter[]) =>
+  const goalWith = (names: readonly Filter[]) =>
     ({ goal: { ...presentSettings.value.goal, ...Object.fromEntries(names.map((name) => [name, WHOLE_GOAL[name]])) } });
   return (
     <TroubleText
@@ -42,7 +42,7 @@ export function EmptyGoal({ data }: { data: Data }) {
           <SettingsButton key={filter} change={goalWith([filter])} isMain={i === 0}>{trouble.filters[filter].fix}</SettingsButton>
         ))
         : (
-          <SettingsButton change={goalWith(together.length > 0 ? together : ['sets', 'classes', 'rarities', 'quality'])} isMain>
+          <SettingsButton change={goalWith(together.length > 0 ? together : FILTERS)} isMain>
             {together.length > 0 ? trouble.fixTogether(listOf(fixes.slice(0, -1)), fixes.at(-1)!) : trouble.wholeGoal}
           </SettingsButton>
         )}
@@ -61,6 +61,7 @@ function reasonOf(filter: Filter, { sets, classes, rarities, quality }: Settings
   };
   const { sets: setNames, classes: classNames } = gameNames.value;
   switch (filter) {
+    case 'cards': return filters.cards.reason;
     case 'sets': return list(sets, (code) => setNames[code].name, filters.sets);
     case 'classes': return list(classes, (code) => classNames[code], filters.classes);
     case 'rarities': return rarities.length === 0 ? filters.rarities.none : filters.rarities.reason;

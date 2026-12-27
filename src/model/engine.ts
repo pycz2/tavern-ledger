@@ -7,7 +7,8 @@ export type DustMode = 'off' | 'extras' | 'extras-and-premium' | 'outside-goal';
 
 export interface EngineCard {
   rarity: Rarity;
-  inGoal: boolean;
+  /** So many copies the goal needs, 0 for a card outside of it. At most as many as fit in a deck. */
+  wanted: number;
   craftable: boolean;
   /** Whether a pack may give a normal, a golden and a signature copy. */
   packQualities: [boolean, boolean, boolean];
@@ -32,6 +33,15 @@ export interface EnginePack {
   /** Whether the player can buy more of them. */
   forSale: boolean;
   openedBefore: number;
+  /** One for each row of `content.drops`. Without it the player begins right after such a card. */
+  waited?: Waited[];
+}
+
+/** Packs since the last card of a row, or cards in a Catch-Up pack. */
+export interface Waited {
+  count: number;
+  /** False if there can be more of them, because nobody counted the earlier ones. */
+  isExact: boolean;
 }
 
 export interface Bundle {
@@ -87,6 +97,31 @@ export interface Journal {
   /** For each currency the price as in `Batch.costs`, and how many times the player buys each bundle of each pack. */
   costs: (number | null)[];
   bundles: (number[] | null)[][];
+}
+
+/** What the next pack should be. All sums are over `trials` trials. `advice.rs` tells more. */
+export interface Advice {
+  trials: number;
+  missingCopies: number;
+  /** What the player has at the start, with the dust for the copies that the mode gives up at once. */
+  dust: number;
+  /** What the missing copies cost. Null if the player cannot craft enough of them. */
+  craftCost: number | null;
+  /** Whether `gain` is dust. If dust cannot finish the goal, it is the number of copies. */
+  isDust: boolean;
+  /** The kind that the calculation would open now. Null if the goal is reached. */
+  next: number | null;
+  /** One for each kind of packs. */
+  prospects: Prospect[];
+}
+
+export interface Prospect {
+  /** Ways to go on with these packs. The best one has the highest gain per pack. */
+  stops: { gain: number; packs: number }[];
+  /** The next pack alone: the trials with a copy for the goal, and the copies and the dust of all trials. */
+  helpful: number;
+  copies: number;
+  dust: number;
 }
 
 export type EngineError =

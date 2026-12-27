@@ -1,6 +1,6 @@
 // One thread of a calculation: it answers one task after another. An error here ends the thread for the pool.
 
-import { explain, initSync, run } from '../../../crates/engine-wasm/pkg/engine_wasm.js';
+import { advise, explain, initSync, run } from '../../../crates/engine-wasm/pkg/engine_wasm.js';
 
 export interface Task {
   /**
@@ -8,16 +8,17 @@ export interface Task {
    * them compiles it: WebKit 27 often crashes when threads share a compiled `WebAssembly.Module`.
    */
   engine?: ArrayBuffer;
+  /** `explain` is about the one trial with this seed. */
+  what: 'run' | 'explain' | 'advise';
   /** An `EngineRequest` as JSON. */
   request: string;
-  /** Null asks for the account of the one trial with this seed. */
-  trials: number | null;
+  trials: number;
   seed: bigint;
 }
 
-self.onmessage = ({ data: { engine, request, trials, seed } }: MessageEvent<Task>) => {
+self.onmessage = ({ data: { engine, what, request, trials, seed } }: MessageEvent<Task>) => {
   if (engine) initSync({ module: engine });
-  self.postMessage(trials === null ? explain(request, seed) : run(request, trials, seed));
+  self.postMessage(what === 'explain' ? explain(request, seed) : { run, advise }[what](request, trials, seed));
 };
 
 self.onmessageerror = () => {

@@ -19,7 +19,7 @@ const data = loadData(fileURLToPath(new URL('../data/', import.meta.url)));
 const settings: Settings = {
   version: '2014-12-08',
   goal: {
-    sets: ['NAXX', 'GVG'], rarities: ['common', 'rare', 'epic', 'legendary'], classes: 'all', quality: 'any', percent: 50,
+    sets: ['NAXX', 'GVG'], rarities: ['common', 'rare', 'epic', 'legendary'], classes: 'all', quality: 'any', percent: 50, cards: {},
   },
   mainPack: 'expansion', packClass: null, extraPacks: [], dust: 'extras', buyAdventures: true, buyMiniSets: true,
   countCore: false, collection: null, currencies: ['gold'],

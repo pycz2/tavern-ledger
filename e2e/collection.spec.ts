@@ -176,7 +176,7 @@ test('wrong_pastes_are_explained', async ({ page }) => {
     ['Fireball', 'There is no collection in it.'],
   ]) {
     await paste(page, text);
-    await expect(page.locator('.collection-news')).toContainText(message);
+    await expect(page.locator('.news')).toContainText(message);
     expect(await stored(page)).toBe(before);
   }
 });

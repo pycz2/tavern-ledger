@@ -8,6 +8,7 @@ import { summarize } from '../model/summary.ts';
 import type { Data } from '../model/types.ts';
 import { Answer } from './Answer.tsx';
 import { Distribution } from './Distribution.tsx';
+import { HelperSection } from './helper/HelperSection.tsx';
 import { Failure } from './Note.tsx';
 import { areNumbersInSight } from './NumbersBar.tsx';
 import { Prices } from './Prices.tsx';
@@ -21,6 +22,7 @@ export function Result({ data }: { data: Data }) {
     <div class="result" aria-busy={stale.value}>
       {emptyGoal ? <EmptyGoal data={data} /> : <Answers data={data} />}
       <Progress data={data} />
+      <HelperSection data={data} />
       <Distribution data={data} />
       <Prices data={data} />
     </div>

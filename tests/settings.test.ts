@@ -49,6 +49,7 @@ const runner: EngineRunner = {
     return [{ packs, byKind: request.packs.map(() => 0), costs: request.prices.map(() => packs) }];
   },
   explain: async () => ({}) as Journal,
+  advise: () => new Promise<never>(() => {}),
 };
 
 mock.timers.enable({ apis: ['setTimeout'] });

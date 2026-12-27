@@ -5,7 +5,7 @@ import { availableParallelism } from 'node:os';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { type Built, buildRequest, type Settings } from '../src/model/buildRequest.ts';
+import { type Built, buildRequest, playset, type Settings } from '../src/model/buildRequest.ts';
 import { cardsAt, isInStandard } from '../src/model/data.ts';
 import type { Batch, EngineError, EngineRequest } from '../src/model/engine.ts';
 import { summarize } from '../src/model/summary.ts';
@@ -27,7 +27,7 @@ function build({ goal, ...changes }: Changes, when: 'then' | 'now' = 'then'): Bu
   const built = buildRequest(data, {
     version: NEWEST,
     goal: {
-      sets: 'all', rarities: ['common', 'rare', 'epic', 'legendary'], classes: 'all', quality: 'any', percent: 100, ...goal,
+      sets: 'all', rarities: ['common', 'rare', 'epic', 'legendary'], classes: 'all', quality: 'any', percent: 100, cards: {}, ...goal,
     },
     mainPack: 'expansion', packClass: null, extraPacks: [], dust: 'extras', buyAdventures: true,
     buyMiniSets: true, countCore: false, collection: null, currencies: ['gold', 'USD', 'runestones'],
@@ -68,11 +68,11 @@ test('dust_per_pack_2015', async () => {
     version: '2015-08-24', goal: { sets: ['EXPERT1', 'TGT'] }, dust: 'outside-goal', currencies: [],
   })!;
   const sets = new Map(cardsAt(data, data.versions.findIndex(({ id }) => id === '2015-08-24')).map((card) => [card.id, card.set]));
-  const cards = built.request.cards.map((card, i) => ({ ...card, inGoal: sets.get(built.cardIds[i]) === 'EXPERT1' }));
+  const cards = built.request.cards.map((card, i) => ({ ...card, wanted: sets.get(built.cardIds[i]) === 'EXPERT1' ? playset(card) : 0 }));
   const packs = [built.request.packs[built.packIds.indexOf('tgt')]];
 
   const CRAFT: Record<Rarity, number> = { common: 40, rare: 100, epic: 400, legendary: 1600 };
-  const cost = cards.filter(({ inGoal }) => inGoal)
+  const cost = cards.filter(({ wanted }) => wanted > 0)
     .reduce((sum, { rarity }) => sum + CRAFT[rarity] * (rarity === 'legendary' ? 1 : 2), 0);
   assert.ok(cost > 100_000, `the goal is worth only ${cost} dust`);
   // The last pack is opened whole, so about one pack in a thousand gives too much dust.

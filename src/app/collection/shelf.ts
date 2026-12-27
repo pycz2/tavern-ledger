@@ -33,20 +33,23 @@ function plain(text: string): string {
   return text.normalize('NFD').replace(/\p{M}/gu, '').replace(/[’ʼ`]/g, "'").toLowerCase().trim();
 }
 
-export interface Found {
-  sets: string[];
-  cards: CardSpan[];
+/** The cards with the text in their names. A name that begins with it comes first. */
+export function findCards(text: string, cards: CardSpan[], names: CardNames | null | undefined): CardSpan[] {
+  const wanted = plain(text);
+  if (wanted === '') return [];
+  return cards.map((card) => ({ card, at: plain(names?.[card.id] ?? '').indexOf(wanted) }))
+    .filter(({ at }) => at >= 0)
+    .sort((a, b) => Number(a.at > 0) - Number(b.at > 0)).map(({ card }) => card);
 }
 
-/** The sets and cards with the text in their names. A name that begins with it comes first. */
-export function find(text: string, shelf: Map<string, CardSpan[]>, names: CardNames | null | undefined, { sets }: GameNames): Found {
+/** The sets and cards with the text in their names. */
+export function find(
+  text: string, shelf: Map<string, CardSpan[]>, names: CardNames | null | undefined, { sets }: GameNames,
+): { sets: string[]; cards: CardSpan[] } {
   const wanted = plain(text);
   if (wanted === '') return { sets: [], cards: [] };
-  const found = [...shelf.values()].flat()
-    .map((card) => ({ card, at: plain(names?.[card.id] ?? '').indexOf(wanted) }))
-    .filter(({ at }) => at >= 0);
   return {
     sets: [...shelf.keys()].filter((id) => [sets[id].name, sets[id].short].some((name) => plain(name).includes(wanted))),
-    cards: found.sort((a, b) => Number(a.at > 0) - Number(b.at > 0)).map(({ card }) => card),
+    cards: findCards(text, [...shelf.values()].flat(), names),
   };
 }

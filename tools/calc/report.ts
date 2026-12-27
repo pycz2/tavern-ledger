@@ -1,9 +1,12 @@
 // The answer as text for people.
 
+import type { Advised } from '../../src/model/advice.ts';
+import { NEARLY } from '../../src/model/advice.ts';
 import type { WaysOut } from '../../src/model/alternatives.ts';
 import { type Built, missingPrice, type NoPrice, type Settings } from '../../src/model/buildRequest.ts';
 import { cardsAt, isCurrencyUsed, momentOf, packsAt } from '../../src/model/data.ts';
 import { estimateSource } from '../../src/model/estimates.ts';
+import { summaryOfGoal } from '../../src/model/goal.ts';
 import type { Summary } from '../../src/model/summary.ts';
 import type { Data, PackType, RuleSet } from '../../src/model/types.ts';
 import {
@@ -37,12 +40,14 @@ const noPackPriceNames: Record<When, Reasons> = {
 
 export function describeSettings(data: Data, s: Settings): string {
   const { sets, rarities, classes, quality, percent } = s.goal;
+  const { added, leftOut } = summaryOfGoal(data, s);
   const names = (keys: string[], names: Record<string, string>) => keys.map((key) => names[key]).join(', ');
   const wholeSets = (isOn: boolean) => (isOn ? 'покупаются целиком, если они в продаже' : 'не покупаются');
   const packs = s.packClass ? `${packTypeNames[s.mainPack]}, ${classNames[s.packClass]}` : packTypeNames[s.mainPack];
   const lines = [
     ['Версия', longDate(s.version)],
-    ['Наборы', sets === 'all' ? 'все' : sets === 'standard' ? 'Стандарт на эту дату' : names(sets, setNames)],
+    ['Наборы', sets === 'all' ? 'все' : sets === 'standard' ? 'Стандарт на эту дату' : names(sets, setNames) || 'ни одного'],
+    ...(added + leftOut > 0 ? [['Карты', `отдельно добавлено ${whole(added)}, убрано ${whole(leftOut)}`]] : []),
     ['Редкости', rarities.length === Object.keys(rarityNames).length ? 'все' : names(rarities, rarityNames)],
     ['Классы', classes === 'all' ? 'все' : names(classes, classNames)],
     ['Копии', qualityNames[quality]],
@@ -59,7 +64,7 @@ export function describeSettings(data: Data, s: Settings): string {
   }
   if (s.extraPacks.length > 0) {
     const free = s.extraPacks.map(({ id, count }) => `${packName(data.packs.find((pack) => pack.id === id)!)}: ${count}`);
-    lines.splice(7, 0, ['Бесплатно', free.join(', ')]);
+    lines.splice(lines.findIndex(([name]) => name === 'Пыль'), 0, ['Бесплатно', free.join(', ')]);
   }
   return lines.map(([name, value]) => `${`${name}:`.padEnd(13)}${value}`).join('\n');
 }
@@ -142,6 +147,36 @@ export function describeAnswer(
   if (built.fixed.length > 0) lines.push('', ...purchases(data, s, when, built));
   lines.push('', ...plan(data, built, summary));
   return lines.map((line) => (line === '' ? '' : `  ${line}`)).join('\n');
+}
+
+/** So many packs of an advice are named. */
+const NAMED_OFFERS = 5;
+
+/** Which pack to open next, with the rules of today. */
+export function describeAdvice(data: Data, advised: Advised): string {
+  const lines = ['Какой пак открыть следующим:'];
+  if (advised.kind === 'reached') lines.push('паки больше не нужны');
+  if (advised.kind !== 'open') return lines.map((line) => `  ${line}`).join('\n');
+  const { state, offers } = advised;
+  if (offers.every(({ worth }) => worth === 0)) lines.push('ни один из выбранных паков не приближает к цели');
+  else {
+    const name = (id: string) => packName(data.packs.find((pack) => pack.id === id)!);
+    for (const { id, own, worth, chance, copies, dust } of offers.slice(0, NAMED_OFFERS)) {
+      const free = own > 0 ? `, у вас таких ${whole(own)}` : '';
+      lines.push(`  ${percent(worth).padStart(5)}  ${name(id)}${free}: нужная карта с вероятностью ${percent(chance)}, `
+        + `в среднем ${tenths(copies)} нужной копии и ${tenths(dust)} пыли`);
+    }
+    if (offers.length > NAMED_OFFERS) lines.push(`  и ещё ${count(offers.length - NAMED_OFFERS, 'вид', 'вида', 'видов')} паков`);
+    lines.push(`Первое число - польза пака, лучший вид паков взят за 100%. Разница до ${percent(1 - NEARLY)} ничего не значит.`);
+  }
+  if (state.craftCost !== null) {
+    lines.push(`Создать всё недостающее стоит ${whole(state.craftCost)} пыли, есть ${whole(state.dust)}.`);
+  }
+  return lines.map((line) => `  ${line}`).join('\n');
+}
+
+function percent(share: number): string {
+  return `${Math.round(share * 100)}%`;
 }
 
 /** The packs and the whole sets apart, and their sum. */

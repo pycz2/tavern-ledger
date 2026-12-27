@@ -8,7 +8,8 @@ export function NumberField({ label, min, max, value, onChange, class: name, ...
   label: string;
   min: number;
   max: number;
-  value: number;
+  /** Null while nobody knows it. */
+  value: number | null;
   onChange(next: number): void;
 }>) {
   const id = useId();
@@ -27,7 +28,7 @@ export function NumberField({ label, min, max, value, onChange, class: name, ...
 export function NumberInput({ min, max, value, onChange, ...rest }: {
   min: number;
   max: number;
-  value: number;
+  value: number | null;
   onChange(next: number): void;
 } & Pick<InputHTMLAttributes<HTMLInputElement>, 'id' | 'aria-label'>) {
   // What the player is typing, until it is finished.
@@ -46,7 +47,7 @@ export function NumberInput({ min, max, value, onChange, ...rest }: {
   return (
     <input
       type="number" inputMode="numeric" class="control number-input" style={{ '--digits': String(max).length }}
-      min={min} max={max} step={1} value={draft ?? value}
+      min={min} max={max} step={1} value={draft ?? value ?? ''}
       onInput={({ currentTarget }) => type(currentTarget.value)}
       onBlur={({ currentTarget }) => finish(currentTarget.value)}
       {...rest}

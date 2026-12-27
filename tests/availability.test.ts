@@ -19,7 +19,7 @@ function build(version: string, { goal, ...changes }: Changes, when: 'then' | 'n
   const built = buildRequest(data, {
     version,
     goal: {
-      sets: 'all', rarities: ['common', 'rare', 'epic', 'legendary'], classes: 'all', quality: 'any', percent: 100, ...goal,
+      sets: 'all', rarities: ['common', 'rare', 'epic', 'legendary'], classes: 'all', quality: 'any', percent: 100, cards: {}, ...goal,
     },
     mainPack: 'expansion', packClass: null, extraPacks: [], dust: 'extras', buyAdventures: true,
     buyMiniSets: true, countCore: false, collection: null, currencies: [],
@@ -123,7 +123,7 @@ test('availability_of_an_unknown_version', () => {
 test('missing_packs_are_named', () => {
   const settings = (changes: Partial<Settings>): Settings => ({
     version: '2020-11-17',
-    goal: { sets: 'all', rarities: ['common'], classes: 'all', quality: 'any', percent: 100 },
+    goal: { sets: 'all', rarities: ['common'], classes: 'all', quality: 'any', percent: 100, cards: {} },
     mainPack: 'expansion', packClass: null, extraPacks: [], dust: 'extras', buyAdventures: true, buyMiniSets: true,
     countCore: false, collection: null, currencies: [],
     ...changes,

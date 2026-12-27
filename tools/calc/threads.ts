@@ -3,9 +3,9 @@
 import { existsSync } from 'node:fs';
 import { Worker } from 'node:worker_threads';
 
-import type { Batch, EngineError, EngineRequest, Journal } from '../../src/model/engine.ts';
+import type { Advice, Batch, EngineError, EngineRequest, Journal } from '../../src/model/engine.ts';
 import type { EngineRunner } from '../../src/model/runner.ts';
-import { joinParts, readJournal, splitTrials } from '../../src/model/trials.ts';
+import { joinAdvice, joinParts, readJournal, splitTrials } from '../../src/model/trials.ts';
 import type { Task } from '../worker.ts';
 
 /** So many parts for each thread, so that a slow thread does not keep the others waiting. */
@@ -38,21 +38,29 @@ export class EngineThreads implements EngineRunner {
     request: EngineRequest, trials: number, seed: bigint, signal?: AbortSignal,
   ): Promise<Batch[] | EngineError> {
     signal?.throwIfAborted();
-    const text = JSON.stringify(request);
-    const jobs = splitTrials(trials, seed, this.#threads.length * PARTS_PER_THREAD)
-      .map((part): Job => ({ task: { request: text, ...part }, ...Promise.withResolvers<string>() }));
-    return joinParts(await this.#do(jobs, signal));
+    return joinParts(await this.#do(this.#parts('run', request, trials, seed), signal));
+  }
+
+  async advise(request: EngineRequest, trials: number, seed: bigint, signal?: AbortSignal): Promise<Advice> {
+    signal?.throwIfAborted();
+    return joinAdvice(await this.#do(this.#parts('advise', request, trials, seed), signal));
   }
 
   async explain(request: EngineRequest, seed: bigint, signal?: AbortSignal): Promise<Journal> {
     signal?.throwIfAborted();
-    const task = { request: JSON.stringify(request), trials: null, seed };
+    const task: Task = { what: 'explain', request: JSON.stringify(request), trials: 1, seed };
     const [answer] = await this.#do([{ task, ...Promise.withResolvers<string>() }], signal);
     return readJournal(answer);
   }
 
   async close(): Promise<void> {
     await Promise.all(this.#threads.map((thread) => thread.terminate()));
+  }
+
+  #parts(what: Task['what'], request: EngineRequest, trials: number, seed: bigint): Job[] {
+    const text = JSON.stringify(request);
+    return splitTrials(trials, seed, this.#threads.length * PARTS_PER_THREAD)
+      .map((part) => ({ task: { what, request: text, ...part }, ...Promise.withResolvers<string>() }));
   }
 
   async #do(jobs: Job[], signal?: AbortSignal): Promise<string[]> {
