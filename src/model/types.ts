@@ -220,6 +220,11 @@ export interface SignatureCard extends Sourced {
   id: number;
   /** First day on which the copy could drop. */
   from: string;
+  /**
+   * Another set whose packs give the copy, and no other copy of the card. The packs of Caverns of Time do it
+   * for 15 old cards. By Blizzard's words the packs with the card itself give the signature copy too.
+   */
+  packSet?: string;
 }
 
 export type PriceItem = { packType: PackType } | { set: string; what: 'adventure' | 'mini-set' };

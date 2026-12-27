@@ -422,6 +422,17 @@ test('disputed_signature_cards_have_a_note', () => {
   for (const { id, estimate } of disputed) assert.equal(estimate, true, `card ${id}`);
 });
 
+test('caverns_of_time_packs_give_old_signature_cards', () => {
+  const guests = data.signature.filter(({ packSet }) => packSet !== undefined);
+  // The list of the wiki: https://hearthstone.wiki.gg/wiki/Caverns_of_Time
+  assert.deepEqual(guests.map(({ id }) => id),
+    [36, 890, 1914, 2883, 2948, 2949, 2951, 38312, 38496, 38505, 38857, 40408, 40465, 40596, 40703]);
+  for (const { id, packSet, from } of guests) assert.deepEqual([packSet, from], ['WONDERS', '2023-08-31'], `card ${id}`);
+
+  const setOf = new Map(data.cards.map(({ id, set }) => [id, set]));
+  assert.deepEqual(new Set(guests.map(({ id }) => setOf.get(id))), new Set(['EXPERT1', 'NAXX', 'LOE', 'OG', 'GANGS']));
+});
+
 test('signature_cards_start_with_the_card_or_later', () => {
   const versions = ['2014-03-11', '2023-04-11'].map((date): Version =>
     ({ id: date, date, build: 1, patch: '1.1', reasons: ['set'], sets: [], source: 'https://a', estimate: false }));
@@ -432,7 +443,7 @@ test('signature_cards_start_with_the_card_or_later', () => {
   assert.deepEqual([disputed.from, disputed.estimate, typeof disputed.note], ['2023-04-11', true, 'string']);
   assert.deepEqual(signatureCards(names, [card(5, 1), card(36, 0)], versions), [
     { id: 5, from: '2023-04-11', source: 'https://hearthstone.wiki.gg/wiki/A,_B%27s_C', estimate: false },
-    { id: 36, from: '2023-08-31', source: 'https://hearthstone.wiki.gg/wiki/Old', estimate: true },
+    { id: 36, from: '2023-08-31', packSet: 'WONDERS', source: 'https://hearthstone.wiki.gg/wiki/Old', estimate: true },
   ]);
   // The day is not the day of the card, and nobody wrote it down.
   assert.throws(() => signatureCards(names, [card(5, 0)], versions), /A, B's C/);
@@ -469,6 +480,8 @@ test('validate_finds_broken_rules_packs_and_prices', () => {
       ({ packs }) => { packs.find(({ id }) => id === 'wild')!.joined![0].source = ''; }],
     [/^signature card 1: is not a legendary card$/, ({ signature }) => { signature[0].id = 1; }],
     [/^signature card \d+: is there twice$/, ({ signature }) => signature.push({ ...signature[0] })],
+    [/^signature card 36: unknown set ABC$/,
+      ({ signature }) => { signature.find(({ id }) => id === 36)!.packSet = 'ABC'; }],
     [/^price of expansion in gold from 2014-03-11: overlaps with another price$/,
       ({ prices }) => prices.push({ ...prices[0], from: '2015-01-01' })],
     [/^price of expansion in gold from 2014-03-11: 0 for 1$/, ({ prices }) => { prices[0].bundles![0].price = 0; }],

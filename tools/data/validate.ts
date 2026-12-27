@@ -160,13 +160,14 @@ function checkPacks({ sets, cards, rules, packs }: Data): string[] {
   return problems;
 }
 
-function checkSignature({ cards, signature }: Data): string[] {
+function checkSignature({ sets, cards, signature }: Data): string[] {
   const problems: string[] = [];
   const legendary = new Set(cards.filter(({ rarity }) => rarity === 'legendary').map(({ id }) => id));
   for (const card of signature) {
     const report = (problem: string) => problems.push(`signature card ${card.id}: ${problem}`);
     if (signature.find(({ id }) => id === card.id) !== card) report('is there twice');
     if (!legendary.has(card.id)) report('is not a legendary card');
+    if (card.packSet !== undefined && !sets.some(({ id }) => id === card.packSet)) report(`unknown set ${card.packSet}`);
     checkSource(card, report);
     if (!isDate(card.from)) report(`${card.from} is not a date like 2014-12-08`);
   }

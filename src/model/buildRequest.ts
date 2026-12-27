@@ -1,0 +1,384 @@
+// Turns the settings of the player into a request for the engine, which knows no names and no dates.
+
+import {
+  cardsAt, coreCopiesAt, isInStandard, isOnSale, isSold, type Moment, momentOf, packsAt, priceAt, rulesAt,
+} from './data.ts';
+import type { DustMode, EngineCard, EngineRequest, PackContent } from './engine.ts';
+import { estimateKey } from './estimates.ts';
+import type {
+  CardSpan, CatchUpTable, Data, DropTable, Pack, PackType, PriceItem, Quality, Rarity, SetInfo, Sourced,
+} from './types.ts';
+
+export interface Collection {
+  /** Normal, golden, diamond and signature copies by the number of the card. */
+  cards: Record<number, [number, number, number, number]>;
+  dust: number;
+}
+
+export interface Settings {
+  /** `Version.id`. */
+  version: string;
+  goal: {
+    sets: 'all' | 'standard' | string[];
+    rarities: Rarity[];
+    /** `NEUTRAL` is one of them. */
+    classes: 'all' | string[];
+    quality: 'any' | 'golden' | 'signature';
+    /** From 1 to 100. The engine checks it. */
+    percent: number;
+  };
+  /** The packs that the player buys. */
+  mainPack: PackType;
+  /** Only for the type `class`. Null means the packs of all classes. */
+  packClass: string | null;
+  /** Packs that the player already has, by `Pack.id`. */
+  extraPacks: { id: string; count: number }[];
+  dust: DustMode;
+  buyMiniSets: boolean;
+  /** Free copies from the Core set count as copies of the original cards. */
+  countCore: boolean;
+  collection: Collection | null;
+  /** As in `Price.currency`. */
+  currencies: string[];
+}
+
+export interface Built {
+  request: EngineRequest;
+  /** Number of each card in `request.cards`. */
+  cardIds: number[];
+  /** `Pack.id` of each pack in `request.packs`: first the extra packs, then the ones to buy. */
+  packIds: string[];
+  /**
+   * What the player buys whole, apart from the packs. `prices` are by currency, as in `Bundle.price`, and
+   * null if there is no price.
+   */
+  fixed: { set: string; what: 'adventure' | 'mini-set'; prices: Record<string, number | null> }[];
+  /** Keys of the estimates behind this request, see `estimates.ts`. */
+  estimates: string[];
+  /** Cards of the collection that are unknown or did not exist yet. */
+  skippedCards: number;
+}
+
+export type BuildError = { kind: 'empty-goal' | 'unknown-version' | 'pack-not-available' };
+
+const GOAL_QUALITY = { any: 'normal', golden: 'golden', signature: 'signature' } as const;
+
+/** The engine counts copies in one byte. */
+const MOST_COPIES = 255;
+
+/** For the engine any number of packs above 0 means that the bonus of the first ten packs is used up. */
+const BONUS_IS_USED_UP = 10;
+
+/** A card that exists at the moment of the request. */
+interface Entry {
+  span: CardSpan;
+  inGoal: boolean;
+  packQualities: EngineCard['packQualities'];
+  /**
+   * The set whose packs hold the card, null if no pack does. For a guest it is not the set of the card:
+   * these packs give nothing but its signature copy.
+   */
+  packSet: string | null;
+  isGuest: boolean;
+  /** Whether the player has a copy before all purchases. */
+  isCollected: boolean;
+  owned: EngineCard['owned'];
+  locked: number;
+}
+
+/** What the shop may sell whole. */
+interface WholeSet {
+  set: string;
+  what: 'adventure' | 'mini-set';
+  cards: Entry[];
+}
+
+/** A pack of the request. `slots` has one list for each set of a Catch-Up pack, and one for any other pack. */
+interface Offer {
+  pack: Pack;
+  gift: number | null;
+  slots: Entry[][];
+}
+
+/**
+ * The request for the rules, packs and prices on the day of the version (`then`) or for the current ones
+ * (`now`). The goal is made of the same cards in both cases.
+ */
+export function buildRequest(data: Data, s: Settings, when: 'then' | 'now'): Built | BuildError {
+  const chosen = momentOf(data, s.version, 'then');
+  const moment = momentOf(data, s.version, when);
+  if (!chosen || !moment) return { kind: 'unknown-version' };
+  const goal = goalCards(data, s.goal, chosen);
+  if (goal.size === 0) return { kind: 'empty-goal' };
+
+  const { date } = moment;
+  const quality = GOAL_QUALITY[s.goal.quality];
+  const rules = rulesAt(data, date);
+  // The records that shape the request go through these three functions.
+  const estimates = new Set<string>();
+  const use = (key: string, record: Sourced) => {
+    if (record.estimate) estimates.add(key);
+  };
+  const bundlesOf = (item: PriceItem, currency: string) => {
+    const price = priceAt(data, item, currency, date);
+    if (!price?.bundles) return null;
+    use(estimateKey.price(item, currency), price);
+    return price.bundles;
+  };
+  const useSignature = ({ span, packQualities }: Entry) => {
+    const record = packQualities[2] && data.signature.find(({ id }) => id === span.id);
+    if (record) use(estimateKey.signature(record), record);
+  };
+  for (const { version } of [chosen, moment]) use(estimateKey.version(data.versions[version]), data.versions[version]);
+  use(estimateKey.rules(rules), rules);
+
+  const sets = new Map(data.sets.map((set) => [set.id, set]));
+  const entries = cardEntries(data, s, moment, goal);
+  const isMissing = (entry: Entry) => entry.inGoal && missesCopies(entry, quality, s.dust, rules.rules.signatureDust);
+
+  // Purchases of whole sets. They bring only normal copies.
+  const fixed: Built['fixed'] = [];
+  const bought = new Set<Entry>();
+  for (const { set, what, cards } of quality === 'signature' ? [] : wholeSets(data, s.buyMiniSets, entries)) {
+    const item: PriceItem = { set, what };
+    const helps = cards.some((entry) => isMissing(entry) && entry.owned[0] < playset(entry.span));
+    if (!helps || !isOnSale(data, item, date)) continue;
+    for (const entry of cards) {
+      entry.owned[0] = Math.max(entry.owned[0], playset(entry.span));
+      bought.add(entry);
+    }
+    const prices = s.currencies.map((currency) => [currency, bundlesOf(item, currency)?.[0].price ?? null]);
+    fixed.push({ set, what, prices: Object.fromEntries(prices) });
+  }
+
+  const offers = offeredPacks(data, s, date, entries, (entry) =>
+    // A card that comes only as a signature copy does not help with a golden goal.
+    isMissing(entry) && (quality === 'normal' || entry.packQualities[quality === 'golden' ? 1 : 2]));
+  if (!offers) return { kind: 'pack-not-available' };
+
+  // The mode `outside-goal` needs the cards outside the goal too.
+  const inPacks = new Set(offers.flatMap(({ slots }) => slots.flat()));
+  const listed = entries.filter((entry) => entry.inGoal || entry.isCollected || bought.has(entry) || inPacks.has(entry));
+  const positions = new Map(listed.map((entry, position) => [entry, position]));
+
+  const packs: EngineRequest['packs'] = [];
+  for (const { pack, gift, slots } of offers) {
+    const table = rules.drops[pack.drops];
+    if (!table) return { kind: 'pack-not-available' };
+    use(estimateKey.pack(pack), pack);
+    use(estimateKey.drops(pack.drops, rules), table);
+    const content = contentOf(pack, table, slots, positions);
+    if (content.drops.some((drop) => drop.quality === 'signature')) slots.flat().forEach(useSignature);
+    // A guest says nothing: the player got it from another pack or from an adventure.
+    const isOpened = slots.flat().some((entry) => entry.isCollected && !entry.isGuest);
+    packs.push({ content, gift, openedBefore: isOpened ? BONUS_IS_USED_UP : 0 });
+  }
+
+  const prices = s.currencies.map((currency) => ({
+    // Nobody pays for the packs that the player already has.
+    bundles: offers.map(({ pack, gift }) =>
+      (gift === null && isSold(pack, date, currency) ? bundlesOf({ packType: pack.type }, currency) : null)),
+  }));
+  if (quality === 'signature') entries.filter(({ inGoal }) => inGoal).forEach(useSignature);
+
+  return {
+    request: {
+      cards: listed.map((entry) => ({
+        rarity: entry.span.rarity,
+        inGoal: entry.inGoal,
+        craftable: isCraftable(entry, quality, sets.get(entry.span.set)!, date),
+        packQualities: entry.packQualities,
+        owned: entry.owned,
+        locked: entry.locked,
+      })),
+      packs,
+      rules: rules.rules,
+      goal: { quality, percent: s.goal.percent },
+      dust: s.dust,
+      startingDust: s.collection?.dust ?? 0,
+      prices,
+    },
+    cardIds: listed.map(({ span }) => span.id),
+    packIds: offers.map(({ pack }) => pack.id),
+    fixed,
+    estimates: [...estimates],
+    skippedCards: countSkipped(data, s.collection, entries),
+  };
+}
+
+/** Numbers of the cards in the goal. `chosen` is the first day of the version in the settings. */
+function goalCards(data: Data, goal: Settings['goal'], chosen: Moment): Set<number> {
+  const { sets, rarities, classes } = goal;
+  const isChosen = (set: SetInfo) =>
+    sets === 'all' || (sets === 'standard' ? isInStandard(set, chosen.date) : sets.includes(set.id));
+  const chosenSets = new Set(data.sets
+    .filter((set) => set.kind !== 'free' && set.kind !== 'reward' && isChosen(set))
+    .map(({ id }) => id));
+  const signatures = new Set(data.signature.filter(({ from }) => from <= chosen.date).map(({ id }) => id));
+  const comesIn = (card: CardSpan) =>
+    (goal.quality === 'signature' ? signatures.has(card.id) : !isGift(card, GOAL_QUALITY[goal.quality]));
+  // The goal is the same for `now`, so it leaves out the one card that the game does not have any more.
+  const existing = new Set(cardsAt(data, data.versions.length - 1).map(({ id }) => id));
+  return new Set(cardsAt(data, chosen.version)
+    .filter((card) => chosenSets.has(card.set)
+      && rarities.includes(card.rarity)
+      && (classes === 'all' || card.classes.some((name) => classes.includes(name)))
+      && comesIn(card)
+      && existing.has(card.id))
+    .map(({ id }) => id));
+}
+
+/** All cards at the moment of the request with the copies that the player has. */
+function cardEntries(data: Data, s: Settings, { version, date }: Moment, goal: Set<number>): Entry[] {
+  const signatures = new Map(data.signature.filter(({ from }) => from <= date).map((card) => [card.id, card]));
+  const core = s.countCore ? coreCopiesAt(data, version) : new Set<number>();
+  return cardsAt(data, version).map((span) => {
+    const signature = signatures.get(span.id);
+    // The engine cannot give all copies of a card in one pack and only the signature copy in another. So the
+    // old cards that Caverns of Time gives are guests there if no other pack has them, or if the goal wants
+    // nothing but signature copies. Otherwise they stay in their own packs without a signature copy.
+    const guestOf = span.noPack || s.goal.quality === 'signature' ? signature?.packSet : undefined;
+    const isUsual = !span.noPack && guestOf === undefined;
+    const packQualities: Entry['packQualities'] = [
+      isUsual && !isGift(span, 'normal'),
+      isUsual && !isGift(span, 'golden'),
+      guestOf !== undefined || (isUsual && signature !== undefined && signature.packSet === undefined),
+    ];
+
+    const [normal, golden, diamond, signed] = s.collection?.cards[span.id] ?? [0, 0, 0, 0];
+    // Diamond copies and gifts give no dust.
+    const giftNormal = isGift(span, 'normal') ? normal : 0;
+    const giftGolden = isGift(span, 'golden') ? golden : 0;
+    const free = core.has(span.id) ? playset(span) : 0;
+    return {
+      span,
+      inGoal: goal.has(span.id),
+      packQualities,
+      packSet: packQualities.includes(true) ? guestOf ?? span.set : null,
+      isGuest: guestOf !== undefined,
+      isCollected: normal + golden + diamond + signed > 0,
+      owned: [limited(normal - giftNormal), limited(golden - giftGolden), limited(signed)],
+      locked: limited(diamond + giftNormal + giftGolden + free),
+    };
+  });
+}
+
+/** Whether the player needs one more copy for the goal. */
+function missesCopies({ span, owned, locked }: Entry, quality: Quality, dust: DustMode, signatureDust: boolean): boolean {
+  const [normal, golden, signature] = owned;
+  if (quality === 'golden') return golden < playset(span);
+  if (quality === 'signature') return signature < playset(span);
+  // These modes dust the golden and signature copies at the start, even if the goal needs them.
+  const dustsPremium = dust === 'extras-and-premium' || dust === 'outside-goal';
+  const kept = (dustsPremium ? 0 : golden) + (dustsPremium && signatureDust ? 0 : signature);
+  return normal + kept + locked < playset(span);
+}
+
+/** The adventures, and if the player wants them, the mini-sets. Whether they are on sale is another question. */
+function wholeSets(data: Data, withMiniSets: boolean, entries: Entry[]): WholeSet[] {
+  const bySet = Map.groupBy(entries, ({ span }) => span.set);
+  return data.sets.flatMap(({ id: set, kind, miniSetReleased }): WholeSet[] => {
+    const cards = bySet.get(set) ?? [];
+    if (kind === 'adventure') return [{ set, what: 'adventure', cards }];
+    if (!withMiniSets) return [];
+    // Path of Arthas has no mini-set. The shop sold the whole set like one.
+    return [{ set, what: 'mini-set', cards: miniSetReleased ? cards.filter(({ span }) => span.mini) : cards }];
+  });
+}
+
+/**
+ * The extra packs and the packs to buy. Of these only the ones where `helps` is true for a card, or all if
+ * there are none: they still give dust. Null if a pack is not available.
+ */
+function offeredPacks(
+  data: Data, s: Settings, date: string, entries: Entry[], helps: (entry: Entry) => boolean,
+): Offer[] | null {
+  const byPackSet = Map.groupBy(entries, ({ packSet }) => packSet);
+  const offer = (pack: Pack, gift: number | null): Offer => {
+    const lists = setsOf(data, pack, date).map((set) => (byPackSet.get(set) ?? []).filter((entry) =>
+      (pack.class === null || entry.span.classes.includes(pack.class))
+      // Guests come only from the packs of the set, and not from Wild packs that hold the set too.
+      && (Array.isArray(pack.sets) || !entry.isGuest)
+      // The engine counts every card of a slot when it looks how much of the set is collected.
+      && (pack.type !== 'catch-up' || entry.packQualities[0])));
+    return { pack, gift, slots: pack.type === 'catch-up' ? lists : [lists.flat()] };
+  };
+
+  const available = packsAt(data, date);
+  const extra: Offer[] = [];
+  for (const { id, count } of s.extraPacks) {
+    const pack = available.find((pack) => pack.id === id);
+    if (!pack) return null;
+    extra.push(offer(pack, count));
+  }
+
+  // The shop never sold some types on their own, but the player can choose them.
+  const isSoldType = data.packs.some(({ type, sold }) => type === s.mainPack && sold.length > 0);
+  const main = available
+    .filter((pack) => pack.type === s.mainPack
+      && (!isSoldType || isSold(pack, date))
+      && (pack.type !== 'class' || s.packClass === null || pack.class === s.packClass))
+    .map((pack) => offer(pack, null));
+  if (main.length === 0) return null;
+  const helpful = main.filter(({ slots }) => slots.flat().some(helps));
+  return [...extra, ...(helpful.length > 0 ? helpful : main)];
+}
+
+/** The sets that a pack holds on a day. */
+function setsOf(data: Data, { sets, joined = [] }: Pack, date: string): string[] {
+  if (Array.isArray(sets)) return sets;
+  const ofTheFormat = data.sets.filter((set) =>
+    set.kind === 'pack' && set.released <= date && isInStandard(set, date) === (sets === 'standard'));
+  return [...ofTheFormat.map(({ id }) => id), ...joined.filter(({ from }) => from <= date).map(({ set }) => set)];
+}
+
+function contentOf(
+  pack: Pack, table: DropTable | CatchUpTable, slots: Entry[][], positions: Map<Entry, number>,
+): PackContent {
+  const numbers = slots.map((entries) => entries.map((entry) => positions.get(entry)!));
+  const { rareShare } = table;
+  if ('slotSizes' in table) {
+    const size = table.slotSizes.find(({ sets }) => sets === slots.length);
+    if (!size) throw new RangeError(`no slot sizes for the ${slots.length} sets of the pack ${pack.id}`);
+    const { cap, base, slope } = size;
+    return { kind: 'catch-up', slots: numbers, drops: table.drops, cap, base, slope, rareShare };
+  }
+  // The odds of golden packs have a row for signature cards, but old sets have no such cards.
+  const hasSignatures = slots.flat().some(({ packQualities }) => packQualities[2]);
+  const drops = hasSignatures ? table.drops : table.drops.filter((drop) => drop.quality !== 'signature');
+  return { kind: 'fixed', cards: numbers.flat(), drops, filler: pack.drops === 'normal' ? 'normal' : 'golden', rareShare };
+}
+
+/** Whether the player can craft the copy that the goal asks for. */
+function isCraftable({ span, owned }: Entry, quality: Quality, set: SetInfo, date: string): boolean {
+  if (quality === 'signature' || isGift(span, quality)) return false;
+  // While an adventure is in Standard, the player has to get a card from it first.
+  return set.kind !== 'adventure' || !isInStandard(set, date) || owned[0] > 0;
+}
+
+/** Cards of the collection that are not in the request because nobody knows them at its moment. */
+function countSkipped(data: Data, collection: Collection | null, entries: Entry[]): number {
+  if (!collection) return 0;
+  const free = new Set(data.sets.filter(({ kind }) => kind === 'free' || kind === 'reward').map(({ id }) => id));
+  const known = new Set([
+    ...entries.map(({ span }) => span.id),
+    ...data.core.map(({ core }) => core),
+    ...data.cards.filter(({ set }) => free.has(set)).map(({ id }) => id),
+  ]);
+  return Object.entries(collection.cards)
+    .filter(([id, copies]) => copies.some((count) => count > 0) && !known.has(Number(id)))
+    .length;
+}
+
+function isGift({ gift }: CardSpan, quality: 'normal' | 'golden'): boolean {
+  return gift === 'both' || gift === quality;
+}
+
+/** Copies that fit in a deck, which is also what a goal asks for. */
+function playset({ rarity }: CardSpan): number {
+  return rarity === 'legendary' ? 1 : 2;
+}
+
+function limited(copies: number): number {
+  return Math.min(copies, MOST_COPIES);
+}

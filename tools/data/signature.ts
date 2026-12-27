@@ -6,15 +6,22 @@ import type { CardSpan, SignatureCard, Version } from '../../src/model/types.ts'
 const FIRST_SIGNATURE = '2022-12-06';
 
 /**
+ * Old cards of other sets whose signature copies come from the packs of Caverns of Time. The list is on
+ * https://hearthstone.wiki.gg/wiki/Caverns_of_Time, and Blizzard counts 15 cards too:
+ * https://hearthstone.blizzard.com/en-us/news/23987538/come-explore-the-caverns-of-time
+ */
+const CAVERNS_OF_TIME = [
+  36, 890, 1914, 2883, 2948, 2949, 2951, 38312, 38496, 38505, 38857, 40408, 40465, 40596, 40703,
+];
+
+/**
  * Cards that got a signature copy after their release, and cards for which the builds do not show it on
  * the day of the release. No page states the day for each card. Except for the mini-set of Perils in
  * Paradise, the builds show the copies for the first time in the last build before the set of that day.
  */
 const LATE_SIGNATURES: Record<string, number[]> = {
-  // Caverns of Time. The packs of this set can give all of them.
-  '2023-08-31': [
-    36, 890, 1914, 2883, 2948, 2949, 2951, 38312, 38496, 38505, 38857, 40408, 40465, 40596, 40703,
-  ],
+  // Caverns of Time.
+  '2023-08-31': CAVERNS_OF_TIME,
   // Perils in Paradise.
   '2024-07-23': [47693, 48158],
   // The mini-set of Perils in Paradise, see the note.
@@ -62,7 +69,14 @@ export function signatureCards(names: Map<number, string>, cards: CardSpan[], ve
       throw new Error(`${name} (${id}) got a signature copy after its release: add the day to LATE_SIGNATURES`);
     }
     const estimate = late !== undefined || note !== undefined;
-    result.push({ id, from: late ?? released, source: wikiPage(name), estimate, ...(note !== undefined && { note }) });
+    result.push({
+      id,
+      from: late ?? released,
+      ...(CAVERNS_OF_TIME.includes(id) && { packSet: 'WONDERS' }),
+      source: wikiPage(name),
+      estimate,
+      ...(note !== undefined && { note }),
+    });
   }
   return result.sort((a, b) => a.id - b.id);
 }

@@ -1,6 +1,34 @@
 // Questions about the game data. The website uses this file too, so it reads no files.
 
-import type { CardSpan, Data, Pack, Price, PriceItem, RuleSet } from './types.ts';
+import type { CardSpan, Data, Pack, Price, PriceItem, RuleSet, SetInfo } from './types.ts';
+
+/** A list of cards and a day for all other questions. */
+export interface Moment {
+  /** Position in `data.versions`. */
+  version: number;
+  /** YYYY-MM-DD. */
+  date: string;
+}
+
+/** Later than every day in the data, so that only records without an end last until then. */
+const NO_END = '9999-12-31';
+
+/**
+ * The first day of a version (`then`), or today (`now`): the newest version, the current rules and what is
+ * still on sale. Null if there is no such version.
+ */
+export function momentOf(data: Pick<Data, 'versions'>, version: string, when: 'then' | 'now'): Moment | null {
+  const position = data.versions.findIndex(({ id }) => id === version);
+  if (position < 0) return null;
+  return when === 'then'
+    ? { version: position, date: data.versions[position].date }
+    : { version: data.versions.length - 1, date: NO_END };
+}
+
+/** True if the cards of a set were legal in Standard on a day. */
+export function isInStandard({ released, standardUntil }: SetInfo, date: string): boolean {
+  return released <= date && (standardUntil === null || date < standardUntil);
+}
 
 /** Cards that the player could see in a version. `version` is a position in `data.versions`. */
 export function cardsAt(data: Pick<Data, 'cards'>, version: number): CardSpan[] {
@@ -42,6 +70,11 @@ export function isSold(pack: Pick<Pack, 'sold'>, date: string, currency?: string
 export function priceAt(data: Pick<Data, 'prices'>, item: PriceItem, currency: string, date: string): Price | null {
   return data.prices.find((price) =>
     price.currency === currency && isSame(price.item, item) && includes(price, date)) ?? null;
+}
+
+/** True if an item was on sale on a day in any currency, even if the price is not known. */
+export function isOnSale(data: Pick<Data, 'prices'>, item: PriceItem, date: string): boolean {
+  return data.prices.some((price) => isSame(price.item, item) && includes(price, date));
 }
 
 function isSame(a: PriceItem, b: PriceItem): boolean {
