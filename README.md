@@ -1,16 +1,51 @@
-# Калькулятор коллекции Hearthstone
+# Tavern Ledger
 
-Веб-приложение, которое считает, сколько паков Hearthstone нужно открыть, чтобы собрать заданный процент коллекции или все карты выбранной редкости. Можно выбрать любую версию игры, вплоть до текущей: наборы карт и правила выпадения в них разные. Расчёт вероятностный. Стоимость нужна в паках, в золоте и в валюте игры, по ценам того времени и по нынешним.
+How many packs does it take to collect a set, a class or every card in Hearthstone? Tavern Ledger answers for 63 versions of the game, from March 2014 to today, by the rules and prices of that day and by those of today.
 
-## Исходный запрос
+**[Open the site](https://pycz2.github.io/tavern-ledger/)** · [По-русски](#по-русски)
 
-Надиктовано голосом 24 декабря 2026 года, текст без правок.
+- Choose sets, rarities, classes, golden or signature copies, and what share of them you want.
+- Open any kind of pack: expansion, Standard, Wild, class, year, golden, signature, Catch-Up.
+- Get the number of packs that is enough with the probability you choose, the price in gold, money and runestones, and a plan by set.
+- Every setting is in the link, so you can share a goal.
 
-> Следующий проект. Это значит такой проект, который написать тоже типа веб-проект который смотрит текущее соотношение свою текущую к игре Hearstone у игры Hearstone была история в общем-то ее патчи и все остальное можно на хсвики в принципе это глянуть вот и каждый раз там было разное количество карт и разные механизмы получения карт вот и соответственно разные механизмы выпадения карт и тут должен быть подсчет короче можно выбрать версию игры вплоть до текущей и посчитать сколько стоит сколько нужно баков открыть например да я должен собрать полную коллекцию С какой-то вероятностью. Или все обычные карты, все редкие карты, всех остальных редкостей, каких там были добавлены за всю историю, Христовано. И сколько нужно это все получить, все должно быть просчитано. Ну так это рассчитано как статистически, видимо, потому что точно-точно нельзя. Вот. В общем, для всех этих версий должно быть рассчитано, сколько это будет занимать золото, сколько это будет занимать. паков в золоте это сколько паков эти будут стоить или там какая сейчас там валюта ну в общем или как это стоило исторически в той валюте того времени или сейчас с теми правила того времени правила тоже меняются как открываются паки и как там вы подали все карты и как это стоит в современности собрать ну произвольный процент коллекции от одного там до сделал вот это вот Идея такая.
+There are no ads, no accounts and no tracking. Everything is calculated in your browser.
 
-Как прочитаны ошибки распознавания:
+## How it works
 
-- «баков» - паков
-- «Христовано» - Hearthstone
-- «хсвики» - вики по Hearthstone, источник истории патчей
-- «от одного там до сделал» - от одного до ста процентов
+The engine opens packs 10,000 times for each question. It knows the guaranteed cards, duplicate protection, dust, rerolls and mini-sets of each period. It is written in Rust and runs as WebAssembly in several Web Workers.
+
+Blizzard published exact odds only in March 2023. Older odds come from counts that players made, and the site marks every such number as an estimate. [Sources and gaps](docs/data-sources.md) and [comparisons with other calculations](docs/checks/stage-1.md) are in Russian.
+
+## Run it yourself
+
+You need Node 24, Rust through [rustup](https://rustup.rs) and wasm-pack 0.15.2 (`cargo install wasm-pack --version 0.15.2`).
+
+```sh
+npm install
+npm run build:wasm
+npm run dev
+```
+
+The same answers come from the command line:
+
+```sh
+node tools/calc.ts --version 2017-08-10 --sets ICECROWN
+```
+
+| Command | What it does |
+|---|---|
+| `npm test` | checks of the data, the model and the engine |
+| `npm run e2e` | checks of the built site in Chromium and WebKit, after `npm run build` |
+| `cargo test --release` | checks of the engine alone |
+| `npm run data` | builds the card data again |
+
+## По-русски
+
+Сайт считает, сколько паков Hearthstone нужно открыть, чтобы собрать выбранные карты в любой из 63 версий игры, и сколько это стоит в золоте, деньгах и рунах. Есть два ответа: по правилам и ценам того дня и по нынешним. Язык переключается на самой странице.
+
+[Как всё задумано](docs/superpowers/specs/2026-12-26-tavern-ledger-design.md) · [Откуда данные](docs/data-sources.md) · [Проверка ответов](docs/checks/stage-1.md) · [Исходный запрос](docs/request.md)
+
+## Legal
+
+Tavern Ledger is an unofficial fan project. Blizzard Entertainment does not endorse it. Hearthstone is a trademark of Blizzard Entertainment, Inc., and the names of cards and sets belong to it.
