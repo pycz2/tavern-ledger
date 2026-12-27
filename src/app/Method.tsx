@@ -3,9 +3,11 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 
-import { asLabel, formatMoney, formatNumber, formatPercent, formatTenths, t } from '../i18n/index.ts';
+import {
+  asLabel, formatMoney, formatNumber, formatPercent, formatShare, formatSmall, formatTenths, t,
+} from '../i18n/index.ts';
 import type { Settings } from '../model/buildRequest.ts';
-import { isCurrencyUsed, RARITIES } from '../model/data.ts';
+import { coreCopiesAt, isCurrencyUsed, momentOf, RARITIES } from '../model/data.ts';
 import type { Journal } from '../model/engine.ts';
 import {
   bundleCounts, CRAFT, DUST, goalTable, halvesOf, type Odds, oddsOf, type OddsTable, pityCurve, pityStart,
@@ -18,7 +20,6 @@ import { dropTable } from './estimateText.ts';
 import { LineChart } from './LineChart.tsx';
 import { REPOSITORY } from './repository.ts';
 import { type AnsweredSide, type Side, sidesOf } from './sides.ts';
-import { locale } from './state/preferences.ts';
 import { calculatedSettings, confidence, pageLink, stale } from './state/settings.ts';
 import { Button } from './ui/Button.tsx';
 import { Disclosure } from './ui/Disclosure.tsx';
@@ -46,7 +47,7 @@ export function Method({ data }: { data: Data }) {
   const hasPacks = buying.length > 0 || answered.length < sides.length;
   const isNamed = all.length > 1;
   const steps = [
-    <GoalStep key="goal" sides={sides} settings={settings} isNamed={isNamed} />,
+    <GoalStep key="goal" data={data} sides={sides} settings={settings} isNamed={isNamed} />,
     hasPacks && <OddsStep key="odds" data={data} sides={sides} isNamed={isNamed} />,
     hasPacks && <RulesStep key="rules" sides={sides} settings={settings} />,
     hasPacks && <PityStep key="pity" data={data} sides={sides} settings={settings} />,
@@ -129,12 +130,22 @@ function Facts<S extends Side>({ sides, facts }: { sides: S[]; facts: [text: str
   );
 }
 
-function GoalStep({ sides, settings, isNamed }: { sides: BuiltSide[]; settings: Settings; isNamed: boolean }) {
+function GoalStep({ data, sides, settings, isNamed }: {
+  data: Data;
+  sides: BuiltSide[];
+  settings: Settings;
+  isNamed: boolean;
+}) {
   const { goal: texts } = t.value.method;
   const tables = new Map(sides.map((side) => [side, goalTable(side.state.built)]));
   const table = (side: BuiltSide) => tables.get(side)!;
   const every = [...tables.values()];
-  const { percent } = settings.goal;
+  const { percent, quality } = settings.goal;
+  /** The free copies are normal ones, and they came long after the first versions. */
+  const hasCore = ({ when, state: { built } }: BuiltSide) => {
+    const core = coreCopiesAt(data, momentOf(data, settings.version, when)!.version);
+    return built.request.cards.some(({ inGoal }, i) => inGoal && core.has(built.cardIds[i]));
+  };
   const some = (number: number) => (number > 0 ? formatNumber(number) : null);
   return (
     <Step
@@ -142,7 +153,7 @@ function GoalStep({ sides, settings, isNamed }: { sides: BuiltSide[]; settings: 
       words={(
         <>
           <p>{texts.text(every[0].cards, every[0].copies)}</p>
-          {settings.countCore && <p>{texts.core}</p>}
+          {settings.countCore && quality === 'any' && sides.some(hasCore) && <p>{texts.core}</p>}
           {every.every(({ enough }) => enough === 0) && <p>{texts.nothing}</p>}
         </>
       )}
@@ -247,6 +258,8 @@ function RulesStep({ sides, settings }: { sides: BuiltSide[]; settings: Settings
   const hasSignatures = (side: BuiltSide) =>
     packsOf(side).some(({ content }) => content.drops.some(({ quality }) => quality === 'signature'));
   const isDustOn = dust !== 'off';
+  // The dust from before can be spent even if nothing gives new dust.
+  const isCrafting = (side: BuiltSide) => goal.quality !== 'signature' && (isDustOn || requestOf(side).startingDust > 0);
   return (
     <Step
       title={texts.title}
@@ -260,16 +273,16 @@ function RulesStep({ sides, settings }: { sides: BuiltSide[]; settings: Settings
             ...(['none', 'legendary', 'all'] as const).map((protection): [string, (side: BuiltSide) => boolean] =>
               [texts.protection[protection], (side) => rulesOf(side).protection === protection]),
             [texts.playset, (side) => rulesOf(side).playsetCapInPack],
-            [texts.reroll, (side) => rulesOf(side).reroll],
+            [texts.reroll, (side) => hasRerolls(side, settings)],
             [texts.dust[dust], () => true],
             [texts.noSignatureDust, (side) => isDustOn && hasSignatures(side) && !rulesOf(side).signatureDust],
-            [texts.upgrade, (side) => isDustOn && goal.quality === 'golden' && rulesOf(side).goldenUpgrade],
-            [texts.craft, () => isDustOn && goal.quality !== 'signature'],
+            [texts.upgrade, (side) => isCrafting(side) && goal.quality === 'golden' && rulesOf(side).goldenUpgrade],
+            [texts.craft, isCrafting],
           ]}
         />
       )}
     >
-      {isDustOn && (
+      {(isDustOn || sides.some(isCrafting)) && (
         <Disclosure summary={texts.dustTable}>
           <table class="ledger">
             <thead>
@@ -293,6 +306,12 @@ function RulesStep({ sides, settings }: { sides: BuiltSide[]; settings: Settings
       )}
     </Step>
   );
+}
+
+/** An extra copy waits for a better one of the same card. Where the better ones turn into dust at once, none comes. */
+function hasRerolls({ state }: BuiltSide, { dust, goal }: Settings): boolean {
+  const isDustAtOnce = goal.quality === 'any' && (dust === 'extras-and-premium' || dust === 'outside-goal');
+  return state.built.request.rules.reroll && !isDustAtOnce;
 }
 
 function PityStep({ data, sides, settings }: { data: Data; sides: BuiltSide[]; settings: Settings }) {
@@ -366,11 +385,15 @@ function TrialStep({ sides, settings, isNamed }: { sides: AnsweredSide[]; settin
   const requestOf = ({ state }: AnsweredSide) => state.built.request;
   const giftsOf = (side: AnsweredSide) => sum(requestOf(side).packs.map(({ gift }) => gift));
   const isDustOn = settings.dust !== 'off';
-  // Copies of whole sets are never extra, so only the player's own ones can become dust before the first pack.
-  const hadDust = (side: AnsweredSide) => requestOf(side).startingDust > 0
-    || (isDustOn && requestOf(side).cards.some(({ owned }, i) => sum(owned) > side.state.built.boughtCopies[i]));
-  const hasDust = (side: AnsweredSide) => isDustOn || hadDust(side);
   const before = (journal: Journal, side: AnsweredSide) => requestOf(side).startingDust + journal.dustFromStart;
+  /** Until the account is there, this is a guess: copies of whole sets seldom turn into dust, and the player's own ones do. */
+  const hadDust = (side: AnsweredSide) => {
+    const { journal, built } = side.state;
+    if (journal) return before(journal, side) > 0;
+    return built.request.startingDust > 0
+      || (isDustOn && built.request.cards.some(({ owned }, i) => sum(owned) > built.boughtCopies[i]));
+  };
+  const hasDust = (side: AnsweredSide) => isDustOn || requestOf(side).startingDust > 0;
   const useful = ({ useful }: Journal) => sum(useful);
   const crafted = ({ crafted }: Journal) => sum(crafted.flat());
   const isCrafting = (side: AnsweredSide) => hasDust(side) && settings.goal.quality !== 'signature';
@@ -605,7 +628,7 @@ function LimitsStep({ sides, settings }: { sides: BuiltSide[]; settings: Setting
             [texts.rows, (side) => packsOf(side).some(({ content }) => content.kind === 'fixed')],
             [texts.equal, () => true],
             [texts.dust, () => settings.dust !== 'off'],
-            [texts.reroll, ({ state }) => settings.dust !== 'off' && state.built.request.rules.reroll],
+            [texts.reroll, (side) => settings.dust !== 'off' && hasRerolls(side, settings)],
             [texts.opened, (side) => packsOf(side).some(({ openedBefore }) => openedBefore > 0)],
             [texts.offers, () => true],
           ]}
@@ -675,18 +698,4 @@ function cardName(rarity: Rarity, quality: Quality): string {
 
 function sum(numbers: number[]): number {
   return numbers.reduce((sum, number) => sum + number, 0);
-}
-
-/** A share from 0 to 1 with a digit after the point if it needs one: the chances of the rarest cards are below 1%. */
-function formatShare(share: number): string {
-  return new Intl.NumberFormat(tag(), { style: 'percent', maximumFractionDigits: 1 }).format(share);
-}
-
-function formatSmall(number: number): string {
-  return new Intl.NumberFormat(tag(), { maximumFractionDigits: 5 }).format(number);
-}
-
-/** All languages of the page write numbers with the same digits. */
-function tag(): string {
-  return `${locale.value}-u-nu-latn`;
 }

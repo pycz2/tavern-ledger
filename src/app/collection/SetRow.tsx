@@ -5,7 +5,7 @@ import { useId, useMemo, useRef, useState } from 'preact/hooks';
 
 import { formatNumber, gameNames, t } from '../../i18n/index.ts';
 import type { Collection } from '../../model/buildRequest.ts';
-import { leastCopies, NO_COLLECTION, type Total, withCopies, without } from '../../model/collection.ts';
+import { isEmpty, leastCopies, NO_COLLECTION, type Total, withCopies, without } from '../../model/collection.ts';
 import { RARITIES } from '../../model/data.ts';
 import type { CardSpan, Data, Rarity } from '../../model/types.ts';
 import { useCardNames } from '../cardNames.ts';
@@ -88,29 +88,32 @@ function CopiesField({ rarity, label, total: { copies, most }, cards }: {
   const collection = settings.value.collection ?? NO_COLLECTION;
   const ofGoal = cards.filter(({ gift }) => gift !== 'normal');
   /**
-   * The copies of these cards when the player came to the field. Who types 75 passes 7, and that must not take away the
-   * marks of single cards.
+   * The collection when the player came to the field. Who types 75 passes 7, and that must not take away the marks of
+   * single cards. `mine` is what the field has made of it: if there is another one now, a file or another tab brought it.
    */
-  const start = useRef<Collection['cards'] | null>(null);
+  const typing = useRef<{ start: Collection; mine: Collection } | null>(null);
   const change = (next: number) => edit((now) => {
+    const start = typing.current?.mine === now ? typing.current.start : now;
     const cards = { ...now.cards };
-    for (const { id } of start.current ? ofGoal : []) {
-      if (start.current![id]) cards[id] = start.current![id];
+    for (const { id } of ofGoal) {
+      if (start.cards[id]) cards[id] = start.cards[id];
       else delete cards[id];
     }
-    return withCopies({ ...now, cards }, ofGoal, next);
+    const mine = withCopies({ ...now, cards }, ofGoal, next);
+    if (typing.current) typing.current = { start, mine: isEmpty(mine) ? NO_COLLECTION : mine };
+    return mine;
   });
   const { of } = t.value.collection;
   return (
     <label
       class="copies"
       onFocusIn={({ target }: TargetedFocusEvent<HTMLElement>) => {
-        start.current = collection.cards;
+        typing.current = { start: collection, mine: collection };
         // The new number takes the place of the old one.
         (target as HTMLInputElement).select();
       }}
       onFocusOut={() => {
-        start.current = null;
+        typing.current = null;
       }}
     >
       <Icon name={rarity} />

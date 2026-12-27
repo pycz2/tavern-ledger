@@ -336,7 +336,7 @@
 
   .set-head {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 35rem auto;
+    grid-template-columns: minmax(0, 1fr) 38rem auto;
     align-items: start;
   }
 
@@ -366,7 +366,7 @@
 
   .copies .number-input {
     grid-area: 1 / 2;
-    inline-size: 3.75rem;
+    inline-size: 3.5rem;
   }
 
   .copies-of {

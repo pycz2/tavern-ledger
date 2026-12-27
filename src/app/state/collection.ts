@@ -133,6 +133,7 @@ export function receive(text: string): News['kind'] {
   const content = text.length > MOST_BYTES ? { kind: 'unreadable' as const } : understand(text);
   if (content.kind === 'link') {
     remember(content.address);
+    addressBefore = null;
     news.value = { kind: 'link' };
   } else if (content.kind !== 'collection') news.value = { kind: content.kind };
   else if (isEmpty(content.collection)) news.value = { kind: 'nothing-inside' };

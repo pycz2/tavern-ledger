@@ -35,20 +35,11 @@ export function CardName({ id, tabIndex }: { id: number; tabIndex?: number }) {
 
   useEffect(() => {
     if (!isShown) return;
-    // After Escape nothing else happens: the window under the picture must stay open.
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      event.stopPropagation();
-      atOnce(false);
-    };
     const away = ({ target }: Event) => button.current?.contains(target as Node) || atOnce(false);
     const hide = () => atOnce(false);
-    addEventListener('keydown', escape, true);
     addEventListener('pointerdown', away, true);
     addEventListener('scroll', hide, true);
     return () => {
-      removeEventListener('keydown', escape, true);
       removeEventListener('pointerdown', away, true);
       removeEventListener('scroll', hide, true);
     };
@@ -73,7 +64,7 @@ export function CardName({ id, tabIndex }: { id: number; tabIndex?: number }) {
       >
         <bdi>{names?.[id] ?? '…'}</bdi>
       </button>
-      {isShown && <Picture id={id} beside={button.current!} />}
+      {isShown && <Picture id={id} beside={button.current!} onEscape={() => atOnce(false)} />}
     </span>
   );
 }
@@ -82,7 +73,7 @@ export function CardName({ id, tabIndex }: { id: number; tabIndex?: number }) {
  * Nothing at all if there is no picture: the name says enough. The site with the pictures gives none to a page that does
  * not say where it is, so it learns the address of this site, but nothing of what the player chose.
  */
-function Picture({ id, beside }: { id: number; beside: HTMLElement }) {
+function Picture({ id, beside, onEscape }: { id: number; beside: HTMLElement; onEscape(): void }) {
   const box = useRef<HTMLSpanElement>(null);
   const language = locale.value;
   const [address, setAddress] = useState<string | null>(null);
@@ -98,6 +89,15 @@ function Picture({ id, beside }: { id: number; beside: HTMLElement }) {
     if (!isLoaded) return;
     // Over everything, a window too.
     box.current!.showPopover?.();
+    // After Escape nothing else happens: the window under the picture must stay open.
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      onEscape();
+    };
+    addEventListener('keydown', escape, true);
+    return () => removeEventListener('keydown', escape, true);
   }, [isLoaded]);
   if (address === null) return null;
   return (

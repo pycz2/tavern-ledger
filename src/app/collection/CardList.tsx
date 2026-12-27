@@ -5,12 +5,12 @@ import type { TargetedFocusEvent, TargetedKeyboardEvent } from 'preact';
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 
 import { formatNumber, gameNames, t } from '../../i18n/index.ts';
-import { playset } from '../../model/buildRequest.ts';
+import { type Collection, playset } from '../../model/buildRequest.ts';
 import { type Kind, withCount } from '../../model/collection.ts';
 import type { CardSpan, Data } from '../../model/types.ts';
 import { CardName } from '../CardName.tsx';
 import { useCardNames } from '../cardNames.ts';
-import { edit } from '../state/collection.ts';
+import { edit, editMany } from '../state/collection.ts';
 import { settings } from '../state/settings.ts';
 import { classes } from '../ui/root.ts';
 
@@ -99,11 +99,17 @@ function Mark({ card, name, kind, count }: { card: CardSpan; name: string; kind:
   const { kinds, of } = t.value.collection;
   const most = playset(card);
   const next = count >= most ? 0 : count + 1;
+  const change = () => {
+    const mark = (collection: Collection) => withCount(collection, card.id, kind, next);
+    // More copies than a deck holds come from a file, and clicks cannot bring them back.
+    if (count > most) editMany(mark, { kind: 'none', cards: name });
+    else edit(mark);
+  };
   return (
     <button
       type="button" class={classes('copy-mark', count > 0 && 'is-on')} data-card={card.id} data-kind={kind} title={kinds[kind]} tabIndex={-1}
       aria-label={`${name}, ${kinds[kind]}: ${formatNumber(count)} ${of(formatNumber(most))}`}
-      onClick={() => edit((collection) => withCount(collection, card.id, kind, next))}
+      onClick={change}
     >
       {count > most
         ? <><KindMark kind={kind} isOn /><span>{formatNumber(count)}</span></>

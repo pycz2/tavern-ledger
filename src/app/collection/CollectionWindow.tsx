@@ -28,6 +28,8 @@ export function CollectionWindow({ data, onClose }: { data: Data; onClose(): voi
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
+  /** Who marks a text in the window can let the mouse go outside. */
+  const isPressedOutside = useRef(false);
   const [text, setText] = useState('');
   const shelf = useMemo(() => shelfOf(data), [data]);
   const { collection, goal } = settings.value;
@@ -50,7 +52,10 @@ export function CollectionWindow({ data, onClose }: { data: Data; onClose(): voi
     <dialog
       ref={dialog} class="page collection-window" aria-labelledby={id} onClose={onClose}
       // The dark around the window belongs to the dialog itself.
-      onClick={({ target, currentTarget }) => target === currentTarget && currentTarget.close()}
+      onPointerDown={({ target, currentTarget }) => {
+        isPressedOutside.current = target === currentTarget;
+      }}
+      onClick={({ target, currentTarget }) => target === currentTarget && isPressedOutside.current && currentTarget.close()}
       onKeyDown={goOn}
     >
       <div class="page-head">

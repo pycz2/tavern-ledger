@@ -110,7 +110,7 @@ export const en = {
     'outside-goal': 'Everything outside the goal',
   },
   dustHints: {
-    off: 'No card is crafted either',
+    off: 'Cards are crafted only with dust that you already have',
     extras: 'More than two of a card, or more than one of a legendary',
     'extras-and-premium': 'All golden and signature copies, unless you collect them',
     'outside-goal': 'Cards of other sets, rarities and classes too',
@@ -336,7 +336,7 @@ export const en = {
       firstPacks: (packs: number) => `The first ${count(packs, 'pack', 'packs')} of each kind have at least one legendary card.`,
       reroll: 'If you have enough copies of a card and a better one comes, the simplest copy turns into another card of the same rarity.',
       dust: {
-        off: 'Dust is off. Nothing is disenchanted and nothing is crafted.',
+        off: 'Nothing is disenchanted. Cards are crafted only with dust that you already have.',
         extras: 'Extra copies turn into dust.',
         'extras-and-premium': 'Extra copies turn into dust, and so do golden and signature ones that you do not collect.',
         'outside-goal': 'Everything that the goal does not need turns into dust.',
@@ -375,7 +375,7 @@ export const en = {
       free: 'Packs from before',
       cards: 'Cards from packs',
       useful: 'the goal needed',
-      useless: 'extra or outside the goal',
+      useless: 'did not count for the goal',
       dust: 'Dust',
       dustBefore: 'from before the first pack',
       dustFromPacks: 'for cards from packs',
@@ -447,7 +447,7 @@ export const en = {
   // The collection of the player. Numbers and names come as finished texts, unless the type says something else.
   collection: {
     title: 'Your collection',
-    invitation: 'Mark the cards that you already have, and you will need fewer packs.',
+    invitation: 'Mark the cards that you already have, and the answer will count them.',
     summary: (copies: string, most: string, dust: string) => `${copies} of ${most} copies, ${dust} dust`,
     open: 'Open the collection',
     load: 'Load a file',
@@ -468,7 +468,7 @@ export const en = {
     noneYet: 'No collection on HSReplay yet',
     noneYetHelp: 'Install Hearthstone Deck Tracker, log in to HSReplay in it, and open “My Collection” in the game once.',
     noneYetPage: 'Download Hearthstone Deck Tracker',
-    notKept: 'This browser does not keep data. Save the collection to a file, or it will be gone when you close the page.',
+    notKept: 'This browser does not store your changes. Save the collection to a file, or the changes will be gone when you close the page.',
     news: {
       loaded: 'The collection is loaded.',
       ignored: (number: number) => `${count(number, 'entry', 'entries')} made no sense and ${form(number, 'is', 'are')} left out.`,

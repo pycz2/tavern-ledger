@@ -75,6 +75,8 @@ const formats = computed(() => {
     whole: new Intl.NumberFormat(language, { maximumFractionDigits: 0 }),
     tenths: new Intl.NumberFormat(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
     percent: new Intl.NumberFormat(language, { style: 'percent' }),
+    share: new Intl.NumberFormat(language, { style: 'percent', maximumFractionDigits: 1 }),
+    small: new Intl.NumberFormat(language, { maximumFractionDigits: 5 }),
     // A day has no time zone. In the zone of the player it could turn into the day before.
     date: new Intl.DateTimeFormat(language, { dateStyle: 'long', timeZone: 'UTC' }),
     month: new Intl.DateTimeFormat(language, { month: 'short', timeZone: 'UTC' }),
@@ -92,6 +94,15 @@ export function formatTenths(number: number): string {
 /** `percent` is a whole number, 90 for 90%. Each language has its own place for the sign. */
 export function formatPercent(percent: number): string {
   return formats.value.percent.format(percent / 100);
+}
+
+/** `share` is from 0 to 1. It gets a digit after the point if it needs one: the chances of the rarest cards are below 1%. */
+export function formatShare(share: number): string {
+  return formats.value.share.format(share);
+}
+
+export function formatSmall(number: number): string {
+  return formats.value.small.format(number);
 }
 
 /**

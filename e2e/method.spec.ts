@@ -8,9 +8,16 @@ const step = (page: Page, title: string | RegExp) =>
   method(page).locator('.step', { has: page.getByRole('heading', { name: title }) });
 const titles = (page: Page) => method(page).getByRole('heading', { level: 4 });
 
-async function open(page: Page, hash: string) {
+async function open(page: Page, hash: string, collection?: object) {
   await page.goto('about:blank');
   await page.goto(hash);
+  if (collection) {
+    await page.locator('.collection input[type=file]').setInputFiles({
+      name: 'collection.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(collection)),
+    });
+    await expect(page.locator('.collection-note').first()).toBeVisible();
+    await expect(page.locator('.method')).toHaveAttribute('aria-busy', 'false');
+  }
   await expect(page.getByRole('status')).toHaveText(/^The answer is ready\./);
   // The account of one player comes a moment after the answers.
   await expect(method(page).getByText('…')).toHaveCount(0);
@@ -34,7 +41,7 @@ test('one_player_stands_for_the_middle', async ({ page }) => {
       await numbers(page, 'The same for 10,000 players'),
     ];
     expect(trial.get('Packs bought')).toEqual(players.get('The player from the middle'));
-    expect(trial.get('Cards from packs')).toEqual(sum(trial.get('the goal needed')!, trial.get('extra or outside the goal')!));
+    expect(trial.get('Cards from packs')).toEqual(sum(trial.get('the goal needed')!, trial.get('did not count for the goal')!));
 
     const crafted = trial.get('crafted') ?? [0, 0];
     expect(trial.get('Copies for the goal')).toEqual(sum(trial.get('found in packs')!, crafted));
@@ -46,6 +53,37 @@ test('one_player_stands_for_the_middle', async ({ page }) => {
       expect(trial.get('Dust')).toEqual(sum(trial.get('spent on crafting')!, trial.get('left over')!));
     }
   }
+});
+
+test('dust_from_before_is_spent_even_if_nothing_gives_dust', async ({ page }) => {
+  await open(page, '#v=2017-08-10&sets=ICECROWN&dust=off', { collection: {}, dust: 20000 });
+  const rules = step(page, 'Which rules apply');
+  await expect(rules).toContainText('Nothing is disenchanted. Cards are crafted only with dust that you already have.');
+  await expect(rules).toContainText('the player crafts it and stops buying packs');
+  const trial = await numbers(page, 'One player opens packs');
+  expect(trial.get('Dust')).toEqual([20000, 20000]);
+  for (const crafted of trial.get('crafted')!) expect(crafted).toBeGreaterThan(0);
+});
+
+test('every_source_of_dust_is_shown', async ({ page }) => {
+  // Copies from the Core set make some copies of the bought adventures extra.
+  await open(page, '#core=1');
+  const trial = await numbers(page, 'One player opens packs');
+  expect(trial.get('from before the first pack')![0]).toBeGreaterThan(0);
+  expect(trial.get('Dust')).toEqual(sum(trial.get('from before the first pack')!, trial.get('for cards from packs')!));
+});
+
+test('only_rules_that_work_are_told', async ({ page }) => {
+  const core = 'Free copies from the Core set';
+  const reroll = 'the simplest copy turns into another card';
+  await open(page, '#core=1&sets=ICECROWN');
+  await expect(method(page)).toContainText(core);
+  await expect(method(page)).toContainText(reroll);
+  await open(page, '#core=1&sets=ICECROWN&q=golden&dust=outside-goal');
+  await expect(method(page)).not.toContainText(core);
+  await expect(method(page)).toContainText(reroll);
+  await open(page, '#sets=ICECROWN&dust=extras-and-premium');
+  await expect(method(page)).not.toContainText(reroll);
 });
 
 test('the_answer_of_the_steps_is_the_answer', async ({ page }) => {

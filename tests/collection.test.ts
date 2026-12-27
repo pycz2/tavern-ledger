@@ -51,13 +51,18 @@ test('other_fields_do_no_harm', () => {
 });
 
 test('bad_entries_are_ignored', () => {
-  const bad = { 1: [1.5, 0], 2: [-1, 0], 3: [256, 0], 4: ['1', 0], 5: 'two', 6: null, 7: [], 8: { 0: 1 }, name: [1, 0], '-9': [1, 0], 0: [1, 0] };
+  const bad = { 1: [1.5, 0], 2: [-1, 0], 4: ['1', 0], 5: 'two', 6: null, 7: [], 8: { 0: 1 }, name: [1, 0], '-9': [1, 0], 0: [1, 0] };
   assert.deepEqual(read({ collection: { ...bad, 138: [2, 0, 0, 0] }, dust: 7 }),
     { collection: { cards: { 138: [2, 0, 0, 0] }, dust: 7 }, ignored: Object.keys(bad).length });
-  for (const dust of [-1, 1.5, '100', null, 1e300]) {
+  for (const dust of [-1, 1.5, '100', null]) {
     assert.deepEqual(read({ collection: { 138: [2, 0] }, dust }).collection.dust, 0, String(dust));
     assert.equal(read({ collection: { 138: [2, 0] }, dust }).ignored, 1, String(dust));
   }
+});
+
+test('too_many_copies_are_as_many_as_fit', () => {
+  assert.deepEqual(read({ collection: { 138: [256, 0], 9: [1, 1000] }, dust: 10_000_000 }),
+    { collection: { cards: { 138: [255, 0, 0, 0], 9: [1, 255, 0, 0] }, dust: 9_999_999 }, ignored: 0 });
 });
 
 test('not_a_collection', () => {
@@ -138,11 +143,17 @@ test('collection_address', () => {
     'https://hsreplay.net/ru/collection/2/12345678/', 'https://hsreplay.net/pt-br/collection/2/12345678/',
     'https://hsreplay.net/api/v1/collection/?region=2&account_lo=12345678&format=json',
     'https://hsreplay.net/api/v1/collection/?account_lo=12345678&region=2',
+    // With the words, quotes and brackets around it that come along from a message.
+    'My collection: https://hsreplay.net/collection/2/12345678/ (all sets)', '<https://hsreplay.net/collection/2/12345678/>',
+    '"https://hsreplay.net/collection/2/12345678/"', '[mine](https://hsreplay.net/collection/2/12345678/)',
+    'view-source:https://hsreplay.net/api/v1/collection/?region=2&account_lo=12345678&format=json',
+    'Look at hsreplay.net/collection/2/12345678.',
   ]) assert.deepEqual(collectionAddress(text), address, text);
   for (const text of [
     '', 'https://hsreplay.net/collection/mine/', 'https://hsreplay.net/collection/2/', 'https://hsreplay.net/collection/9/12345678/',
     'https://hsreplay.net/collection/2/0/', 'https://hsreplay.net/collection/2/12a/', 'https://hsreplay.net.example.com/collection/2/12345678/',
-    'https://example.com/hsreplay.net/collection/2/12345678/', 'https://hsreplay.net/api/v1/collection/?region=2',
+    'https://example.com/hsreplay.net/collection/2/12345678/',
+    'https://nothsreplay.net/collection/2/12345678/', 'https://hsreplay.net/api/v1/collection/?region=2',
     'https://hsreplay.net/cards/2/12345678/', 'javascript:alert(1)', '{"collection":{}}', 'https://',
   ]) assert.equal(collectionAddress(text), null, text);
   assert.equal(dataAddress(address), 'https://hsreplay.net/api/v1/collection/?region=2&account_lo=12345678&format=json');

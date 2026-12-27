@@ -10,7 +10,7 @@ export type Kind = (typeof KINDS)[number];
 
 type Counts = Collection['cards'][number];
 
-/** The engine counts copies in one byte, and no player has more. */
+/** The engine counts copies in one byte. More of them change nothing for a goal. */
 const MOST_COPIES = 255;
 export const MOST_DUST = 9_999_999;
 
@@ -31,19 +31,19 @@ export function readCollection(text: string): { collection: Collection; ignored:
   let ignored = 0;
   for (const [id, copies] of Object.entries(file.collection)) {
     const isGood = /^[1-9]\d{0,8}$/.test(id) && Array.isArray(copies) && copies.length > 0
-      && copies.every((count) => isWhole(count, MOST_COPIES));
+      && copies.every(isWhole);
     if (!isGood) ignored++;
-    else setCounts(cards, Number(id), KINDS.map((_, i) => copies[i] ?? 0) as Counts);
+    else setCounts(cards, Number(id), KINDS.map((_, i) => Math.min(copies[i] ?? 0, MOST_COPIES)) as Counts);
   }
   const { dust = 0 } = file;
-  const isDust = isWhole(dust, MOST_DUST);
-  return { collection: { cards, dust: isDust ? dust : 0 }, ignored: ignored + (isDust ? 0 : 1) };
+  const isDust = isWhole(dust);
+  return { collection: { cards, dust: isDust ? Math.min(dust, MOST_DUST) : 0 }, ignored: ignored + (isDust ? 0 : 1) };
 }
 
 /** Where HSReplay keeps the collection of one account. The number stays text: it can be too long for a number. */
 export type Address = { region: number; account: string };
 
-/** Reads a link to the page of a collection or to its data, as players copy it. */
+/** Reads a link to the page of a collection or to its data, as players copy it, with other words around it too. */
 export function collectionAddress(text: string): Address | null {
   const link = hsreplayLink(text);
   if (!link) return null;
@@ -54,19 +54,15 @@ export function collectionAddress(text: string): Address | null {
   return { region: Number(region), account };
 }
 
-/** Without the language that can stand before the path. */
+/** The first link to HSReplay in a text, without the language that can stand before the path. */
 function hsreplayLink(text: string): { pathname: string; searchParams: URLSearchParams } | null {
-  const address = text.trim();
-  // A whole collection is no link, and the browser needs long to find that out.
-  if (address.length > 2000 || /\s/.test(address)) return null;
-  let link: URL;
-  try {
-    link = new URL(/^https?:\/\//i.test(address) ? address : `https://${address}`);
-  } catch {
-    return null;
-  }
-  if (!/^(www\.)?hsreplay\.net$/.test(link.hostname)) return null;
-  return { pathname: link.pathname.replace(/^\/[a-z]{2}(-[a-z]{2,4})?(?=\/)/i, ''), searchParams: link.searchParams };
+  // A whole collection is no link.
+  if (text.length > 2000) return null;
+  // Not a part of another address. A quote, a bracket or a full stop after the link belongs to the text around it.
+  const [, path] = text.match(/(?<![\w./@-])(?:https?:\/\/)?(?:www\.)?hsreplay\.net(\/[^\s"'<>()[\]«»“”„]*)/i) ?? [];
+  if (path === undefined) return null;
+  const { pathname, searchParams } = new URL(path.replace(/[.,;:!?]+$/, ''), 'https://hsreplay.net');
+  return { pathname: pathname.replace(/^\/[a-z]{2}(-[a-z]{2,4})?(?=\/)/i, ''), searchParams };
 }
 
 export function pageAddress({ region, account }: Address): string {
@@ -109,8 +105,8 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isWhole(value: unknown, most: number): value is number {
-  return Number.isInteger(value) && Number(value) >= 0 && Number(value) <= most;
+function isWhole(value: unknown): value is number {
+  return Number.isInteger(value) && Number(value) >= 0;
 }
 
 /** The same format, so other programs can read the file too. */

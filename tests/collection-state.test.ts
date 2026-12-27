@@ -105,6 +105,15 @@ test('the_link_is_remembered_until_all_is_cleared', () => {
   clear();
 });
 
+test('a_newer_link_stays', () => {
+  receive('hsreplay.net/collection/2/12345678');
+  clear();
+  receive('hsreplay.net/collection/1/87654321');
+  takeBack();
+  assert.deepEqual([address.value, shown()], [{ region: 1, account: '87654321' }, one]);
+  clear();
+});
+
 test('another_tab_is_followed', () => {
   writeElsewhere(writeCollection(two), true);
   assert.deepEqual([shown(), news.value?.kind], [two, 'other-tab']);

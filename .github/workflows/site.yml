@@ -73,6 +73,8 @@ jobs:
         with:
           name: built
       - run: npx playwright install --with-deps chromium
+      # The letters that most people on Linux and Android see. Without them the page has rough ones of another width.
+      - run: sudo apt-get install -y --no-install-recommends fonts-noto-core fonts-noto-cjk
       - run: npm run e2e
 
   deploy:

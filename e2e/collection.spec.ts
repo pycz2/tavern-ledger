@@ -253,6 +253,49 @@ test('typing_keeps_the_marks', async ({ page }) => {
   expect(changed).toHaveLength(1);
 });
 
+test('typing_keeps_what_came_meanwhile', async ({ page }) => {
+  await page.goto(frozenThrone);
+  await button(page, 'Open the collection').click();
+  await field(page, 'Common').focus();
+  await page.keyboard.type('5');
+  const commons = cards.filter(({ set, rarity, to }) => set === 'ICECROWN' && rarity === 'common' && to === null).slice(0, 10);
+  const golden = Object.fromEntries(commons.map(({ id }) => [id, [0, 2, 0, 0]]));
+  await page.evaluate(([key, text]) => {
+    localStorage.setItem(key, text);
+    dispatchEvent(new StorageEvent('storage', { key, newValue: text }));
+  }, [KEY, JSON.stringify({ collection: golden, dust: 0 })]);
+  await expect(field(page, 'Common')).toHaveAttribute('min', '20');
+  await field(page, 'Common').fill('30');
+  const { collection } = JSON.parse((await stored(page))!);
+  expect(commons.map(({ id }) => collection[id][1])).toEqual(commons.map(() => 2));
+  expect(Object.keys(collection)).toHaveLength(20);
+});
+
+test('many_copies_of_a_card_can_come_back', async ({ page }) => {
+  await page.goto(frozenThrone);
+  await load(page, { collection: { 42338: [5, 0, 0, 0] } });
+  await button(page, 'Open the collection').click();
+  await page.getByRole('button', { name: 'Knights of the Frozen Throne', expanded: false }).click();
+  await page.getByRole('button', { name: /: 5 of 2$/ }).click();
+  expect(await stored(page)).toBeNull();
+  await dialog(page).getByRole('button', { name: 'Take it back' }).click();
+  await expect(page.getByRole('button', { name: /: 5 of 2$/ })).toBeVisible();
+});
+
+test('window_closes_only_by_a_click_outside', async ({ page }) => {
+  await page.goto(frozenThrone);
+  await button(page, 'Open the collection').click();
+  await page.getByRole('searchbox').fill('no such card');
+  const box = (await page.getByRole('searchbox').boundingBox())!;
+  await page.mouse.move(box.x + 20, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(2, box.y + box.height / 2);
+  await page.mouse.up();
+  await expect(dialog(page)).toBeVisible();
+  await page.mouse.click(2, 300);
+  await expect(dialog(page)).toHaveCount(0);
+});
+
 test('single_cards_are_marked', async ({ page }) => {
   await page.goto(frozenThrone);
   await button(page, 'Open the collection').click();
@@ -317,6 +360,8 @@ test('a_name_is_enough_without_a_picture', async ({ page }) => {
   await page.getByRole('button', { name: 'Acherus Veteran', exact: true }).click();
   await asked;
   await expect(page.locator('.card-picture')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toHaveCount(0);
 });
 
 test('another_tab_is_followed', async ({ page, context }) => {
@@ -333,7 +378,7 @@ test('a_browser_that_keeps_nothing_says_so', async ({ page }) => {
     Storage.prototype.setItem = () => { throw new Error('full'); };
   });
   await page.goto(frozenThrone);
-  await expect(page.getByText('This browser does not keep data.')).toBeVisible();
+  await expect(page.getByText('This browser does not store your changes.')).toBeVisible();
   await load(page, { collection: { 42338: [2, 0] } });
   await expect(summary(page)).toHaveText(/^2 of /);
 });
