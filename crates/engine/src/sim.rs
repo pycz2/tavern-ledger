@@ -190,7 +190,7 @@ impl PackOpener {
 mod tests {
     use super::*;
     use crate::test_utils::{
-        assert_close, buy, card, cards, drop, gift, normal_pack, pack_of, protected,
+        PROTECTIONS, assert_close, buy, card, cards, drop, gift, normal_pack, pack_of, protected,
         random_request, request,
     };
     use crate::types::{
@@ -779,10 +779,78 @@ mod tests {
     }
 
     #[test]
+    fn golden_goal_uses_every_golden_drop() {
+        // Every second card is not in the goal.
+        let packs = |counts, pack: fn(&[Card]) -> FixedPack, others_drop_golden| {
+            let mut cards = cards(counts);
+            for card in cards.iter_mut().step_by(2) {
+                card.in_goal = false;
+                card.pack_qualities[Golden as usize] = others_drop_golden;
+            }
+            let mut req = request(&cards, vec![buy(pack(&cards))], DustMode::Off);
+            req.goal.quality = Golden;
+            run(&req, 200, 1).unwrap().packs
+        };
+        let golden_commons = |cards: &[Card]| commons_only(cards, Golden);
+        // The goal needs 20 copies.
+        assert_eq!(packs([20, 0, 0, 0], golden_commons, false), [4; 200]);
+        assert!(mean(&packs([20, 0, 0, 0], golden_commons, true)) > 6.0);
+
+        let [goal_only, all] =
+            [false, true].map(|golden| mean(&packs([20, 14, 10, 8], normal_pack, golden)));
+        assert!(goal_only < all * 0.8, "{goal_only} {all}");
+    }
+
+    #[test]
+    fn a_card_without_golden_copies_never_meets_a_golden_goal() {
+        let mut cards = cards([6, 0, 0, 0]);
+        cards[2].pack_qualities[Golden as usize] = false;
+        let packs = vec![buy(commons_only(&cards, Golden))];
+        for (dust, craftable) in [
+            (DustMode::Off, true),
+            (DustMode::Extras, false),
+            (DustMode::Extras, true),
+        ] {
+            let mut req = request(&cards, packs.clone(), dust);
+            req.goal.quality = Golden;
+            req.cards[2].craftable = craftable;
+            if dust == DustMode::Extras && craftable {
+                assert!(run(&req, 20, 1).is_ok());
+            } else {
+                assert_unreachable(&req, 2);
+            }
+        }
+    }
+
+    #[test]
+    fn signature_only_card_is_reachable() {
+        let mut cards = cards([5, 0, 0, 3]);
+        cards[..5].iter_mut().for_each(|card| card.in_goal = false);
+        cards[5].pack_qualities = [false, false, true];
+        let rows = Quality::ALL.map(|quality| drop(Legendary, quality, 0.4, 5));
+        let with_rows = |rows: &[Drop], goal| {
+            let packs = vec![buy(pack_of(&cards, rows.to_vec(), Normal, 0.0))];
+            let mut req = request(&cards, packs, DustMode::Off);
+            req.goal.quality = goal;
+            req
+        };
+        for protection in PROTECTIONS {
+            for goal in [Signature, Normal] {
+                let mut req = with_rows(&rows, goal);
+                req.rules.protection = protection;
+                assert!(run(&req, 50, 1).is_ok(), "{goal:?} {protection:?}");
+            }
+        }
+        // Without its row no copy comes, and a golden goal does not count it.
+        assert_unreachable(&with_rows(&rows[..2], Normal), 1);
+        assert_unreachable(&with_rows(&rows, Golden), 1);
+    }
+
+    #[test]
     fn a_signature_copy_drops_only_once() {
         // A common card with a signature version needs two copies.
         let mut cards = cards([6, 0, 0, 2]);
-        cards[0].has_signature = true;
+        cards[0].pack_qualities = [true; 3];
         cards[1..6].iter_mut().for_each(|card| card.in_goal = false);
         let drops = vec![
             drop(Common, Signature, 0.5, 4),
@@ -874,6 +942,18 @@ mod tests {
         let by_kind = run(&req, 1, 1).unwrap().by_kind;
         assert!(by_kind[0] == 2 && by_kind[1] >= 4, "{by_kind:?}");
         req.starting_dust = 4 * 1200 - 1;
+        assert_unreachable(&req, 1);
+    }
+
+    #[test]
+    fn a_card_without_normal_copies_costs_the_full_price() {
+        // The pack gives nine cards for upgrades. The first one is only golden.
+        let mut cards = cards([10, 0, 0, 0]);
+        cards[0].pack_qualities[Normal as usize] = false;
+        let packs = vec![buy(commons_only(&cards, Normal))];
+        let mut req = upgrades(&cards, packs, 18 * 360 + 2 * 400);
+        assert_eq!(run(&req, 3, 1).unwrap().packs, [4; 3]);
+        req.starting_dust -= 1;
         assert_unreachable(&req, 1);
     }
 
@@ -1016,7 +1096,9 @@ mod tests {
     fn rows_must_leave_a_place_for_each_other() {
         // Two rows fill every card of a Catch-Up pack, ten rows a normal pack.
         let mut cards = needs_a_rare([4, 4, 4, 4]);
-        cards.iter_mut().for_each(|card| card.has_signature = true);
+        cards
+            .iter_mut()
+            .for_each(|card| card.pack_qualities = [true; 3]);
         let mut catch_up = catch_up(&cards[..15]);
         let PackContent::CatchUp(pack) = &mut catch_up.content else {
             unreachable!()
@@ -1047,7 +1129,7 @@ mod tests {
         let mut cards = cards([2, 2, 2, 2]);
         for card in &mut cards {
             card.in_goal = card.rarity == Rare;
-            card.has_signature = true;
+            card.pack_qualities = [true; 3];
         }
         let kinds = [Legendary, Epic].into_iter().flat_map(|rarity| {
             let row = move |quality| drop(rarity, quality, 0.67, 2);
@@ -1138,6 +1220,33 @@ mod tests {
     }
 
     #[test]
+    fn a_card_waits_only_for_those_that_drop_in_the_same_quality() {
+        let with_others = |dust, others: [[bool; 3]; 2]| {
+            let mut req = golden_legendary([1, 0, 0], dust);
+            for (card, pack_qualities) in req.cards[6..].iter_mut().zip(others) {
+                card.pack_qualities = pack_qualities;
+            }
+            req
+        };
+        let (normal, golden, both) = ([true, false, true], [false, true, true], [true; 3]);
+        // The other two are always dusted, or only their golden copies are.
+        for (dust, others, is_reachable) in [
+            (DustMode::OutsideGoal, [normal, normal], true),
+            (DustMode::OutsideGoal, [normal, both], false),
+            (DustMode::OutsideGoal, [golden, normal], false),
+            (DustMode::ExtrasAndPremium, [normal, both], true),
+            (DustMode::ExtrasAndPremium, [both, golden], false),
+        ] {
+            let req = with_others(dust, others);
+            if is_reachable {
+                assert!(run(&req, 50, 1).is_ok(), "{dust:?} {others:?}");
+            } else {
+                assert_unreachable(&req, 1);
+            }
+        }
+    }
+
+    #[test]
     fn a_gift_can_make_the_goal_unreachable() {
         // As in the test above, but the normal copy comes from a gift.
         let mut req = golden_legendary([0; 3], DustMode::OutsideGoal);
@@ -1189,7 +1298,9 @@ mod tests {
 
         // The chance of the rare card is above 0, but too low to wait for it.
         let mut cards = needs_a_rare([4, 4, 4, 4]);
-        cards.iter_mut().for_each(|card| card.has_signature = true);
+        cards
+            .iter_mut()
+            .for_each(|card| card.pack_qualities = [true; 3]);
         let rows = [Legendary, Epic].into_iter().flat_map(|rarity| {
             let row = move |quality| drop(rarity, quality, 0.67, 2);
             Quality::ALL.map(row)

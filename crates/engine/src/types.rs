@@ -80,7 +80,9 @@ pub struct Card {
     pub rarity: Rarity,
     pub in_goal: bool,
     pub craftable: bool,
-    pub has_signature: bool,
+    /// By `Quality`: whether a pack may give the card in it. Says nothing about
+    /// crafting, nor about the copies that the player has.
+    pub pack_qualities: [bool; 3],
     /// Copies by `Quality`.
     pub owned: [u8; 3],
     /// Copies on top of `owned` that cannot be dusted.
@@ -263,7 +265,7 @@ mod tests {
             rarity: Rarity::Legendary,
             in_goal: true,
             craftable: false,
-            has_signature: true,
+            pack_qualities: [true, false, true],
             owned: [1, 0, 2],
             locked: 3,
         };
@@ -280,7 +282,7 @@ mod tests {
         };
         assert_eq!(
             serde_json::to_string(&card).unwrap(),
-            r#"{"rarity":"legendary","inGoal":true,"craftable":false,"hasSignature":true,"owned":[1,0,2],"locked":3}"#
+            r#"{"rarity":"legendary","inGoal":true,"craftable":false,"packQualities":[true,false,true],"owned":[1,0,2],"locked":3}"#
         );
         assert_eq!(
             serde_json::to_string(&rules).unwrap(),

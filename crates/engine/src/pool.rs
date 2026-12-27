@@ -9,18 +9,27 @@ use crate::types::{Card, EngineError, Protection, Quality, Rarity, Rules, invali
 
 /// The cards of one rarity in a pack, and which of them may drop.
 ///
-/// The lists below `all` are lazy: they also hold cards that were completed by
-/// another pack or a reroll, until a draw finds such a card and removes it.
-/// Collected copies never fall, so a removed card would never be eligible again.
+/// `incomplete`, `incomplete_in` and `unsigned` are lazy: they also hold cards that
+/// were completed by another pack or a reroll, until a draw finds such a card and
+/// removes it. Collected copies never fall, so a removed card would never be
+/// eligible again.
 #[derive(Clone, Debug)]
 pub(crate) struct CardPool {
     rarity: Rarity,
     all: Vec<u32>,
-    with_signature: Vec<u32>,
-    /// Cards with less than a playset collected. Also the cards that an extra
-    /// copy may be rerolled into. Only full protection removes cards from it.
+    /// By `Quality`: the cards that may drop in it.
+    coming_in: [Vec<u32>; 3],
+    /// Whether all cards come both as normal and as golden ones, as in most packs.
+    is_full: bool,
+    /// Cards with less than a playset collected, whatever qualities they come in.
+    /// Also the cards that an extra copy may be rerolled into. Only full
+    /// protection removes cards from it.
     pub(crate) incomplete: Vec<u32>,
-    /// Cards with less than a playset of normal and of golden copies.
+    /// For normal and for golden copies: whether `incomplete` may still have a card
+    /// that comes in this quality. Once it has none, it never has one again.
+    has_incomplete: [bool; 2],
+    /// For normal and for golden copies: the cards that come in this quality, with
+    /// less than a playset of such copies.
     incomplete_in: [Vec<u32>; 2],
     /// Cards whose signature copy was not collected.
     unsigned: Vec<u32>,
@@ -53,24 +62,31 @@ impl CardPool {
     }
 
     fn new(rarity: Rarity, all: Vec<u32>, cards: &[Card]) -> CardPool {
-        let has_signature = |card: &u32| cards[*card as usize].has_signature;
-        let with_signature: Vec<u32> = all.iter().copied().filter(has_signature).collect();
+        let coming_in = Quality::ALL.map(|quality| {
+            let mut numbers = all.clone();
+            numbers.retain(|&card| cards[card as usize].pack_qualities[quality as usize]);
+            numbers
+        });
+        let [normal, golden, signature] = coming_in.clone();
         CardPool {
             rarity,
+            is_full: normal == all && golden == all,
             incomplete: all.clone(),
-            incomplete_in: [all.clone(), all.clone()],
-            unsigned: with_signature.clone(),
+            has_incomplete: [true; 2],
+            incomplete_in: [normal, golden],
+            unsigned: signature,
             all,
-            with_signature,
+            coming_in,
         }
     }
 
     pub(crate) fn reset(&mut self) {
         self.incomplete.clone_from(&self.all);
-        for list in &mut self.incomplete_in {
-            list.clone_from(&self.all);
-        }
-        self.unsigned.clone_from(&self.with_signature);
+        self.has_incomplete = [true; 2];
+        let [normal, golden, signature] = &self.coming_in;
+        self.incomplete_in[0].clone_from(normal);
+        self.incomplete_in[1].clone_from(golden);
+        self.unsigned.clone_from(signature);
     }
 
     pub(crate) fn is_empty(&self) -> bool {
@@ -78,10 +94,7 @@ impl CardPool {
     }
 
     pub(crate) fn can_give(&self, quality: Quality) -> bool {
-        match quality {
-            Quality::Normal | Quality::Golden => !self.all.is_empty(),
-            Quality::Signature => !self.with_signature.is_empty(),
-        }
+        !self.coming_in[quality as usize].is_empty()
     }
 
     /// Copies in a playset of every card.
@@ -100,7 +113,8 @@ impl CardPool {
     /// `pack`. All cards of `pack` must be in the collection.
     ///
     /// The result is golden instead of signature if there is no signature card
-    /// left that the player has not collected.
+    /// left that the player has not collected. The pool must have a card for the
+    /// result, see `can_give`.
     #[inline]
     pub(crate) fn pick_card(
         &mut self,
@@ -141,24 +155,45 @@ impl CardPool {
             }
             Quality::Normal | Quality::Golden => quality,
         };
+        let all = if self.is_full {
+            // The two lists below are equal to it. A trial takes about 1% less time
+            // without the choice between them.
+            &self.all
+        } else {
+            match quality {
+                Quality::Normal => &self.coming_in[0],
+                Quality::Golden | Quality::Signature => &self.coming_in[1],
+            }
+        };
         let playset = self.rarity.max_copies();
         let eligible = match protection {
             Protection::All => {
                 let is_short = |card| c.collected(card) < playset;
                 let is_short_in = |card| c.collected_of(card, quality) < playset;
-                draw(&mut self.incomplete, rng, is_short, &fits).or_else(|| {
+                // Both qualities share this list, so a card that lacks this one stays
+                // in it. The cap needs no check: a card that is short of a playset has
+                // less than that in the pack too.
+                let comes = |card| c.drops_in(card, quality);
+                let has_incomplete = &mut self.has_incomplete[quality as usize];
+                let short = if *has_incomplete {
+                    draw(&mut self.incomplete, rng, is_short, comes)
+                } else {
+                    None
+                };
+                *has_incomplete = short.is_some();
+                short.or_else(|| {
                     let list = &mut self.incomplete_in[quality as usize];
                     draw(list, rng, is_short_in, &fits)
                 })
             }
             // Not a lazy list: a card that was dusted can drop again.
             Protection::Legendary if self.rarity == Rarity::Legendary => {
-                rng.pick(&self.all, |card| !c.is_owned(card) && fits(card))
+                rng.pick(all, |card| !c.is_owned(card) && fits(card))
             }
             Protection::Legendary | Protection::None => None,
         };
         eligible
-            .or_else(|| rng.pick(&self.all, fits))
+            .or_else(|| rng.pick(all, fits))
             .map(|card| (card, quality))
     }
 }
@@ -178,8 +213,11 @@ pub(crate) fn place_in_queue(
     c: &Collection,
     protection: Protection,
 ) -> usize {
+    if !card.pack_qualities[quality as usize] {
+        return NEVER;
+    }
     if quality == Quality::Signature {
-        let is_new = card.has_signature && c.collected_of(number, quality) == 0;
+        let is_new = c.collected_of(number, quality) == 0;
         return if is_new { 0 } else { NEVER };
     }
     let playset = card.rarity.max_copies();
@@ -217,7 +255,7 @@ fn draw(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_utils::{PROTECTIONS, assert_even, card, collection, protected};
+    use crate::test_utils::{PROTECTIONS, RULES, assert_even, card, collection, protected};
     use crate::types::DustMode;
     use Quality::{Golden, Normal, Signature};
     use Rarity::{Common, Legendary};
@@ -247,6 +285,28 @@ mod tests {
             counts[card as usize] += 1;
         }
         counts
+    }
+
+    #[test]
+    fn a_card_without_a_quality_stays_for_the_others() {
+        // Only card 0 is short of a playset, and it is never golden. Golden copies
+        // complete cards 1 to 3.
+        let mut cards = vec![card(Common, [2, 0, 0]); 5];
+        cards[0].owned = [0; 3];
+        cards[0].pack_qualities[Golden as usize] = false;
+        cards[4].owned = [0, 2, 0];
+        let c = collection(&cards, &RULES, DustMode::Off);
+        let mut pool = CardPool::new(Common, (0..5).collect(), &cards);
+        let mut rng = Rng::new(2);
+        let mut counts = [0; 5];
+        for _ in 0..30_000 {
+            let mut pick = |quality| pool.pick_card(quality, &[], &c, &RULES, &mut rng);
+            let (card, quality) = pick(Golden);
+            assert_eq!(quality, Golden);
+            counts[card as usize] += 1;
+            assert_eq!(pick(Normal), (0, Normal));
+        }
+        assert_even(&counts, &[false, true, true, true, false]);
     }
 
     #[test]

@@ -157,9 +157,9 @@ impl<'a> Market<'a> {
         let counts = |quality| {
             self.can_give(slot, card, quality, c) && c.gain(card, quality).goal_copies > 0
         };
-        if (counts(Quality::Normal) || counts(Quality::Golden))
-            && !self.may_wait_forever(slot, card, c)
-        {
+        let comes_again =
+            |quality| counts(quality) && !self.may_wait_forever(slot, card, quality, c);
+        if comes_again(Quality::Normal) || comes_again(Quality::Golden) {
             missing
         } else {
             // A signature copy drops only once.
@@ -184,20 +184,20 @@ impl<'a> Market<'a> {
         let card = &self.cards[number as usize];
         let averages = &self.kinds[self.slots[slot].kind].averages[card.rarity as usize];
         let [normal, golden, signature] = averages.map(|average| average > 0.0);
-        match quality {
+        let gives_quality = match quality {
             Quality::Normal => normal,
             // Golden copies come instead when no signature card is left.
             Quality::Golden => golden || signature,
-            Quality::Signature => {
-                signature && place_in_queue(number, card, quality, c, self.protection) != NEVER
-            }
-        }
+            Quality::Signature => signature,
+        };
+        gives_quality && place_in_queue(number, card, quality, c, self.protection) != NEVER
     }
 
     /// With legendary protection, a card that the player owns drops again only
-    /// when the player owns all the others too. This may never happen: the copies
-    /// of a card outside the goal can all be dusted at once.
-    fn may_wait_forever(&self, slot: usize, card: u32, c: &Collection) -> bool {
+    /// when the player owns all the others that come in this quality too. This may
+    /// never happen: the copies of a card outside the goal can all be dusted at
+    /// once.
+    fn may_wait_forever(&self, slot: usize, card: u32, quality: Quality, c: &Collection) -> bool {
         let is_legendary = |card: u32| self.cards[card as usize].rarity == Rarity::Legendary;
         if self.protection != Protection::Legendary || !is_legendary(card) {
             return false;
@@ -217,6 +217,11 @@ impl<'a> Market<'a> {
             !qualities.any(|quality| can_keep(slot, other, quality))
         };
         let mut others = self.slots[slot].cards.iter().copied();
-        may_be_owned && others.any(|other| is_legendary(other) && is_never_owned(other))
+        may_be_owned
+            && others.any(|other| {
+                is_legendary(other)
+                    && self.can_give(slot, other, quality, c)
+                    && is_never_owned(other)
+            })
     }
 }

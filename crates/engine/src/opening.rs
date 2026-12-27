@@ -48,10 +48,18 @@ impl Opener {
         }
         kinds.extend(pack.drops.iter().map(|drop| (drop.rarity, drop.quality)));
         for (rarity, quality) in kinds {
-            if !pools[rarity as usize].can_give(quality) {
-                return invalid(format!(
+            let pool = &pools[rarity as usize];
+            let is_lacking = |quality| {
+                invalid(format!(
                     "no card of the pack can be {rarity:?} and {quality:?}"
-                ));
+                ))
+            };
+            if !pool.can_give(quality) {
+                return is_lacking(quality);
+            }
+            // Golden cards come instead when no new signature card is left.
+            if quality == Quality::Signature && !pool.can_give(Quality::Golden) {
+                return is_lacking(Quality::Golden);
             }
         }
 
@@ -273,7 +281,9 @@ mod tests {
     #[test]
     fn averages_name_all_that_keeps_coming() {
         let mut cards = cards([5, 5, 5, 5]);
-        cards.iter_mut().for_each(|card| card.has_signature = true);
+        cards
+            .iter_mut()
+            .for_each(|card| card.pack_qualities = [true; 3]);
         let mut rng = Rng::new(20);
         let mut without_guarantee = 0;
         for round in 0..400 {
@@ -598,12 +608,9 @@ mod tests {
         for cap in [rules.playset_cap_in_pack, false] {
             // From the strictest rule to any card at all.
             for step in 0..5 {
+                let given = if step == 0 { Signature } else { plain };
                 let is_candidate = |card: u32| match step {
-                    0 => {
-                        quality == Signature
-                            && cards[card as usize].has_signature
-                            && c.collected_of(card, Signature) == 0
-                    }
+                    0 => quality == Signature && c.collected_of(card, Signature) == 0,
                     1 => all && c.collected(card) < playset,
                     2 => all && c.collected_of(card, plain) < playset,
                     3 => legendary_only && not_owned(card),
@@ -611,16 +618,17 @@ mod tests {
                 };
                 let found: Vec<_> = (0..cards.len() as u32)
                     .filter(|&card| cards[card as usize].rarity == rarity)
+                    .filter(|&card| cards[card as usize].pack_qualities[given as usize])
                     .filter(|&card| !cap || in_pack(card) < usize::from(playset))
                     .filter(|&card| is_candidate(card))
-                    .map(|card| (card, if step == 0 { Signature } else { plain }))
+                    .map(|card| (card, given))
                     .collect();
                 if !found.is_empty() {
                     return found;
                 }
             }
         }
-        unreachable!("the pack has cards of every rarity")
+        unreachable!("the pack has cards for everything that it asks for")
     }
 
     #[test]
@@ -635,11 +643,22 @@ mod tests {
             let mut cards = cards([4, 3, 2, 4]);
             for card in &mut cards {
                 card.in_goal = rng.below(2) == 0;
-                card.has_signature &= rng.below(4) > 0;
+                card.pack_qualities = [0; 3].map(|_| rng.below(3) > 0);
                 card.owned = [0; 3].map(|_| rng.below(4).saturating_sub(1) as u8);
                 card.locked = rng.below(2) as u8;
             }
-            cards[12].has_signature = true;
+            // A card for each kind that the packs below ask for.
+            for (card, quality) in [
+                (0, Normal),
+                (1, Golden),
+                (4, Normal),
+                (7, Golden),
+                (9, Normal),
+                (10, Golden),
+                (12, Signature),
+            ] {
+                cards[card].pack_qualities[quality as usize] = true;
+            }
             // Two kinds of packs with the same cards take turns, so each opener
             // meets cards that the other one has completed.
             let new_opener = |quality| {
@@ -732,8 +751,8 @@ mod tests {
     fn all_signatures_owned_gives_golden() {
         // Only the first three legendary cards have a signature version.
         let mut cards = cards([20, 0, 0, 5]);
-        cards[23].has_signature = false;
-        cards[24].has_signature = false;
+        cards[23].pack_qualities[Signature as usize] = false;
+        cards[24].pack_qualities[Signature as usize] = false;
         let drops = vec![drop(Legendary, Signature, 0.151, 14)];
         let pack = pack_of(&cards, drops, Golden, 0.0);
         let mut opener = opener(&pack, &cards);
@@ -764,12 +783,73 @@ mod tests {
     }
 
     #[test]
+    fn golden_drop_skips_cards_without_golden() {
+        // From nothing to a playset of both qualities, for each step of the choice.
+        for owned in [[0; 3], [2, 0, 0], [2, 2, 0]] {
+            for rarity in [Common, Legendary] {
+                let mut cards = vec![card(rarity, owned); 6];
+                for i in [1, 4] {
+                    cards[i].pack_qualities[Golden as usize] = false;
+                }
+                cards.push(card(Common, [0; 3]));
+                for (quality, expected) in [
+                    (Golden, [true, false, true, true, false, true]),
+                    (Normal, [true; 6]),
+                ] {
+                    let pack = match rarity {
+                        Common => commons_only(&cards[..6], quality),
+                        _ => legendary_first(&cards, quality),
+                    };
+                    for protection in PROTECTIONS {
+                        let counts = first_cards(&pack, &cards, &protected(protection));
+                        assert_even(&counts[..6], &expected);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn signature_only_card_comes_only_as_signature() {
+        let mut cards = cards([5, 4, 3, 5]);
+        let signature_only = [12, 14];
+        for card in signature_only {
+            cards[card].pack_qualities = [false, false, true];
+        }
+        let drops = vec![
+            drop(Legendary, Signature, 0.4, 5),
+            drop(Legendary, Golden, 0.4, 5),
+            drop(Legendary, Normal, 0.4, 5),
+        ];
+        let mut opener = opener(&pack_of(&cards, drops, Normal, 0.2), &cards);
+        for protection in PROTECTIONS {
+            let rules = Rules {
+                reroll: true,
+                ..protected(protection)
+            };
+            for seed in 0..50 {
+                opener.reset();
+                let mut c = collection(&cards, &rules, DustMode::Off);
+                let mut rng = Rng::new(seed);
+                let packs = [(); 100].map(|_| opener.open(&mut c, &rules, &mut rng));
+                for card in signature_only.map(|card| card as u32) {
+                    let drops = packs.iter().flatten().filter(|drop| drop.0 == card);
+                    assert_eq!(drops.collect::<Vec<_>>(), [&(card, Signature)]);
+                    // No reroll gave one more.
+                    let collected = Quality::ALL.map(|q| c.collected_of(card, q));
+                    assert_eq!(collected, [0, 0, 1]);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn signature_drops_for_an_owned_card() {
         // Among cards with a signature version, the first two have no such copy.
         let mut cards: Vec<Card> = [[1, 1, 0], [0; 3], [0, 0, 1], [0; 3]]
             .map(|owned| card(Legendary, owned))
             .into();
-        cards[3].has_signature = false;
+        cards[3].pack_qualities[Signature as usize] = false;
         cards.push(card(Common, [0; 3]));
         let pack = legendary_first(&cards, Signature);
         for protection in PROTECTIONS {
@@ -930,7 +1010,7 @@ mod tests {
     #[test]
     fn rejects_bad_packs() {
         let mut cards = cards([3, 2, 2, 2]);
-        cards[8].has_signature = false;
+        cards[8].pack_qualities[Signature as usize] = false;
         let good = FixedPack {
             cards: vec![0, 1, 2, 3, 4, 5, 6, 7, 8],
             ..normal_pack(&cards)
@@ -1016,11 +1096,42 @@ mod tests {
     }
 
     #[test]
+    fn every_kind_needs_a_card_in_its_quality() {
+        // One card of each rarity, so each quality it lacks leaves a kind without
+        // cards. The normal pack asks for all but these.
+        let all = cards([1; 4]);
+        let not_asked = [(Common, Signature), (Rare, Signature), (Epic, Signature)];
+        for rarity in Rarity::ALL {
+            for quality in Quality::ALL {
+                let mut cards = all.clone();
+                cards[rarity as usize].pack_qualities[quality as usize] = false;
+                match Opener::new(&normal_pack(&cards), &cards, 0) {
+                    Ok(_) => assert!(not_asked.contains(&(rarity, quality))),
+                    Err(EngineError::InvalidRequest(message)) => {
+                        let expected =
+                            format!("no card of the pack can be {rarity:?} and {quality:?}");
+                        assert!(message.contains(&expected), "{message}");
+                    }
+                    Err(other) => panic!("{other:?}"),
+                }
+            }
+        }
+
+        // When all signature cards are collected, golden ones come.
+        let mut cards = all;
+        cards[3].pack_qualities[Golden as usize] = false;
+        for (quality, is_accepted) in [(Normal, true), (Signature, false)] {
+            let pack = legendary_first(&cards, quality);
+            assert_eq!(Opener::new(&pack, &cards, 0).is_ok(), is_accepted);
+        }
+    }
+
+    #[test]
     fn a_signature_filler_needs_signature_commons_and_rares() {
         for (common, rare) in [(false, false), (true, false), (false, true), (true, true)] {
             let mut cards = cards([2, 1, 0, 0]);
-            cards[0].has_signature = common;
-            cards[2].has_signature = rare;
+            cards[0].pack_qualities[Signature as usize] = common;
+            cards[2].pack_qualities[Signature as usize] = rare;
             let pack = pack_of(&cards, vec![], Signature, 0.0);
             assert_eq!(Opener::new(&pack, &cards, 0).is_ok(), common && rare);
         }

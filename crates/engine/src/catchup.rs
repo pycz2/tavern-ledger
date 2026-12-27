@@ -74,8 +74,8 @@ impl CatchUpOpener {
             let name = format!("slot {i}");
             let pools = CardPool::by_rarity(&name, numbers, cards, &mut listed)?;
             for &rarity in &needed {
-                if pools[rarity as usize].is_empty() {
-                    return invalid(format!("{name} has no card that is {rarity:?}"));
+                if !pools[rarity as usize].can_give(Quality::Normal) {
+                    return invalid(format!("{name} has no normal card that is {rarity:?}"));
                 }
             }
             slots.push(pools);
@@ -915,6 +915,31 @@ mod tests {
             assert_eq!(series(&with), first, "{protection:?}");
             // No quality is lower than normal, so there is nothing to reroll.
             assert_eq!(series(&without), first, "{protection:?}");
+        }
+    }
+
+    #[test]
+    fn every_slot_needs_normal_cards() {
+        // One card of each rarity in each slot.
+        let all = sets(3, [1; 4]);
+        for i in 0..all.len() {
+            for quality in Quality::ALL {
+                let mut cards = all.clone();
+                cards[i].pack_qualities[quality as usize] = false;
+                match CatchUpOpener::new(&three_sets(&cards), &cards, 0) {
+                    Ok(_) => assert_ne!(quality, Normal),
+                    Err(EngineError::InvalidRequest(message)) => {
+                        assert_eq!(quality, Normal);
+                        let expected = format!(
+                            "slot {} has no normal card that is {:?}",
+                            i / 4,
+                            cards[i].rarity
+                        );
+                        assert!(message.contains(&expected), "{message}");
+                    }
+                    Err(other) => panic!("{other:?}"),
+                }
+            }
         }
     }
 

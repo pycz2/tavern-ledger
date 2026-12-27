@@ -397,7 +397,7 @@ mod tests {
                     rarity,
                     in_goal: rng.below(3) > 0,
                     craftable: true,
-                    has_signature: rng.below(2) == 0,
+                    pack_qualities: [4, 4, 2].map(|one_in| rng.below(one_in) > 0),
                     owned,
                     locked: rng.below(6).saturating_sub(4) as u8,
                 }

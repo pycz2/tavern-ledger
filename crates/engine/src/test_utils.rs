@@ -28,7 +28,7 @@ pub fn card(rarity: Rarity, owned: [u8; 3]) -> Card {
         rarity,
         in_goal: true,
         craftable: true,
-        has_signature: rarity == Rarity::Legendary,
+        pack_qualities: [true, true, rarity == Rarity::Legendary],
         owned,
         locked: 0,
     }
@@ -131,13 +131,15 @@ pub fn random_request(rng: &mut Rng) -> Request {
     let mut cards = Vec::new();
     let mut by_rarity = [const { Vec::new() }; 4];
     for rarity in Rarity::ALL {
-        for _ in 0..2 + rng.below(5) {
+        for i in 0..2 + rng.below(5) {
             by_rarity[rarity as usize].push(cards.len() as u32);
+            // Each slot of a Catch-Up pack needs a card that comes as a normal one.
+            let is_normal = i < 2 || rng.below(4) > 0;
             cards.push(Card {
                 rarity,
                 in_goal: rng.below(3) > 0,
                 craftable: rng.below(3) > 0,
-                has_signature: rng.below(3) > 0,
+                pack_qualities: [is_normal, rng.below(4) > 0, rng.below(3) > 0],
                 owned: [0; 3].map(|_| rng.below(5).saturating_sub(2) as u8),
                 locked: rng.below(6).saturating_sub(4) as u8,
             });
@@ -184,29 +186,42 @@ pub fn random_request(rng: &mut Rng) -> Request {
 
 /// Some of the cards, at least one of each rarity, with random odds.
 fn random_pack(cards: &[Card], by_rarity: &[Vec<u32>; 4], rng: &mut Rng) -> FixedPack {
-    let mut listed = Vec::new();
+    let gives = |numbers: &[u32], quality: Quality| {
+        let mut cards = numbers.iter().map(|&card| &cards[card as usize]);
+        cards.any(|card| card.pack_qualities[quality as usize])
+    };
+    let (lists, fillers) = loop {
+        let lists = by_rarity.clone().map(|mut numbers| {
+            rng.shuffle(&mut numbers);
+            numbers.truncate(1 + rng.below(numbers.len() as u32) as usize);
+            numbers
+        });
+        let mut fillers = vec![Quality::Normal, Quality::Golden];
+        fillers.retain(|&filler| lists[..2].iter().all(|numbers| gives(numbers, filler)));
+        if !fillers.is_empty() {
+            break (lists, fillers);
+        }
+    };
+
     let mut drops = Vec::new();
     let one_in = 1 + rng.below(8);
     // All rows together must be too much for a pack.
     let max_gap = (one_in == 1).then_some(2);
     for rarity in Rarity::ALL.into_iter().rev() {
-        let mut numbers = by_rarity[rarity as usize].clone();
-        rng.shuffle(&mut numbers);
-        numbers.truncate(1 + rng.below(numbers.len() as u32) as usize);
-        let has_signature = numbers
-            .iter()
-            .any(|&card| cards[card as usize].has_signature);
+        let numbers = &lists[rarity as usize];
         for quality in Quality::ALL {
-            if (quality != Quality::Signature || has_signature) && rng.below(one_in) == 0 {
+            // Golden cards come instead when no signature card is left.
+            let is_possible = gives(numbers, quality)
+                && (quality != Quality::Signature || gives(numbers, Quality::Golden));
+            if is_possible && rng.below(one_in) == 0 {
                 drops.push(random_drop(rarity, quality, max_gap, rng));
             }
         }
-        listed.extend(numbers);
     }
     FixedPack {
-        cards: listed,
+        cards: lists.concat(),
         drops,
-        filler: [Quality::Normal, Quality::Golden][rng.below(2) as usize],
+        filler: fillers[rng.below(fillers.len() as u32) as usize],
         rare_share: random_rare_share(rng),
     }
 }
