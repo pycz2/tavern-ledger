@@ -3,7 +3,7 @@
 import { availableParallelism } from 'node:os';
 import { parseArgs } from 'node:util';
 
-import type { Settings } from '../../src/model/buildRequest.ts';
+import { MOST_EXTRA_PACKS, type Settings } from '../../src/model/buildRequest.ts';
 import type { Data, PackType } from '../../src/model/types.ts';
 import {
   classNames, currencyNames, dustNames, packName, packTypeNames, qualityNames, rarityNames, setNames,
@@ -23,9 +23,8 @@ export class OptionError extends Error {
   override name = 'OptionError';
 }
 
-/** The engine takes no more trials at once, and no more free packs of a kind. */
+/** The engine takes no more trials at once. */
 const MOST_TRIALS = 1_000_000n;
-const MOST_GIFTS = 100_000n;
 const MOST_THREADS = 256n;
 const MOST_SEED = 2n ** 64n - 1n;
 
@@ -149,13 +148,13 @@ function extraPacks(text: string, data: Data): Settings['extraPacks'] {
     if (count === undefined || rest.length > 0) {
       throw new OptionError(`--extra: нужно писать «пак=число», например be=10, а не «${part}».`);
     }
-    return { id: oneOf('--extra', id, names), count: Number(wholeNumber('--extra', count, 1n, MOST_GIFTS)) };
+    return { id: oneOf('--extra', id, names), count: Number(wholeNumber('--extra', count, 1n, BigInt(MOST_EXTRA_PACKS))) };
   });
   // The list can name a pack several times, and the engine takes them together.
   for (const [id, same] of Map.groupBy(packs, ({ id }) => id)) {
     const sum = same.reduce((sum, { count }) => sum + count, 0);
-    if (sum > MOST_GIFTS) {
-      const [total, most] = [sum, MOST_GIFTS].map((number) => number.toLocaleString('ru-RU'));
+    if (sum > MOST_EXTRA_PACKS) {
+      const [total, most] = [sum, MOST_EXTRA_PACKS].map((number) => number.toLocaleString('ru-RU'));
       throw new OptionError(`--extra: паков ${id} в сумме ${total}, а можно не больше ${most}.`);
     }
   }

@@ -1,6 +1,6 @@
 // Questions about the game data. The website uses this file too, so it reads no files.
 
-import type { CardSpan, Data, Pack, Price, PriceItem, RuleSet, SetInfo } from './types.ts';
+import type { CardSpan, Data, Pack, PackType, Price, PriceItem, Rarity, RuleSet, SetInfo } from './types.ts';
 
 /** A list of cards and a day for all other questions. */
 export interface Moment {
@@ -8,6 +8,22 @@ export interface Moment {
   version: number;
   /** YYYY-MM-DD. */
   date: string;
+}
+
+/** From the simplest to the most valuable. */
+export const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'legendary'];
+
+/** All classes, `NEUTRAL` too, in the order of their codes. The files with the names have the same order. */
+export function classesOf(data: Pick<Data, 'cards'>): string[] {
+  return [...new Set(data.cards.flatMap(({ classes }) => classes))].sort();
+}
+
+export function packTypesOf(data: Pick<Data, 'packs'>): PackType[] {
+  return [...new Set(data.packs.map(({ type }) => type))];
+}
+
+export function currenciesOf(data: Pick<Data, 'prices'>): string[] {
+  return [...new Set(data.prices.map(({ currency }) => currency))];
 }
 
 /** Later than every day in the data, so that only records without an end last until then. */
@@ -62,6 +78,15 @@ export function isSold(pack: Pick<Pack, 'sold'>, date: string, currency?: string
 }
 
 /**
+ * Packs of a type that the player can choose to buy on a day. The shop never sold some types on their own. These can
+ * be chosen too, as soon as such packs exist.
+ */
+export function packsToBuy(data: Pick<Data, 'packs'>, type: PackType, date: string): Pack[] {
+  const isSoldType = data.packs.some((pack) => pack.type === type && pack.sold.length > 0);
+  return packsAt(data, date).filter((pack) => pack.type === type && (!isSoldType || isSold(pack, date)));
+}
+
+/**
  * What an item cost on a day. Null if it was not on sale in this currency. If it was, but the price
  * is not known, `bundles` is null.
  *
@@ -75,6 +100,11 @@ export function priceAt(data: Pick<Data, 'prices'>, item: PriceItem, currency: s
 /** True if an item was on sale on a day in any currency, even if the price is not known. */
 export function isOnSale(data: Pick<Data, 'prices'>, item: PriceItem, date: string): boolean {
   return data.prices.some((price) => isSame(price.item, item) && includes(price, date));
+}
+
+/** True if the shop sold anything at all for a currency on a day, even if the price is not known. */
+export function isCurrencyUsed(data: Pick<Data, 'prices'>, currency: string, date: string): boolean {
+  return data.prices.some((price) => price.currency === currency && includes(price, date));
 }
 
 function isSame(a: PriceItem, b: PriceItem): boolean {

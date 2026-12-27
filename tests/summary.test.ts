@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { Batch } from '../src/model/engine.ts';
-import { summarize } from '../src/model/summary.ts';
+import { sharedBins, summarize } from '../src/model/summary.ts';
 
 /** One kind of packs and no currency. */
 function batch(packs: number[]): Batch {
@@ -98,4 +98,46 @@ test('histogram_of_few_values', () => {
 
 test('no_trials_are_a_mistake', () => {
   assert.throws(() => summarize([], 0.9), /no trials/);
+});
+
+test('shared_bins_align', () => {
+  const [first, second] = [mixed(100), mixed(100).map((number) => number + 50)];
+  const { from, step, rows } = sharedBins([first, second]);
+  assert.deepEqual([from, step], [0, 5]);
+  assert.deepEqual(rows.map(({ length }) => length), [31, 31]);
+  for (const row of rows) near(row.reduce((sum, share) => sum + share, 0), 1);
+  // The bins from 0 to 5, from 50 to 55, from 100 to 105 and from 150 to 155.
+  const shares = (row: number[]) => [0, 10, 20, 30].map((bin) => row[bin]);
+  assert.deepEqual(rows.map(shares), [[0.04, 0.05, 0.01, 0], [0, 0.04, 0.05, 0.01]]);
+});
+
+test('shared_bins_of_one_value', () => {
+  assert.deepEqual(sharedBins([[0, 0], [0, 0]]), { from: 0, step: 1, rows: [[1], [1]] });
+});
+
+test('shared_bins_of_rows_that_differ', () => {
+  // Rows of different length, and a row far away from the other one.
+  assert.deepEqual(sharedBins([[1], [3, 4, 3, 3]]), { from: 1, step: 1, rows: [[1, 0, 0, 0], [0, 0, 0.75, 0.25]] });
+  // With one row these are the bins of the summary.
+  const packs = mixed(6789).map((number) => number + 12_345);
+  const { histogram } = summarize([batch(packs)], 0.9);
+  const { from, step, rows } = sharedBins([packs]);
+  assert.deepEqual(rows[0].map((share, i) => ({ from: from + i * step, to: from + (i + 1) * step, share })), histogram);
+});
+
+test('shared_bins_are_not_too_many', () => {
+  const values = mixed(1000);
+  const steps = [2000, 50, 20, 10, 3, 1].map((most) => {
+    const { step, rows } = sharedBins([values], most);
+    assert.ok(rows[0].length <= most, `${rows[0].length} bins of ${most}`);
+    return step;
+  });
+  assert.deepEqual(steps, [1, 50, 100, 200, 500, 2000]);
+  // A chart without any width.
+  assert.equal(sharedBins([values], 0).rows[0].length, 1);
+});
+
+test('shared_bins_need_trials', () => {
+  assert.throws(() => sharedBins([]), /no trials/);
+  assert.throws(() => sharedBins([[1], []]), /no trials/);
 });

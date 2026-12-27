@@ -1,0 +1,13 @@
+// Who runs the engine: threads of Node for the command line, web workers for the site.
+
+import type { Batch, EngineError, EngineRequest } from './engine.ts';
+
+export interface EngineRunner {
+  /**
+   * The batches in the order of their trials: together they are the answer of one long series from `seed`.
+   *
+   * When `signal` is aborted, the promise is rejected at once with the reason of the signal, an `AbortError` if
+   * nobody gave another one. The parts that wait for a thread never start, and the runner stays ready for more runs.
+   */
+  run(request: EngineRequest, trials: number, seed: bigint, signal?: AbortSignal): Promise<Batch[] | EngineError>;
+}

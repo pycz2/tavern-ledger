@@ -2,10 +2,10 @@
 
 import { fileURLToPath } from 'node:url';
 
+import { runGoal, waysOut, withoutWholeSets } from '../src/model/alternatives.ts';
 import { buildRequest } from '../src/model/buildRequest.ts';
 import { summarize } from '../src/model/summary.ts';
 import { cardsOutOfReach } from '../src/model/unreachable.ts';
-import { runGoal, waysOut, withoutWholeSets } from './calc/alternatives.ts';
 import { help, OptionError, type Options, parseOptions } from './calc/options.ts';
 import {
   count, describeAnswer, describeEstimates, describeMissingPacks, describeSettings, describeUnreachable, heading,
@@ -56,7 +56,8 @@ async function calculate(options: Options) {
     }
     // For a part of the cards packs alone can be cheaper than whole sets.
     const isPartial = settings.goal.percent < 100 && built.fixed.length > 0;
-    const packsOnly = isPartial ? await withoutWholeSets(data, engine, options, when) : undefined;
+    const other = isPartial ? await withoutWholeSets(data, engine, settings, when, trials, seed) : undefined;
+    const packsOnly = other && { built: other.built, summary: summarize(other.batches, confidence / 100) };
     const summary = summarize(answer, confidence / 100);
     console.log(describeAnswer(data, settings, when, { built, summary }, confidence, packsOnly));
   }

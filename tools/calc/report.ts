@@ -1,11 +1,11 @@
 // The answer as text for people.
 
+import type { WaysOut } from '../../src/model/alternatives.ts';
 import { type Built, missingPrice, type NoPrice, type Settings } from '../../src/model/buildRequest.ts';
-import { cardsAt, momentOf, packsAt, priceAt } from '../../src/model/data.ts';
+import { cardsAt, isCurrencyUsed, momentOf, packsAt } from '../../src/model/data.ts';
 import { estimateSource } from '../../src/model/estimates.ts';
 import type { Summary } from '../../src/model/summary.ts';
 import type { Data, PackType, RuleSet } from '../../src/model/types.ts';
-import type { Answer, WaysOut } from './alternatives.ts';
 import {
   classNames, currencyNames, dropTableNames, dustNames, packName, packTypeNames, qualityNames, rarityNames, setNames,
 } from './names.ts';
@@ -15,6 +15,12 @@ type When = 'then' | 'now';
 type WholeSet = Built['fixed'][number]['what'];
 
 const wholeSetNames: Record<WholeSet, string> = { adventure: 'приключение', 'mini-set': 'мини-набор' };
+
+/** A goal that can be reached. */
+interface Answer {
+  built: Built;
+  summary: Summary;
+}
 
 type Reasons = Record<NoPrice, string>;
 
@@ -156,8 +162,7 @@ function packsAndPrices(data: Data, s: Settings, when: When, { built, summary }:
 
 /** Whether the shop sold anything at all for a currency. */
 function isUsed(data: Data, s: Settings, when: When, currency: string): boolean {
-  const { date } = momentOf(data, s.version, when)!;
-  return data.prices.some(({ item }) => priceAt(data, item, currency, date) !== null);
+  return isCurrencyUsed(data, currency, momentOf(data, s.version, when)!.date);
 }
 
 function purchases(data: Data, s: Settings, when: When, { fixed }: Built): string[] {

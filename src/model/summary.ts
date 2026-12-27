@@ -23,7 +23,7 @@ export interface Summary {
 /** Half of the width of a 95% interval, in standard deviations. */
 const Z = 1.96;
 
-/** With the steps 1, 2, 5, 10 and so on this gives from 20 to 50 bins, or fewer if the values are few. */
+/** With the steps of `sharedBins` this gives from 20 to 50 bins, or fewer if the values are few. */
 const MOST_BINS = 50;
 
 /** Takes the batches of one request, which can have different numbers of trials. `confidence` is from 0 to 1. */
@@ -55,20 +55,41 @@ export function summarize(batches: Batch[], confidence: number): Summary {
   };
 }
 
-function histogram(sorted: number[]): Summary['histogram'] {
-  const [least, most] = [sorted[0], sorted.at(-1)!];
+function histogram(packs: number[]): Summary['histogram'] {
+  const { from, step, rows: [shares] } = sharedBins([packs]);
+  return shares.map((share, i) => ({ from: from + i * step, to: from + (i + 1) * step, share }));
+}
+
+/**
+ * Puts several samples in the same bins, so that a chart can show them one under another. Bin `i` starts at
+ * `from + i * step`. The step is 1, 2, 5, 10 and so on: the smallest one that gives at most `mostBins` bins. Each row
+ * has a share of its sample for every bin, and the shares of a row add up to 1.
+ */
+export function sharedBins(
+  series: number[][], mostBins = MOST_BINS,
+): { from: number; step: number; rows: number[][] } {
+  if (series.length === 0 || series.some((values) => values.length === 0)) throw new RangeError('no trials to show');
+  let [least, most] = [Infinity, -Infinity];
+  for (const values of series) {
+    for (const value of values) {
+      least = Math.min(least, value);
+      most = Math.max(most, value);
+    }
+  }
+
+  // A chart that has no width yet asks for 0 bins, and there is no such step.
+  const limit = Math.max(mostBins, 1);
   const bins = (step: number) => Math.floor(most / step) - Math.floor(least / step) + 1;
   let step = 1;
-  for (let power = 1; bins(step) > MOST_BINS; power *= 10) {
-    step = [2 * power, 5 * power, 10 * power].find((step) => bins(step) <= MOST_BINS) ?? 10 * power;
+  for (let power = 1; bins(step) > limit; power *= 10) {
+    step = [2 * power, 5 * power, 10 * power].find((step) => bins(step) <= limit) ?? 10 * power;
   }
 
   const first = Math.floor(least / step);
-  const counts: number[] = new Array(bins(step)).fill(0);
-  for (const value of sorted) counts[Math.floor(value / step) - first]++;
-  return counts.map((count, i) => ({
-    from: (first + i) * step,
-    to: (first + i + 1) * step,
-    share: count / sorted.length,
-  }));
+  const rows = series.map((values) => {
+    const counts: number[] = new Array(bins(step)).fill(0);
+    for (const value of values) counts[Math.floor(value / step) - first]++;
+    return counts.map((count) => count / values.length);
+  });
+  return { from: first * step, step, rows };
 }

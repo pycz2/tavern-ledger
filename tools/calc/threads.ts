@@ -4,16 +4,15 @@ import { existsSync } from 'node:fs';
 import { Worker } from 'node:worker_threads';
 
 import type { Batch, EngineError, EngineRequest } from '../../src/model/engine.ts';
+import type { EngineRunner } from '../../src/model/runner.ts';
 import { splitTrials } from '../../src/model/trials.ts';
 import type { Task } from '../worker.ts';
 
 /** So many parts for each thread, so that a slow thread does not keep the others waiting. */
 const PARTS_PER_THREAD = 4;
 
-interface Job {
+interface Job extends PromiseWithResolvers<string> {
   task: Task;
-  resolve: (answer: string) => void;
-  reject: (reason: unknown) => void;
 }
 
 /** False before `npm run build:wasm`. */
@@ -21,10 +20,10 @@ export function isEngineBuilt(): boolean {
   return existsSync(new URL('../../crates/engine-wasm/pkg/engine_wasm.js', import.meta.url));
 }
 
-export class EngineThreads {
+export class EngineThreads implements EngineRunner {
   readonly #threads: Worker[];
   readonly #idle: Worker[];
-  readonly #waiting: Job[] = [];
+  #waiting: Job[] = [];
 
   constructor(count: number) {
     if (!isEngineBuilt()) throw new Error('there is no WebAssembly package, run `npm run build:wasm` first');
@@ -35,12 +34,14 @@ export class EngineThreads {
     this.#idle = [...this.#threads];
   }
 
-  /** The batches in the order of their trials: together they are the answer of one long series. */
-  async run(request: EngineRequest, trials: number, seed: bigint): Promise<Batch[] | EngineError> {
+  async run(
+    request: EngineRequest, trials: number, seed: bigint, signal?: AbortSignal,
+  ): Promise<Batch[] | EngineError> {
+    signal?.throwIfAborted();
     const text = JSON.stringify(request);
-    const parts = splitTrials(trials, seed, this.#threads.length * PARTS_PER_THREAD)
-      .map((part) => this.#do({ request: text, ...part }));
-    const answers: (Batch | { error: EngineError })[] = (await Promise.all(parts)).map((part) => JSON.parse(part));
+    const jobs = splitTrials(trials, seed, this.#threads.length * PARTS_PER_THREAD)
+      .map((part): Job => ({ task: { request: text, ...part }, ...Promise.withResolvers<string>() }));
+    const answers: (Batch | { error: EngineError })[] = (await this.#do(jobs, signal)).map((part) => JSON.parse(part));
     // The first failed trial decides, as in one long series.
     const batches: Batch[] = [];
     for (const answer of answers) {
@@ -54,11 +55,20 @@ export class EngineThreads {
     await Promise.all(this.#threads.map((thread) => thread.terminate()));
   }
 
-  #do(task: Task): Promise<string> {
-    return new Promise((resolve, reject) => {
-      this.#waiting.push({ task, resolve, reject });
-      this.#start();
-    });
+  async #do(jobs: Job[], signal?: AbortSignal): Promise<string[]> {
+    // A thread cannot stop in the middle of a part. It finishes the part, and nobody takes the answer.
+    const cancel = () => {
+      this.#waiting = this.#waiting.filter((job) => !jobs.includes(job));
+      for (const { reject } of jobs) reject(signal!.reason);
+    };
+    signal?.addEventListener('abort', cancel);
+    this.#waiting.push(...jobs);
+    this.#start();
+    try {
+      return await Promise.all(jobs.map(({ promise }) => promise));
+    } finally {
+      signal?.removeEventListener('abort', cancel);
+    }
   }
 
   #start() {

@@ -1,23 +1,16 @@
 // The same goal with other settings: what the player could do instead.
 
-import { type Built, buildRequest, type Settings } from '../../src/model/buildRequest.ts';
-import type { Batch, EngineError } from '../../src/model/engine.ts';
-import { summarize, type Summary } from '../../src/model/summary.ts';
-import type { Data, PackType } from '../../src/model/types.ts';
-import { cardsOutOfReach } from '../../src/model/unreachable.ts';
-import type { Options } from './options.ts';
-import type { EngineThreads } from './threads.ts';
+import { type Built, buildRequest, type Settings } from './buildRequest.ts';
+import { packTypesOf } from './data.ts';
+import type { Batch, EngineError } from './engine.ts';
+import type { EngineRunner } from './runner.ts';
+import type { Data, PackType } from './types.ts';
+import { cardsOutOfReach } from './unreachable.ts';
 
 type When = 'then' | 'now';
 
 /** So many trials are enough to see whether a goal can be reached. */
 const FEW_TRIALS = 20;
-
-/** A goal that can be reached. */
-export interface Answer {
-  built: Built;
-  summary: Summary;
-}
 
 /** What helps with a goal that cannot be reached. */
 export interface WaysOut {
@@ -29,11 +22,11 @@ export interface WaysOut {
   packsForMissing: PackType[];
 }
 
-/** Runs a goal. The options are checked before, so a request that the engine rejects is a mistake in the program. */
+/** Runs a goal. The settings are checked before, so a request that the engine rejects is a mistake in the program. */
 export async function runGoal(
-  engine: EngineThreads, { request }: Built, trials: number, seed: bigint,
+  engine: EngineRunner, { request }: Built, trials: number, seed: bigint, signal?: AbortSignal,
 ): Promise<Batch[] | Extract<EngineError, { kind: 'unreachable' }>> {
-  const answer = await engine.run(request, trials, seed);
+  const answer = await engine.run(request, trials, seed, signal);
   if ('kind' in answer && answer.kind === 'invalid-request') {
     throw new Error(`the engine rejects the request: ${answer.details}`);
   }
@@ -42,25 +35,25 @@ export async function runGoal(
 
 /** The goal with packs and dust only. Null if it cannot be reached. */
 export async function withoutWholeSets(
-  data: Data, engine: EngineThreads, { settings, trials, seed, confidence }: Options, when: When,
-): Promise<Answer | null> {
+  data: Data, engine: EngineRunner, settings: Settings, when: When, trials: number, seed: bigint, signal?: AbortSignal,
+): Promise<{ built: Built; batches: Batch[] } | null> {
   const built = buildRequest(data, { ...settings, buyAdventures: false, buyMiniSets: false }, when);
   if ('kind' in built) return null;
-  const answer = await runGoal(engine, built, trials, seed);
-  return 'kind' in answer ? null : { built, summary: summarize(answer, confidence / 100) };
+  const answer = await runGoal(engine, built, trials, seed, signal);
+  return 'kind' in answer ? null : { built, batches: answer };
 }
 
 /** `missing` are the cards that the player cannot get with these settings, see `cardsOutOfReach`. */
 export async function waysOut(
-  data: Data, engine: EngineThreads, settings: Settings, when: When, missing: number[],
+  data: Data, engine: EngineRunner, settings: Settings, when: When, missing: number[], signal?: AbortSignal,
 ): Promise<WaysOut> {
   const attempt = async (changes: Partial<Settings>) => {
     const built = buildRequest(data, { ...settings, ...changes }, when);
     if ('kind' in built) return null;
-    const isReached = !('kind' in await runGoal(engine, built, FEW_TRIALS, 1n));
+    const isReached = !('kind' in await runGoal(engine, built, FEW_TRIALS, 1n, signal));
     return { isReached, outOfReach: new Set(cardsOutOfReach(built)) };
   };
-  const otherTypes = [...new Set(data.packs.map(({ type }) => type))].filter((type) => type !== settings.mainPack);
+  const otherTypes = packTypesOf(data).filter((type) => type !== settings.mainPack);
   const [withDust, ...others] = await Promise.all([
     settings.dust === 'off' ? attempt({ dust: 'extras' }) : null,
     ...otherTypes.map((mainPack) => attempt({ mainPack, packClass: null })),

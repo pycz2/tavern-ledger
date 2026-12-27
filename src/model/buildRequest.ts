@@ -1,7 +1,7 @@
 // Turns the settings of the player into a request for the engine, which knows no names and no dates.
 
 import {
-  cardsAt, coreCopiesAt, isInStandard, isOnSale, isSold, type Moment, momentOf, packsAt, priceAt, rulesAt,
+  cardsAt, coreCopiesAt, isInStandard, isOnSale, isSold, type Moment, momentOf, packsAt, packsToBuy, priceAt, rulesAt,
 } from './data.ts';
 import type { Bundle, DustMode, EngineCard, EngineRequest, PackContent } from './engine.ts';
 import { estimateKey } from './estimates.ts';
@@ -14,6 +14,9 @@ export interface Collection {
   cards: Record<number, [number, number, number, number]>;
   dust: number;
 }
+
+/** The engine takes no more free packs of one kind. */
+export const MOST_EXTRA_PACKS = 100_000;
 
 export interface Settings {
   /** `Version.id`. */
@@ -31,7 +34,7 @@ export interface Settings {
   mainPack: PackType;
   /** Only for the type `class`. Null means the packs of all classes. */
   packClass: string | null;
-  /** Packs that the player already has, by `Pack.id`. */
+  /** Packs that the player already has, by `Pack.id`. At most `MOST_EXTRA_PACKS` of each. */
   extraPacks: { id: string; count: number }[];
   dust: DustMode;
   /**
@@ -236,7 +239,7 @@ export function missingPrice(prices: unknown[]): NoPrice | null {
 }
 
 /** Numbers of the cards in the goal. `chosen` is the first day of the version in the settings. */
-function goalCards(data: Data, goal: Settings['goal'], chosen: Moment): Set<number> {
+export function goalCards(data: Data, goal: Settings['goal'], chosen: Moment): Set<number> {
   const { sets, rarities, classes } = goal;
   const isChosen = (set: SetInfo) =>
     sets === 'all' || (sets === 'standard' ? isInStandard(set, chosen.date) : sets.includes(set.id));
@@ -393,11 +396,8 @@ function offeredPacks(
     gifts.set(pack, (gifts.get(pack) ?? 0) + count);
   }
 
-  // The shop never sold some types on their own, but the player can choose them.
-  const isSoldType = data.packs.some(({ type, sold }) => type === s.mainPack && sold.length > 0);
-  const main = available.filter((pack) => pack.type === s.mainPack
-    && (!isSoldType || isSold(pack, date))
-    && (pack.type !== 'class' || s.packClass === null || pack.class === s.packClass));
+  const main = packsToBuy(data, s.mainPack, date)
+    .filter((pack) => pack.type !== 'class' || s.packClass === null || pack.class === s.packClass);
   if (main.length === 0) return null;
   const helpful = main.filter((pack) => contents(pack).slots.flat().some(helps));
 
