@@ -49,6 +49,7 @@ const TEXTS = {
   ru: () => import('./ru.ts').then(({ ru }) => ru),
   'es-ES': () => import('./es-ES.ts').then(({ esES }) => esES),
   'es-MX': () => import('./es-MX.ts').then(({ esMX }) => esMX),
+  'pt-BR': () => import('./pt-BR.ts').then(({ ptBR }) => ptBR),
 } satisfies Partial<Record<LanguageCode, () => Promise<Messages>>>;
 
 /** A language that the player can choose. */
