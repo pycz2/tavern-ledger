@@ -29,8 +29,8 @@ function build({ goal, ...changes }: Changes, when: 'then' | 'now' = 'then'): Bu
     goal: {
       sets: 'all', rarities: ['common', 'rare', 'epic', 'legendary'], classes: 'all', quality: 'any', percent: 100, ...goal,
     },
-    mainPack: 'expansion', packClass: null, extraPacks: [], dust: 'extras', buyMiniSets: true, countCore: false,
-    collection: null, currencies: ['gold', 'USD', 'runestones'],
+    mainPack: 'expansion', packClass: null, extraPacks: [], dust: 'extras', buyAdventures: true,
+    buyMiniSets: true, countCore: false, collection: null, currencies: ['gold', 'USD', 'runestones'],
     ...changes,
   }, when);
   if (!('kind' in built)) return built;
@@ -94,6 +94,26 @@ test('protection_helps', async () => {
 test('all_versions_run', async () => {
   await Promise.all(data.versions.flatMap(({ id: version }) => (['then', 'now'] as const).map((when) =>
     assertRuns(build({ version }, when)!, `${version} ${when}`))));
+});
+
+test('one_percent_does_not_buy_everything', async () => {
+  const built = build({ goal: { percent: 1 } })!;
+  assert.ok(built.fixed.length >= 1 && built.fixed.length <= 2, JSON.stringify(built.fixed));
+  const answer = await engine.run(built.request, TRIALS, 1n);
+  if (isError(answer)) assert.fail(JSON.stringify(answer));
+  assert.deepEqual(new Set(answer.flatMap(({ packs }) => packs)), new Set([0]));
+});
+
+test('adventures_off_in_standard_is_unreachable', async () => {
+  const goal: Changes = { version: '2014-07-22', goal: { sets: ['NAXX'] } };
+  const run = async (changes: Changes) => engine.run(build({ ...goal, ...changes })!.request, TRIALS, 1n);
+  const copies = cardsAt(data, data.versions.findIndex(({ id }) => id === '2014-07-22'))
+    .filter(({ set }) => set === 'NAXX')
+    .reduce((sum, { rarity }) => sum + (rarity === 'legendary' ? 1 : 2), 0);
+  assert.deepEqual(await run({ buyAdventures: false }), { kind: 'unreachable', details: { missingCopies: copies } });
+  assert.ok(!isError(await run({})));
+  // After Standard the cards can be crafted.
+  assert.ok(!isError(await run({ version: '2016-04-26', buyAdventures: false })));
 });
 
 const PACK_TYPES = [...new Set(data.packs.map(({ type }) => type))];

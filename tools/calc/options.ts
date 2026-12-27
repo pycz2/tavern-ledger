@@ -29,7 +29,7 @@ const MOST_GIFTS = 100_000n;
 const MOST_THREADS = 256n;
 const MOST_SEED = 2n ** 64n - 1n;
 
-const FLAGS = ['no-mini-sets', 'core', 'help'] as const;
+const FLAGS = ['no-adventures', 'no-mini-sets', 'core', 'help'] as const;
 const WITH_VALUE = [
   'version', 'sets', 'rarities', 'classes', 'quality', 'percent', 'packs', 'class', 'extra', 'dust', 'currencies',
   'confidence', 'trials', 'seed', 'threads',
@@ -66,6 +66,7 @@ export function parseOptions(args: string[], data: Data): Options | null {
       packClass: values.class === undefined ? null : oneOf('--class', values.class, playable),
       extraPacks: values.extra === undefined ? [] : extraPacks(values.extra, data),
       dust: oneOf('--dust', text('dust', 'extras'), dustNames),
+      buyAdventures: !values['no-adventures'],
       buyMiniSets: !values['no-mini-sets'],
       countCore: values.core ?? false,
       collection: null,
@@ -181,6 +182,7 @@ export function help(data: Data): string {
   --packs ВИД          какие паки покупать. Без параметра expansion
   --class КЛАСС        класс, если выбраны паки классов. Без параметра подходят паки всех классов
   --extra ПАКИ         бесплатные паки, например be=10,golden-be=2. Их открывают первыми и не считают
+  --no-adventures      не покупать приключения. Пока приключение в Стандарте, без покупки его карты не создать
   --no-mini-sets       не покупать мини-наборы целиком
   --core               считать карты бесплатного набора Core копиями исходных карт
   --dust РЕЖИМ         что распылять. Без параметра extras

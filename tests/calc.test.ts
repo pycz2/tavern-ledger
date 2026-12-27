@@ -9,6 +9,7 @@ import { buildRequest } from '../src/model/buildRequest.ts';
 import type { EngineRequest } from '../src/model/engine.ts';
 import { classNames, packTypeNames, setNames } from '../tools/calc/names.ts';
 import { parseOptions } from '../tools/calc/options.ts';
+import { describeSettings } from '../tools/calc/report.ts';
 import { EngineThreads } from '../tools/calc/threads.ts';
 import { loadData } from '../tools/data/load.ts';
 
@@ -182,7 +183,7 @@ test('calc_rejects_wrong_options', async () => {
 test('calc_takes_all_settings', () => {
   const words = '--version 2023-08-01 --sets titans,battle_of_the_bands --rarities epic,legendary --classes mage,neutral '
     + '--quality golden --percent 50 --packs class --class mage --extra golden-titans=5,titans=3 --dust off '
-    + '--no-mini-sets --core --currencies eur,gold --confidence 75 --trials 2000 --seed 18446744073709551615 --threads 3';
+    + '--no-adventures --no-mini-sets --core --currencies eur,gold --confidence 75 --trials 2000 --seed 18446744073709551615 --threads 3';
   assert.deepEqual(parseOptions(words.split(' '), data), {
     settings: {
       version: '2023-08-01',
@@ -191,20 +192,28 @@ test('calc_takes_all_settings', () => {
         quality: 'golden', percent: 50,
       },
       mainPack: 'class', packClass: 'MAGE', extraPacks: [{ id: 'golden-titans', count: 5 }, { id: 'titans', count: 3 }],
-      dust: 'off', buyMiniSets: false, countCore: true, collection: null, currencies: ['EUR', 'gold'],
+      dust: 'off', buyAdventures: false, buyMiniSets: false, countCore: true, collection: null, currencies: ['EUR', 'gold'],
     },
     confidence: 75, trials: 2000, seed: 18446744073709551615n, threads: 3,
   });
   const { settings } = parseOptions([], data)!;
   assert.equal(settings.version, data.versions.at(-1)!.id);
   assert.equal(settings.dust, 'extras');
-  assert.equal(settings.buyMiniSets, true);
+  assert.deepEqual([settings.buyAdventures, settings.buyMiniSets], [true, true]);
+  // Each switch has its own option and its own line in the answer.
+  const switches = (option: string) => {
+    const { settings } = parseOptions([option], data)!;
+    const text = describeSettings(data, settings);
+    return [/Приключения: +(.*)/, /Мини-наборы: +(.*)/].map((line) => line.exec(text)![1] === 'не покупаются');
+  };
+  assert.deepEqual([switches('--core'), switches('--no-adventures'), switches('--no-mini-sets')],
+    [[false, false], [true, false], [false, true]]);
 });
 
 test('calc_help_lists_all_options', async () => {
   const out = await answer('--help');
   for (const name of [
-    'version', 'sets', 'rarities', 'classes', 'quality', 'percent', 'packs', 'class', 'extra', 'dust', 'no-mini-sets',
+    'version', 'sets', 'rarities', 'classes', 'quality', 'percent', 'packs', 'class', 'extra', 'dust', 'no-adventures', 'no-mini-sets',
     'core', 'currencies', 'confidence', 'trials', 'seed', 'threads', 'help',
   ]) assert.match(out, new RegExp(`--${name}\\b`), name);
   assert.match(out, /ICECROWN +Knights of the Frozen Throne/);

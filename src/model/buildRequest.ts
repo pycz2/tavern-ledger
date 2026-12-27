@@ -6,7 +6,7 @@ import {
 import type { DustMode, EngineCard, EngineRequest, PackContent } from './engine.ts';
 import { estimateKey } from './estimates.ts';
 import type {
-  CardSpan, CatchUpTable, Data, DropTable, Pack, PackType, PriceItem, Quality, Rarity, SetInfo, Sourced,
+  CardSpan, CatchUpTable, Data, DropTable, EngineRules, Pack, PackType, PriceItem, Quality, Rarity, SetInfo, Sourced,
 } from './types.ts';
 
 export interface Collection {
@@ -34,6 +34,15 @@ export interface Settings {
   /** Packs that the player already has, by `Pack.id`. */
   extraPacks: { id: string; count: number }[];
   dust: DustMode;
+  /**
+   * Whether the player buys whole adventures. If not, their cards can only be crafted, and only after the
+   * adventure left Standard.
+   */
+  buyAdventures: boolean;
+  /**
+   * Whether the player buys whole mini-sets. If not, their cards come from the packs of the set. The cards of
+   * Path of Arthas, which the shop sold like a mini-set, can then only be crafted.
+   */
   buyMiniSets: boolean;
   /** Free copies from the Core set count as copies of the original cards. */
   countCore: boolean;
@@ -92,7 +101,7 @@ interface Entry {
 
 /** What the shop may sell whole. */
 interface WholeSet {
-  set: string;
+  set: SetInfo;
   what: 'adventure' | 'mini-set';
   cards: Entry[];
 }
@@ -141,26 +150,18 @@ export function buildRequest(data: Data, s: Settings, when: 'then' | 'now'): Bui
 
   const sets = new Map(data.sets.map((set) => [set.id, set]));
   const entries = cardEntries(data, s, moment, goal);
-  const isMissing = (entry: Entry) => entry.inGoal && missesCopies(entry, quality, s.dust, rules.rules.signatureDust);
 
-  // Purchases of whole sets. They bring only normal copies.
-  const fixed: Built['fixed'] = [];
-  const bought = new Set<Entry>();
-  for (const { set, what, cards } of quality === 'signature' ? [] : wholeSets(data, s.buyMiniSets, entries)) {
-    const item: PriceItem = { set, what };
-    const helps = cards.some((entry) => isMissing(entry) && entry.owned[0] < playset(entry.span));
-    if (!helps || !isOnSale(data, item, date)) continue;
-    for (const entry of cards) {
-      entry.owned[0] = Math.max(entry.owned[0], playset(entry.span));
-      bought.add(entry);
-    }
-    const prices = s.currencies.map((currency) => [currency, bundlesOf(item, currency)?.[0].price ?? null]);
-    fixed.push({ set, what, prices: Object.fromEntries(prices) });
-  }
+  const wholeSets = buyWholeSets(data, s, date, rules.rules, entries);
+  const bought = new Set(wholeSets.flatMap(({ cards }) => cards));
+  const fixed = wholeSets.map(({ set: { id: set }, what }) => {
+    const prices = s.currencies.map((currency) => [currency, bundlesOf({ set, what }, currency)?.[0].price ?? null]);
+    return { set, what, prices: Object.fromEntries(prices) };
+  });
 
   const helps = (entry: Entry) =>
+    entry.inGoal && countedCopies(entry, quality, s.dust, rules.rules) < playset(entry.span)
     // A card that comes only as a signature copy does not help with a golden goal.
-    isMissing(entry) && (quality === 'normal' || entry.packQualities[quality === 'golden' ? 1 : 2]);
+    && (quality === 'normal' || entry.packQualities[quality === 'golden' ? 1 : 2]);
   const offers = offeredPacks(data, s, date, entries, helps);
   if (!offers) return { kind: 'pack-not-available' };
 
@@ -272,27 +273,64 @@ function cardEntries(data: Data, s: Settings, { version, date }: Moment, goal: S
   });
 }
 
-/** Whether the player needs one more copy for the goal. */
-function missesCopies({ span, owned, locked }: Entry, quality: Quality, dust: DustMode, signatureDust: boolean): boolean {
+/** Copies of a card that count for the goal. There can be more of them than the goal needs. */
+function countedCopies({ owned, locked }: Entry, quality: Quality, dust: DustMode, rules: EngineRules): number {
   const [normal, golden, signature] = owned;
-  if (quality === 'golden') return golden < playset(span);
-  if (quality === 'signature') return signature < playset(span);
+  if (quality === 'golden') return golden;
+  if (quality === 'signature') return signature;
   // These modes dust the golden and signature copies at the start, even if the goal needs them.
   const dustsPremium = dust === 'extras-and-premium' || dust === 'outside-goal';
-  const kept = (dustsPremium ? 0 : golden) + (dustsPremium && signatureDust ? 0 : signature);
-  return normal + kept + locked < playset(span);
+  const kept = (dustsPremium ? 0 : golden) + (dustsPremium && rules.signatureDust ? 0 : signature);
+  return normal + kept + locked;
 }
 
-/** The adventures, and if the player wants them, the mini-sets. Whether they are on sale is another question. */
-function wholeSets(data: Data, withMiniSets: boolean, entries: Entry[]): WholeSet[] {
+/**
+ * Buys whole sets one after another, in the order of `data.sets`, until the goal is reached. Skips the ones that
+ * do not help. Adds their copies to the entries and returns what was bought.
+ */
+function buyWholeSets(data: Data, s: Settings, date: string, rules: EngineRules, entries: Entry[]): WholeSet[] {
+  const quality = GOAL_QUALITY[s.goal.quality];
+  const inGoal = entries.filter((entry) => entry.inGoal);
+  const goalCopies = inGoal.reduce((sum, { span }) => sum + playset(span), 0);
+  // The engine counts and rounds in the same way.
+  const neededCopies = Math.max(1, Math.ceil(goalCopies * s.goal.percent / 100));
+  const missing = (entry: Entry) => Math.max(playset(entry.span) - countedCopies(entry, quality, s.dust, rules), 0);
+  const isReached = () => goalCopies - inGoal.reduce((sum, entry) => sum + missing(entry), 0) >= neededCopies;
+
+  const bought: WholeSet[] = [];
+  for (const wholeSet of wholeSetsOf(data, s, entries)) {
+    if (isReached()) break;
+    const { set, what, cards } = wholeSet;
+    const helps = cards.some((entry) => entry.inGoal && missing(entry) > 0
+      && entry.owned[0] < usefulCopies(entry, set, quality, s.dust, rules, date));
+    if (!helps || !isOnSale(data, { set: set.id, what }, date)) continue;
+    for (const entry of cards) entry.owned[0] = Math.max(entry.owned[0], playset(entry.span));
+    bought.push(wholeSet);
+  }
+  return bought;
+}
+
+/** The whole sets that the player wants to buy. Whether they are on sale is another question. */
+function wholeSetsOf(data: Data, { buyAdventures, buyMiniSets }: Settings, entries: Entry[]): WholeSet[] {
   const bySet = Map.groupBy(entries, ({ span }) => span.set);
-  return data.sets.flatMap(({ id: set, kind, miniSetReleased }): WholeSet[] => {
-    const cards = bySet.get(set) ?? [];
-    if (kind === 'adventure') return [{ set, what: 'adventure', cards }];
-    if (!withMiniSets) return [];
+  return data.sets.flatMap((set): WholeSet[] => {
+    const cards = bySet.get(set.id) ?? [];
+    if (set.kind === 'adventure') return buyAdventures ? [{ set, what: 'adventure', cards }] : [];
+    if (!buyMiniSets) return [];
     // Path of Arthas has no mini-set. The shop sold the whole set like one.
-    return [{ set, what: 'mini-set', cards: miniSetReleased ? cards.filter(({ span }) => span.mini) : cards }];
+    return [{ set, what: 'mini-set', cards: set.miniSetReleased ? cards.filter(({ span }) => span.mini) : cards }];
   });
+}
+
+/** How many normal copies of a card help with the goal. A whole set brings no other copies. */
+function usefulCopies(
+  { span }: Entry, set: SetInfo, quality: Quality, dust: DustMode, rules: EngineRules, date: string,
+): number {
+  if (quality === 'normal') return playset(span);
+  // Normal copies help only to craft golden ones. Nobody can craft a signature copy.
+  if (quality === 'signature' || dust === 'off') return 0;
+  if (rules.goldenUpgrade) return playset(span);
+  return isUnlockedByPurchase(set, date) ? 1 : 0;
 }
 
 /**
@@ -374,8 +412,12 @@ function contentOf(
 /** Whether the player can craft the copy that the goal asks for. */
 function isCraftable({ span, owned }: Entry, quality: Quality, set: SetInfo, date: string): boolean {
   if (quality === 'signature' || isGift(span, quality)) return false;
-  // While an adventure is in Standard, the player has to get a card from it first.
-  return set.kind !== 'adventure' || !isInStandard(set, date) || owned[0] > 0;
+  return !isUnlockedByPurchase(set, date) || owned[0] > 0;
+}
+
+/** While an adventure is in Standard, the player can craft a card only after getting it from the adventure. */
+function isUnlockedByPurchase(set: SetInfo, date: string): boolean {
+  return set.kind === 'adventure' && isInStandard(set, date);
 }
 
 /** Cards of the collection that are not in the request because nobody knows them at its moment. */

@@ -17,6 +17,7 @@ const NO_DATA = 'нет данных';
 export function describeSettings(data: Data, s: Settings): string {
   const { sets, rarities, classes, quality, percent } = s.goal;
   const names = (keys: string[], names: Record<string, string>) => keys.map((key) => names[key]).join(', ');
+  const wholeSets = (isOn: boolean) => (isOn ? 'покупаются целиком, если они в продаже' : 'не покупаются');
   const packs = s.packClass ? `${packTypeNames[s.mainPack]}, ${classNames[s.packClass]}` : packTypeNames[s.mainPack];
   const lines = [
     ['Версия', longDate(s.version)],
@@ -27,7 +28,8 @@ export function describeSettings(data: Data, s: Settings): string {
     ['Собрать', `${percent}% копий`],
     ['Паки', packs],
     ['Пыль', dustNames[s.dust]],
-    ['Мини-наборы', s.buyMiniSets ? 'покупаются целиком, если они в продаже' : 'не покупаются'],
+    ['Приключения', wholeSets(s.buyAdventures)],
+    ['Мини-наборы', wholeSets(s.buyMiniSets)],
     ['Карты Core', s.countCore ? 'считаются копиями исходных карт' : 'не считаются'],
   ];
   if (s.extraPacks.length > 0) {

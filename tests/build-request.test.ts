@@ -18,7 +18,7 @@ const spansOf = Map.groupBy(data.cards, ({ id }) => id);
 
 type Changes = Partial<Omit<Settings, 'goal'>> & { goal?: Partial<Settings['goal']> };
 
-/** All cards in packs of expansions, without dust modes, collection and mini-sets. */
+/** All cards in packs of expansions, with adventures, but without mini-sets, dust modes and a collection. */
 function settings({ goal, ...changes }: Changes): Settings {
   return {
     version: '2026-10-20',
@@ -26,7 +26,7 @@ function settings({ goal, ...changes }: Changes): Settings {
       sets: 'all', rarities: ['common', 'rare', 'epic', 'legendary'], classes: 'all', quality: 'any', percent: 100, ...goal,
     },
     mainPack: 'expansion', packClass: null, extraPacks: [],
-    dust: 'extras', buyMiniSets: false, countCore: false, collection: null, currencies: ['USD'],
+    dust: 'extras', buyAdventures: true, buyMiniSets: false, countCore: false, collection: null, currencies: ['USD'],
     ...changes,
   };
 }
@@ -189,6 +189,66 @@ test('adventure_is_bought_only_if_it_helps', () => {
   assert.deepEqual(golden.fixed.map(({ set }) => set), ['NAXX']);
   assert.deepEqual(cardOf(golden, LOATHEB).owned, [1, 0, 0]);
   assert.equal(cardOf(golden, LOATHEB).craftable, true);
+});
+
+test('whole_sets_can_be_switched_off', () => {
+  const kinds = (buyAdventures: boolean, buyMiniSets: boolean) =>
+    new Set(build({ version: '2023-04-11', buyAdventures, buyMiniSets }).fixed.map(({ what }) => what));
+  assert.deepEqual(kinds(true, true), new Set(['adventure', 'mini-set']));
+  assert.deepEqual(kinds(true, false), new Set(['adventure']));
+  assert.deepEqual(kinds(false, true), new Set(['mini-set']));
+  assert.deepEqual(kinds(false, false), new Set());
+
+  // The cards can still be crafted, but only after the adventure left Standard.
+  const loatheb = (version: string) =>
+    cardOf(build({ version, buyAdventures: false, goal: { sets: ['NAXX'] } }), LOATHEB);
+  assert.deepEqual([loatheb('2014-07-22').craftable, loatheb('2014-07-22').owned], [false, [0, 0, 0]]);
+  assert.deepEqual([loatheb('2016-04-26').craftable, loatheb('2016-04-26').owned], [true, [0, 0, 0]]);
+});
+
+test('whole_sets_are_bought_until_the_goal_is_reached', () => {
+  const version = '2015-11-12';
+  const sets = ['NAXX', 'BRM', 'LOE'];
+  const copies = sets.map((set) => cardsOf(set, version).reduce((sum, card) => sum + playset(card), 0));
+  const total = copies.reduce((sum, count) => sum + count, 0);
+  const bought = (percent: number, changes: Changes = {}) =>
+    build({ version, ...changes, goal: { sets, percent, ...changes.goal } }).fixed.map(({ set }) => set);
+  const seen = new Set<number>();
+  for (let percent = 1; percent <= 100; percent++) {
+    // The copies of the first sets are enough, and without the last of them they are not.
+    const needed = [1, 2, 3].find((count) =>
+      copies.slice(0, count).reduce((sum, count) => sum + count, 0) * 100 >= total * percent)!;
+    assert.deepEqual(bought(percent), sets.slice(0, needed), `${percent}%`);
+    seen.add(needed);
+  }
+  assert.deepEqual(seen, new Set([1, 2, 3]));
+
+  // What the player already has counts too.
+  const naxxramas = collection(Object.fromEntries(cardsOf('NAXX', version).map((card) => [card.id, [playset(card), 0, 0, 0]])));
+  assert.deepEqual(bought(1, { collection: naxxramas }), []);
+  assert.deepEqual(bought(50, { collection: naxxramas }), ['BRM']);
+  // A set without cards of the goal does not help, however small the goal is.
+  assert.deepEqual(bought(1, { goal: { sets: ['GVG', 'LOE'] } }), ['LOE']);
+});
+
+test('golden_goal_skips_useless_adventures', () => {
+  const fixed = (changes: Changes, when: 'then' | 'now' = 'then') => build(changes, when).fixed.map(({ set }) => set);
+  // The adventure was on sale, but it brought only normal copies, and golden ones could be crafted without it.
+  const goal: Changes = { version: '2018-12-04', goal: { sets: ['NAXX', 'BOOMSDAY'], quality: 'golden' } };
+  assert.deepEqual(fixed(goal), []);
+  assert.equal(cardOf(build(goal), LOATHEB).craftable, true);
+  // Now a normal copy pays for a part of the golden one.
+  assert.deepEqual(fixed(goal, 'now'), ['NAXX']);
+  assert.deepEqual(fixed({ ...goal, dust: 'off' }, 'now'), []);
+
+  // In Standard the cards of an adventure can be crafted only after the purchase.
+  assert.deepEqual(fixed({ version: '2014-07-22', goal: { sets: ['NAXX'], quality: 'golden' } }), ['NAXX']);
+  assert.deepEqual(fixed({ version: '2020-01-21', goal: { quality: 'golden' } }), ['YEAR_OF_THE_DRAGON']);
+
+  // Mini-sets had normal copies too.
+  const miniSet = (version: string) =>
+    fixed({ version, buyMiniSets: true, goal: { sets: ['THE_BARRENS'], quality: 'golden' } });
+  assert.deepEqual([miniSet('2021-06-03'), miniSet('2023-04-11')], [[], ['THE_BARRENS']]);
 });
 
 test('all_cards_of_an_adventure_are_bought', () => {
