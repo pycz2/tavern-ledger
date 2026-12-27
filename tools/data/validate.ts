@@ -1,13 +1,13 @@
 // Checks of the data files. Every check returns one line for each problem.
 
 import { cardsAt } from '../../src/model/data.ts';
-import type { CardSpan, Data } from '../../src/model/types.ts';
+import type { CardSpan, CoreSpan, Data } from '../../src/model/types.ts';
 import { LATE_ADDITIONS, SET_CORRECTIONS } from './corrections.ts';
 import { type BuildChanges, correctedChanges, versionOf } from './timeline.ts';
 
 /** Problems inside the data files, without the card data. */
 export function validate(data: Data): string[] {
-  return [...checkVersions(data), ...checkSets(data), ...checkCards(data)];
+  return [...checkVersions(data), ...checkSets(data), ...checkCards(data), ...checkCore(data)];
 }
 
 function checkVersions({ versions, sets, cards }: Data): string[] {
@@ -65,14 +65,41 @@ function checkCards({ versions, sets, cards }: Data): string[] {
     const report = (problem: string) => problems.push(`card ${card.id} in ${card.set}: ${problem}`);
     if (!known.has(card.set)) report('unknown set');
     if (card.classes.length === 0) report('has no class');
-    if (!(0 <= card.from && card.from <= (card.to ?? card.from) && (card.to ?? card.from) < versions.length)) {
-      report(`impossible span ${card.from} to ${card.to}`);
-    }
-    const overlaps = (other: CardSpan) =>
-      other !== card && card.from <= other.from && other.from <= (card.to ?? versions.length);
-    if (byId.get(card.id)!.some(overlaps)) report('is in two sets in the same version');
+    if (!isPossible(card, versions.length)) report(`impossible span ${card.from} to ${card.to}`);
+    if (byId.get(card.id)!.some((other) => overlaps(card, other))) report('is in two sets in the same version');
   }
   return problems;
+}
+
+function checkCore({ versions, cards, core }: Data): string[] {
+  const problems: string[] = [];
+  const cardsOf = Map.groupBy(cards, ({ id }) => id);
+  const byId = Map.groupBy(core, ({ id }) => id);
+  for (const span of core) {
+    const report = (problem: string) => problems.push(`Core copy ${span.core} of card ${span.id}: ${problem}`);
+    if (cardsOf.has(span.core)) report('is a card of its own');
+    if (byId.get(span.id)!.some((other) => overlaps(span, other))) report('is there twice in the same version');
+    if (!isPossible(span, versions.length)) {
+      report(`impossible span ${span.from} to ${span.to}`);
+      continue;
+    }
+    const originals = { cards: cardsOf.get(span.id) ?? [] };
+    for (let version = span.from; version <= (span.to ?? versions.length - 1); version++) {
+      if (cardsAt(originals, version).length === 0) report(`no such card in version ${versions[version].date}`);
+    }
+  }
+  return problems;
+}
+
+type Span = CardSpan | CoreSpan;
+
+function isPossible({ from, to }: Span, versions: number): boolean {
+  return 0 <= from && from <= (to ?? from) && (to ?? from) < versions;
+}
+
+/** True if the other span starts while this one lasts. */
+function overlaps(span: Span, other: Span): boolean {
+  return other !== span && span.from <= other.from && other.from <= (span.to ?? Infinity);
 }
 
 function isDate(text: string): boolean {

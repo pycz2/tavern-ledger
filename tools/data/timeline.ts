@@ -33,6 +33,21 @@ export function versionOn(versions: Version[], date: string): number {
   return versions.findLastIndex((version) => version.date <= date);
 }
 
+/** Position of the version that a patch of this date prepares, -1 if it comes too early for the next one. */
+function preparedVersion(versions: Version[], date: string): number {
+  const next = versions.findIndex((version) => version.date >= date);
+  return next >= 0 && daysBetween(date, versions[next].date) <= PATCH_LEAD_DAYS ? next : -1;
+}
+
+/**
+ * Position of the version that a patch of this date belongs to: the version that it prepares or
+ * the one in force. Only for changes that make no version of their own.
+ */
+export function nearestVersion(versions: Version[], date: string): number {
+  const prepared = preparedVersion(versions, date);
+  return prepared >= 0 ? prepared : versionOn(versions, date);
+}
+
 /** Every change of a set in the order of the builds, with the corrections applied. */
 export function correctedChanges(builds: BuildChanges[], corrections: SetCorrection[] = SET_CORRECTIONS): Change[] {
   const raw = new Map<number, string>();
@@ -80,10 +95,8 @@ export function versionOf({ date, card, set, mini }: SetChange, versions: Versio
     return version < 0 ? null : version;
   }
 
-  const next = versions.findIndex((version) => version.date >= date);
-  if (next >= 0 && daysBetween(date, versions[next].date) <= PATCH_LEAD_DAYS && versions[next].sets.includes(set)) {
-    return next;
-  }
+  const next = preparedVersion(versions, date);
+  if (next >= 0 && versions[next].sets.includes(set)) return next;
 
   // These cards do not change what packs give, so they make no version of their own.
   const quiet = info.kind === 'free' || info.kind === 'reward' || LATE_ADDITIONS.some(({ id }) => id === card);

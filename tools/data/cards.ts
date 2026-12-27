@@ -1,15 +1,17 @@
 // Turns the card data of all builds into the history of each card.
 
-import type { CardSpan, Rarity, SetInfo, Version } from '../../src/model/types.ts';
+import type { CardSpan, Copies, Rarity, SetInfo, Version } from '../../src/model/types.ts';
 import { MINI_SET_CORRECTIONS, MISSING_IDS } from './corrections.ts';
 import type { Patch, RawCard } from './fetch.ts';
 import { type BuildChanges, type Change, versionOf, versionOn } from './timeline.ts';
 
 /**
- * Sets with no card of a goal: free Core cards, copies for the Classic format and hero skins.
- * PLACEHOLDER_202204 is the former name of CORE_HIDDEN.
+ * Sets with no card of a goal: free Core cards (see `core.ts`), copies for the Classic format and
+ * hero skins. PLACEHOLDER_202204 is the former name of CORE_HIDDEN.
+ * WILD_EVENT had free copies of 23 old cards from 8 October to 5 December 2019. They changed
+ * nothing in the packs, and the originals are in the data.
  */
-const LEFT_OUT = new Set(['CORE', 'CORE_HIDDEN', 'PLACEHOLDER_202204', 'VANILLA', 'HERO_SKINS']);
+const LEFT_OUT = new Set(['CORE', 'CORE_HIDDEN', 'PLACEHOLDER_202204', 'VANILLA', 'HERO_SKINS', 'WILD_EVENT']);
 
 /** A card in one set, as the newest build with it says. */
 export interface CardFacts {
@@ -36,7 +38,7 @@ export function readHistory(patches: Patch[], cards: RawCard[][]): History {
   const sets = cards.map((build) => {
     const setOf = new Map<number, string>();
     for (const card of build) {
-      if (LEFT_OUT.has(card.set)) continue;
+      if (card.set === undefined || LEFT_OUT.has(card.set)) continue;
       const id = card.id ?? idOf(card.code);
       setOf.set(id, card.set);
       facts.set(factsKey(id, card.set), { name: card.name, rarity: card.rarity, classes: card.classes, mini: card.mini });
@@ -82,13 +84,9 @@ function bySet(cards: [id: number, set: string][]): Record<string, number[]> {
 /**
  * The spans of all cards, by card number and then by time. A change without a version goes to
  * the version in force, and `unexplainedChanges` reports it.
- *
- * `uncraftable`: the wiki marks these cards with a crafting event that never comes and says
- * on their pages that the normal copy "cannot be crafted or opened from card packs", see
- * https://hearthstone.wiki.gg/wiki/Template:Card_template/Constructed/How_to_get/Collectible
  */
 export function cardSpans(
-  changes: Change[], facts: History['facts'], versions: Version[], sets: SetInfo[], uncraftable: Set<number>,
+  changes: Change[], facts: History['facts'], versions: Version[], sets: SetInfo[], gifts: Map<number, Copies>,
 ): CardSpan[] {
   const spans: CardSpan[] = [];
   const open = new Map<number, CardSpan>();
@@ -102,9 +100,10 @@ export function cardSpans(
     }
     if (to !== null) {
       const { name, rarity, classes, mini } = facts.get(factsKey(card, to))!;
+      const gift = gifts.get(card);
       const next: CardSpan = {
         id: card, set: to, rarity: rarityOf(rarity, name), classes, mini,
-        ...(uncraftable.has(card) && { reward: true as const }),
+        ...(gift && { gift }),
         from: at(to, mini), to: null,
       };
       open.set(card, next);

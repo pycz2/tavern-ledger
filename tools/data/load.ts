@@ -11,10 +11,10 @@ function read(dir: string, name: string) {
 }
 
 export function loadData(dir: string): Data {
-  return { ...loadTimeline(dir), cards: read(dir, 'cards.json') };
+  return { ...loadTimeline(dir), cards: read(dir, 'cards.json'), core: read(dir, 'core.json') };
 }
 
-/** The files that people write, without `cards.json`, which is built from them. */
+/** The files that people write. The other files are built from them and from the card data. */
 export function loadTimeline(dir: string): Pick<Data, 'versions' | 'sets'> {
   return { versions: read(dir, 'timeline.json'), sets: read(dir, 'sets.json') };
 }

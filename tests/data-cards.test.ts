@@ -6,9 +6,11 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
-import { cardsAt } from '../src/model/data.ts';
+import { cardsAt, coreCopiesAt } from '../src/model/data.ts';
 import type { CardSpan, Data, Rarity, Version } from '../src/model/types.ts';
-import { SET_CORRECTIONS } from '../tools/data/corrections.ts';
+import { coreSpans } from '../tools/data/core.ts';
+import { SET_CORRECTIONS, type SetCorrection } from '../tools/data/corrections.ts';
+import type { RawCard } from '../tools/data/fetch.ts';
 import { loadBuildChanges, loadData } from '../tools/data/load.ts';
 import { type BuildChanges, versionOn } from '../tools/data/timeline.ts';
 import { mismatchedVersions, unexplainedChanges, validate } from '../tools/data/validate.ts';
@@ -135,14 +137,75 @@ test('free_basic_cards_are_left_out', () => {
   assert.ok(!data.cards.some((card) => ['CORE', 'CORE_HIDDEN', 'VANILLA', 'HERO_SKINS'].includes(card.set)));
 });
 
+test('free_copies_for_a_while_are_no_version', () => {
+  assert.ok(!data.versions.some((version) => version.date === '2019-10-08'));
+  assert.ok(!data.sets.some((set) => set.id === 'WILD_EVENT'));
+  assert.ok(!data.cards.some((card) => card.set === 'WILD_EVENT'));
+});
+
 test('gifts_are_marked', () => {
-  const [marinTheFox, cthun, harthStonebrew, blackKnight] = [45988, 38857, 103654, 1656];
-  const gift = (id: number) => data.cards.filter((card) => card.id === id).map((card) => [card.set, card.reward]);
-  assert.deepEqual(gift(marinTheFox), [['LOOTAPALOOZA', true]]);
-  assert.deepEqual(gift(cthun), [['OG', true]]);
-  assert.deepEqual(gift(harthStonebrew), [['EVENT', true], ['LEGACY', true]]);
-  assert.deepEqual(gift(blackKnight), [['EXPERT1', undefined]]);
-  assert.deepEqual(data.cards.filter((card) => card.set === 'HOF' && card.reward), []);
+  const gifts = (id: number) => data.cards.filter((card) => card.id === id).map((card) => [card.set, card.gift]);
+  const [cthun, umberwing] = [38857, 56587];
+  assert.deepEqual(gifts(cthun), [['OG', 'normal']]);
+  assert.deepEqual(gifts(umberwing), [['DEMON_HUNTER_INITIATE', 'normal']]);
+
+  const [snipSnap, gelbin, hogRancher] = [56223, 858, 62481];
+  assert.deepEqual(gifts(snipSnap), [['BOOMSDAY', 'golden']]);
+  assert.deepEqual(gifts(gelbin), [['PROMO', 'golden'], ['HOF', 'golden'], ['LEGACY', 'golden']]);
+  assert.deepEqual(gifts(hogRancher), [['THE_BARRENS', 'golden']]);
+
+  const [marinTheFox, harthStonebrew] = [45988, 103654];
+  assert.deepEqual(gifts(marinTheFox), [['LOOTAPALOOZA', 'both']]);
+  assert.deepEqual(gifts(harthStonebrew), [['EVENT', 'both'], ['LEGACY', 'both']]);
+
+  const blackKnight = 1656;
+  assert.deepEqual(gifts(blackKnight), [['EXPERT1', undefined]]);
+  assert.deepEqual(data.cards.filter((card) => card.set === 'HOF' && card.gift && card.gift !== 'golden'), []);
+});
+
+/** First and last version of each stay of a card in Core. */
+function staysInCore(id: number): [from: string, to: string | null][] {
+  return data.core
+    .filter((span) => span.id === id)
+    .map(({ from, to }) => [data.versions[from].date, to === null ? null : data.versions[to].date]);
+}
+
+test('core_copies_of_known_cards', () => {
+  const [renoJackson, lootHoarder, blackKnight] = [2883, 251, 1656];
+  const inCore = (id: number, date: string) => coreCopiesAt(data, versionOn(data.versions, date)).has(id);
+
+  // One year only.
+  assert.deepEqual(staysInCore(renoJackson), [['2022-04-12', '2023-03-14']]);
+  assert.ok(!inCore(renoJackson, '2022-02-15'));
+  assert.ok(inCore(renoJackson, '2022-12-06'));
+  assert.ok(!inCore(renoJackson, '2023-04-11'));
+
+  assert.deepEqual(staysInCore(lootHoarder), [['2021-03-30', null]]);
+  assert.ok(!inCore(lootHoarder, '2021-01-21'));
+  assert.ok(inCore(lootHoarder, '2021-03-30'));
+  assert.ok(inCore(lootHoarder, '2026-10-20'));
+
+  assert.deepEqual(staysInCore(blackKnight), [['2023-04-11', '2024-01-18'], ['2025-03-25', null]]);
+});
+
+test('core_copies_for_a_part_of_a_year', () => {
+  const [lichKing, genn, renathal, auctioneer] = [42818, 47693, 79767, 932];
+  // From 1 November 2022 to the release of March of the Lich King.
+  assert.deepEqual(staysInCore(lichKing), [['2022-09-27', '2022-09-27']]);
+  // From 17 June 2024 to the release of Perils in Paradise.
+  assert.deepEqual(staysInCore(genn), [['2024-05-14', '2024-05-14']]);
+  // From 10 October 2024 to the release of The Great Dark Beyond.
+  assert.deepEqual(staysInCore(renathal), [['2024-09-10', '2024-09-10']]);
+  // Left on 28 September 2023.
+  assert.equal(staysInCore(auctioneer).at(-1)?.[1], '2023-08-31');
+});
+
+test('core_copies_are_in_the_data_only_since_the_core_set', () => {
+  data.versions.forEach((version, index) => {
+    const copies = coreCopiesAt(data, index);
+    if (version.date < '2021-03-30') assert.equal(copies.size, 0, version.date);
+    else assert.ok(copies.size > 150, version.date);
+  });
 });
 
 test('single_cards_belong_to_the_version_in_force', () => {
@@ -176,6 +239,7 @@ function example(): { data: Data; builds: BuildChanges[] } {
       versions: [version('2020-01-10', 100, ['A']), version('2020-03-10', 200, ['B']), version('2020-06-10', 300, ['A', 'B'])],
       sets: [{ id: 'A', released: '2020-01-10', ...set }, { id: 'B', released: '2020-03-10', ...set }],
       cards: [card(1, 'A', 0), card(2, 'A', 0, 1), card(2, 'B', 2), card(3, 'B', 1)],
+      core: [{ id: 2, core: 90, from: 0, to: 0 }, { id: 2, core: 90, from: 2, to: null }],
     },
     builds: [
       change(100, '2020-01-10', { A: [1, 2] }),
@@ -251,4 +315,43 @@ test('validate_finds_broken_data', () => {
   assert.match(broken((data) => { data.cards = data.cards.filter((card) => card.set !== 'B'); }), /B.*no card/);
   assert.match(broken((data) => { data.cards[1].to = 2; }), /2.*same version/);
   assert.match(broken((data) => { data.cards[3].from = 3; }), /3.*span/);
+  assert.match(broken((data) => { data.core[0].id = 4; }), /Core.*4.*no such card/);
+  assert.match(broken((data) => { data.core[0].id = 3; }), /Core.*3.*no such card.*2020-01-10/);
+  assert.match(broken((data) => { data.core[0].core = 1; }), /Core copy 1 of card 2.*own/);
+  assert.match(broken((data) => { data.core[0].to = 2; }), /Core.*2.*twice/);
+  assert.match(broken((data) => { data.core[1].to = 1; }), /Core.*2.*span/);
+  assert.match(broken((data) => { data.core[1].to = 3; }), /Core.*2.*span/);
+});
+
+test('core_copies_get_the_original_and_the_versions', () => {
+  const raw = (id: number, code: string, name: string, set: string): RawCard =>
+    ({ id, code, name, set, classes: ['MAGE'], mini: false });
+  const { data: { versions, cards } } = example();
+  const originals = [raw(1, 'X_001', 'One', 'A'), raw(2, 'X_002', 'Two', 'A'), raw(3, 'X_003', 'Three', 'B')];
+  const copy = { one: raw(91, 'CORE_X_001', 'One', 'CORE'), two: raw(92, 'Core_FIX_X_002', 'Two', 'CORE') };
+  const three = raw(93, 'CORE_X_003', 'Three', 'CORE');
+  const [newCard, fakeCopy] = [raw(94, 'NEW_001', 'New', 'CORE'), raw(95, 'CORE_X_001', 'Not One', 'CORE')];
+  const history: [build: number, date: string, core: RawCard[]][] = [
+    [100_000, '2020-01-10', [copy.one]],
+    // Inside the first version, so it counts from its start. The original of Three comes later.
+    [100_001, '2020-02-01', [copy.one, copy.two, three, newCard, fakeCopy]],
+    // Two days before the second version.
+    [100_002, '2020-03-08', [copy.two, three]],
+    [100_003, '2020-06-10', [copy.one, copy.two]],
+  ];
+  const patches = history.map(([build, date]) => ({ build, date, patch: `1.0.0.${build}` }));
+  const builds = history.map(([, , core]) => [...originals, ...core]);
+  const read = (corrections: SetCorrection[]) => coreSpans(patches, builds, cards, versions, corrections);
+
+  const { spans, withoutOriginal } = read([]);
+  assert.deepEqual(spans, [
+    { id: 1, core: 91, from: 0, to: 0 },
+    { id: 1, core: 91, from: 2, to: null },
+    { id: 2, core: 92, from: 0, to: null },
+    { id: 3, core: 93, from: 1, to: 1 },
+  ]);
+  assert.deepEqual(withoutOriginal, ['New', 'Not One']);
+
+  const correction = { cards: { 92: 'Two' }, builds: [100_002, 100_003], set: null, source, reason: '' } satisfies SetCorrection;
+  assert.deepEqual(read([correction]).spans.filter(({ id }) => id === 2), [{ id: 2, core: 92, from: 0, to: 0 }]);
 });

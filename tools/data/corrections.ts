@@ -103,6 +103,18 @@ export const SET_CORRECTIONS: SetCorrection[] = [
   },
 ];
 
+/** The same for the set CORE. The numbers are those of the free copies. */
+export const CORE_CORRECTIONS: SetCorrection[] = [
+  {
+    cards: { 111686: 'Genn Greymane', 111687: 'Baku the Mooneater' },
+    builds: [203120, 208182],
+    set: null,
+    source: 'https://hearthstone.wiki.gg/wiki/Patch_30.0.0.203120',
+    reason: 'Their stay in Core ended with the release of Perils in Paradise on 23 July 2024. ' +
+      'The data has them there until October.',
+  },
+];
+
 /** Cards that `isMiniSet` of the newest build marks wrong. */
 export const MINI_SET_CORRECTIONS: ({ id: number; name: string; mini: boolean } & Correction)[] = [
   {

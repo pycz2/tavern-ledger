@@ -6,6 +6,8 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 
+import type { Copies } from '../../src/model/types.ts';
+
 const CACHE = new URL('../../.cache/', import.meta.url);
 const WIKI = 'https://hearthstone.wiki.gg/api.php';
 const CARDS = 'https://api.hearthstonejson.com/v1';
@@ -18,7 +20,7 @@ const PAGE = 500;
 /** Patches of the wiki that have no card data: the server answers 404. */
 const NO_CARD_DATA = new Set([1, 22017, 94969, 144666, 189384, 207468]);
 
-/** Value of `craftingEvent` on the wiki for a card that can never be crafted. */
+/** The wiki names an event from which a card can be crafted. This event never comes. */
 const NEVER = 164;
 
 export interface Patch {
@@ -35,7 +37,8 @@ export interface RawCard {
   /** Text id, for example EX1_279. */
   code: string;
   name: string;
-  set: string;
+  /** Missing in a few builds, most often for cards that are not released yet. */
+  set?: string;
   /** Missing for a few cards that are in the data by mistake. */
   rarity?: string;
   classes: string[];
@@ -55,11 +58,20 @@ export async function fetchPatches(): Promise<Patch[]> {
     .filter(({ build }) => !NO_CARD_DATA.has(build));
 }
 
-/** Numbers of the cards whose normal copy cannot be crafted, see `cardSpans`. */
-export async function fetchUncraftable(): Promise<Set<number>> {
-  const rows = await cached('uncraftable.json.gz', () =>
-    wikiTable('Card', ['dbfId'], `craftingEvent=${NEVER}`, 'dbfId'));
-  return new Set(rows.map((row) => Number(row.dbfId)));
+/**
+ * The copies of each card that are only gifts. The wiki says on the pages of these cards that such
+ * a copy "cannot be crafted or opened from card packs", see
+ * https://hearthstone.wiki.gg/wiki/Template:Card_template/Constructed/How_to_get/Collectible
+ */
+export async function fetchGifts(): Promise<Map<number, Copies>> {
+  const rows = await cached('gifts.json.gz', () =>
+    wikiTable('Card', ['dbfId', 'craftingEvent', 'goldenCraftingEvent'],
+      `craftingEvent=${NEVER} OR goldenCraftingEvent=${NEVER}`, 'dbfId'));
+  return new Map(rows.map((row) => {
+    const normal = Number(row.craftingEvent) === NEVER;
+    const golden = Number(row.goldenCraftingEvent) === NEVER;
+    return [Number(row.dbfId), normal && golden ? 'both' : normal ? 'normal' : 'golden'];
+  }));
 }
 
 /** Collectible cards of each build, in the same order as `builds`. */

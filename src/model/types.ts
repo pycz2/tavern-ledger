@@ -2,6 +2,9 @@
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 
+/** Copies of a card: the normal ones, the golden ones or both. */
+export type Copies = 'normal' | 'golden' | 'both';
+
 export type Reason = 'set' | 'mini-set' | 'rotation' | 'rules';
 
 export interface Sourced {
@@ -57,13 +60,31 @@ export interface CardSpan {
   classes: string[];
   mini: boolean;
   /**
-   * Present if the normal copy is a gift: it cannot be crafted and does not drop from packs.
-   * An expansion has a few such cards, for example a legendary card for the first login.
+   * The copies that are only gifts: they can be neither crafted nor opened from packs.
+   * Missing for a usual card. An expansion has a few gifts, for example a legendary card for
+   * the first login (`both`) and common cards with a golden copy as a prize (`golden`).
    */
-  reward?: true;
+  gift?: Copies;
   /** First version with the card, a position in `Data.versions`. */
   from: number;
   /** Last version with the card, null if it is still there. */
+  to: number | null;
+}
+
+/**
+ * One stay of a card in the Core set. Every player can use the copies of this set for free, and
+ * the original card still has to be crafted or opened. Cards without an original are not here.
+ */
+export interface CoreSpan {
+  /**
+   * Number of the original card, the `id` of a `CardSpan`. A few cards were printed again in the
+   * set WONDERS under a new number. Only the one that Core copied is here.
+   */
+  id: number;
+  /** Number of the free copy. */
+  core: number;
+  /** First and last version with the free copy, as in `CardSpan`. */
+  from: number;
   to: number | null;
 }
 
@@ -71,4 +92,5 @@ export interface Data {
   versions: Version[];
   sets: SetInfo[];
   cards: CardSpan[];
+  core: CoreSpan[];
 }

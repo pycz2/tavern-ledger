@@ -1,4 +1,4 @@
-// Builds `data/cards.json` and `data/builds.json` from the card data of all builds.
+// Builds `data/cards.json`, `data/core.json` and `data/builds.json` from the card data of all builds.
 // Run it with `npm run data`. People write `data/timeline.json` and `data/sets.json`.
 
 import { writeFileSync } from 'node:fs';
@@ -6,8 +6,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { cardSpans, factsKey, readHistory } from './cards.ts';
+import { coreSpans } from './core.ts';
 import { EXTRA_BUILDS } from './corrections.ts';
-import { fetchBuilds, fetchPatches, fetchUncraftable, type Patch } from './fetch.ts';
+import { fetchBuilds, fetchGifts, fetchPatches, type Patch } from './fetch.ts';
 import { loadTimeline } from './load.ts';
 import { correctedChanges } from './timeline.ts';
 import { mismatchedVersions, unexplainedChanges, validate } from './validate.ts';
@@ -22,11 +23,12 @@ const patches = [...await fetchPatches(), ...extra]
 const launch = patches.findLastIndex((patch) => patch.date <= versions[0].date);
 const live = patches.slice(launch);
 
-const { builds, facts } = readHistory(live, await fetchBuilds(live.map(({ build }) => build)));
-const uncraftable = await fetchUncraftable();
-const cards = cardSpans(correctedChanges(builds), facts, versions, sets, uncraftable);
+const raw = await fetchBuilds(live.map(({ build }) => build));
+const { builds, facts } = readHistory(live, raw);
+const cards = cardSpans(correctedChanges(builds), facts, versions, sets, await fetchGifts());
+const { spans: core, withoutOriginal } = coreSpans(live, raw, cards, versions);
 
-const data = { versions, sets, cards };
+const data = { versions, sets, cards, core };
 const problems = [
   ...unexplainedChanges(data, builds, undefined, (card, set) => `${facts.get(factsKey(card, set))?.name} (${card})`),
   ...mismatchedVersions(data, builds),
@@ -38,7 +40,10 @@ if (problems.length > 0) {
 }
 write('builds.json', builds);
 write('cards.json', cards);
-console.log(`${versions.length} versions, ${sets.length} sets, ${cards.length} card spans from ${builds.length} builds`);
+write('core.json', core);
+console.log(`${versions.length} versions, ${sets.length} sets, ${cards.length} card spans and ${core.length} Core spans ` +
+  `from ${builds.length} builds`);
+console.log(`${withoutOriginal.length} Core cards have no original in cards.json: ${withoutOriginal.join(', ')}`);
 
 /** One entry per line, so that a new card is one new line in the diff. */
 function write(name: string, entries: object[]): void {
