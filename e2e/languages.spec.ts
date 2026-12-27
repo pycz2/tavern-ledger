@@ -126,13 +126,15 @@ test('right_to_left', async ({ page }) => {
   await page.keyboard.press('ArrowLeft');
   await expect(slider).toHaveValue('51');
 
-  // Numbers grow to the right in the chart, as in every language.
-  const labels = page.locator('.chart-axis > span');
-  const places = await labels.evaluateAll((labels) => labels.map((label) => label.getBoundingClientRect().left));
-  expect(places.length).toBeGreaterThan(1);
-  expect(places).toEqual([...places].sort((a, b) => a - b));
-  const numbers = (await labels.allTextContents()).map(Number);
-  expect(numbers).toEqual([...numbers].sort((a, b) => a - b));
+  // Numbers grow to the right in every chart, as in every language.
+  const axes = await page.locator('.chart-axis').evaluateAll((axes) => axes.map((axis) =>
+    [...axis.children].map((label) => ({ at: label.getBoundingClientRect().left, number: Number(label.textContent) }))));
+  expect(axes.length).toBeGreaterThan(1);
+  for (const labels of axes) {
+    expect(labels.length).toBeGreaterThan(1);
+    expect(labels).toEqual(labels.toSorted((a, b) => a.at - b.at));
+    expect(labels).toEqual(labels.toSorted((a, b) => a.number - b.number));
+  }
   const pin = page.locator('.chart-mark').first();
   const before = (await pin.boundingBox())!.x;
   await slider.fill('95');

@@ -303,13 +303,13 @@ export const en = {
       signature: 'Signature legendary',
     },
     goal: {
-      title: 'What is still to find',
+      title: 'What is left to find',
       text: (cards: number, copies: number) =>
         `The goal has ${count(cards, 'card', 'cards')}. A deck holds one copy of a legendary card and two of any other, so that makes ${count(copies, 'copy', 'copies')}.`,
       copies: 'Copies in the goal',
       owned: 'you have already',
       fromSets: 'come with whole sets',
-      toFind: 'Still to find',
+      toFind: 'Left to find',
       enough: (percent: string) => `Enough for ${percent} of the goal`,
       core: 'Free copies from the Core set count as copies that you have.',
       nothing: 'Nothing is left to find, so no packs are needed.',

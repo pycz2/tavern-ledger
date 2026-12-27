@@ -30,7 +30,7 @@ test('one_player_stands_for_the_middle', async ({ page }) => {
   for (const hash of ['#v=2017-08-10&sets=ICECROWN', '#v=2014-12-08&extra=expert1:10', '#v=2014-12-08&dust=off&p=60']) {
     await open(page, hash);
     const [goal, trial, players] = [
-      await numbers(page, 'What is still to find'), await numbers(page, 'One player opens packs'),
+      await numbers(page, 'What is left to find'), await numbers(page, 'One player opens packs'),
       await numbers(page, 'The same for 10,000 players'),
     ];
     expect(trial.get('Packs bought')).toEqual(players.get('The player from the middle'));
@@ -38,10 +38,10 @@ test('one_player_stands_for_the_middle', async ({ page }) => {
 
     const crafted = trial.get('crafted') ?? [0, 0];
     expect(trial.get('Copies for the goal')).toEqual(sum(trial.get('found in packs')!, crafted));
-    const enough = goal.get('Enough for 60% of the goal') ?? goal.get('Still to find')!;
+    const enough = goal.get('Enough for 60% of the goal') ?? goal.get('Left to find')!;
     trial.get('Copies for the goal')!.forEach((copies, side) => expect(copies).toBeGreaterThanOrEqual(enough[side]));
     expect(goal.get('Copies in the goal'))
-      .toEqual(sum(goal.get('Still to find')!, goal.get('come with whole sets') ?? [0, 0]));
+      .toEqual(sum(goal.get('Left to find')!, goal.get('come with whole sets') ?? [0, 0]));
     if (!hash.includes('dust=off')) {
       expect(trial.get('Dust')).toEqual(sum(trial.get('spent on crafting')!, trial.get('left over')!));
     }
@@ -63,11 +63,11 @@ test('steps_without_a_word_to_say_are_left_out', async ({ page }) => {
   // Out of reach: what the goal needs, the odds and the rules, and no players.
   await open(page, '#v=2018-12-04&sets=HOF&dust=off');
   await expect(titles(page)).toHaveText([
-    'What is still to find', 'What is in a pack', 'Which rules apply', 'How the chance grows', 'What is simpler than in the game',
+    'What is left to find', 'What is in a pack', 'Which rules apply', 'How the chance grows', 'What is simpler than in the game',
   ]);
   // Whole sets have all of it, and nobody buys a pack.
   await open(page, '#v=2014-12-08&sets=NAXX');
-  await expect(titles(page)).toHaveText(['What is still to find', 'Check it yourself']);
+  await expect(titles(page)).toHaveText(['What is left to find', 'Check it yourself']);
   await expect(method(page)).toContainText('Nothing is left to find');
   await open(page, '#v=2017-08-10&sets=ICECROWN&cur=none');
   await expect(step(page, 'What the packs cost')).toHaveCount(0);
