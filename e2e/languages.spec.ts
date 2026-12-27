@@ -64,6 +64,30 @@ async function expectGoodLayout(page: Page, address: (hash: string) => string) {
   await expect(page.locator('dialog .card-name').first()).not.toHaveText('…');
   await expectGoodWidths(page, 'collection');
   await expectNoBarriers(page, 'collection');
+  await page.locator('dialog .page-head .button').click();
+
+  await page.locator('.single-cards [data-home]').click();
+  await page.locator('dialog .set-name').first().click();
+  await page.locator('dialog .set-rarity .many').first().click();
+  await expect(page.locator('dialog .card-name').first()).not.toHaveText('…');
+  await expectGoodWidths(page, 'cards of the goal');
+  await page.locator('dialog .page-head .button').click();
+
+  await page.locator('.helper-section [data-home]').click();
+  await page.locator('dialog .comparison select').selectOption('gold');
+  await expect(page.locator('dialog .plan-row').nth(3)).toBeAttached();
+  const field = page.locator('dialog .record-search input');
+  await field.fill('a');
+  await field.press('Enter');
+  // Not every alphabet has this letter.
+  await expect(page.locator('dialog .record .hint').first()).toBeVisible();
+  await page.locator('dialog details').evaluateAll((all: HTMLDetailsElement[]) => {
+    for (const details of all) details.open = true;
+  });
+  await expectGoodWidths(page, 'helper');
+  await page.locator('dialog .record-save .button').click();
+  await expect(page.locator('dialog .news')).not.toBeEmpty();
+  await expectGoodWidths(page, 'helper after a pack');
 }
 
 async function expectGoodWidths(page: Page, what: string) {

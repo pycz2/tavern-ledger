@@ -490,7 +490,8 @@ export const en = {
     own: (packs: number) => `You already have ${count(packs, 'such pack', 'such packs')}.`,
     equal: (kinds: number) => `${count(kinds, 'other kind of packs is', 'other kinds of packs are')} just as good.`,
     /** The pack at this limit has the card for certain. */
-    legendary: (packs: number) => `A legendary card is at most ${count(packs, 'pack', 'packs')} away.`,
+    legendary: (packs: number) =>
+      (packs === 1 ? 'The next pack has a legendary card for certain.' : `A legendary card is at most ${count(packs, 'pack', 'packs')} away.`),
     reached: 'You need no more packs: your cards and dust are enough for the goal.',
     craft: 'Craft these cards:',
     useless: 'None of these packs brings the goal closer.',

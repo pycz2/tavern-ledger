@@ -43,6 +43,9 @@ startAdvice(data, { advise });
 
 const icecrown = cardsForGoals(data, 'any', today(data)).filter(({ set }) => set === 'ICECROWN');
 const wanted = () => goalCards(data, settings.value.goal, today(data));
+// Through a function, or the type of the last comparison sticks to them.
+const lastNews = () => goalNews.value;
+const lastAdvice = () => advice.value;
 const settle = async () => {
   mock.timers.tick(200);
   for (let i = 0; i < 5; i++) await Promise.resolve();
@@ -57,7 +60,7 @@ test('single_cards_and_their_news', () => {
 
   const before = settings.value.goal;
   wantMany(data, icecrown, true, 'ICECROWN');
-  assert.deepEqual(goalNews.value?.news, { kind: 'all', cards: 'ICECROWN' });
+  assert.deepEqual(lastNews()?.news, { kind: 'all', cards: 'ICECROWN' });
   assert.equal([...wanted().values()].reduce((sum, copies) => sum + copies), icecrown.reduce((sum, card) => sum + playset(card), 0));
   takeBackGoal();
   assert.deepEqual(settings.value.goal, before);
@@ -70,16 +73,16 @@ test('single_cards_and_their_news', () => {
   // Other settings are not the goal.
   undoCards();
   update({ dust: 'off' });
-  assert.equal(goalNews.value?.news.kind, 'undone');
+  assert.equal(lastNews()?.news.kind, 'undone');
   assert.equal(wanted().size, 0);
 });
 
 test('deck_goes_into_the_goal', () => {
   updateGoal({ sets: [], cards: {}, percent: 100 });
   assert.equal(addDeck(data, 'no deck'), false);
-  assert.deepEqual([goalNews.value?.news.kind, goalNews.value?.before], ['not-deck', null]);
+  assert.deepEqual([lastNews()?.news.kind, lastNews()?.before], ['not-deck', null]);
   assert.equal(addDeck(data, '### Deck\nAAECAf0EAA+KAckDqwTLBKsFtAWWBuwFwQjmDZYNwxbSF9gXlxkA\n#'), true);
-  const news = goalNews.value!.news;
+  const { news } = lastNews()!;
   assert.ok(news.kind === 'deck' && news.cards > 0);
   assert.equal(wanted().size, news.cards);
   takeBackGoal();
@@ -144,5 +147,5 @@ test('advice_follows_the_settings', async () => {
   assert.equal(advice.value, null);
   asked[1].answer.resolve(REACHED);
   await settle();
-  assert.equal(advice.value!.advised!.kind, 'reached');
+  assert.equal(lastAdvice()!.advised!.kind, 'reached');
 });
