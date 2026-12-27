@@ -368,7 +368,7 @@ export const en = {
       title: 'One player opens packs',
       text: 'This is a player from the middle: about half of the others needed fewer packs, and half needed more.',
       bought: 'Packs bought',
-      free: 'packs from before',
+      free: 'Packs from before',
       cards: 'Cards from packs',
       useful: 'the goal needed',
       useless: 'extra or outside the goal',
@@ -393,6 +393,7 @@ export const en = {
       details: 'The account by rarity',
       dusted: 'Copies turned into dust',
       dustGained: 'Dust for them',
+      foundCopies: 'Copies found for the goal',
       craftedCopies: 'Copies crafted',
     },
     players: {

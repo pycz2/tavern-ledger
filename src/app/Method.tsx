@@ -298,8 +298,13 @@ function RulesStep({ sides, settings }: { sides: BuiltSide[]; settings: Settings
 function PityStep({ data, sides, settings }: { data: Data; sides: BuiltSide[]; settings: Settings }) {
   const { pity: texts } = t.value.method;
   // The curve is almost the same on both days. The current rules have the exact averages.
-  const [{ drops, rows }] = oddsOf(data, sides.at(-1)!.state.built);
+  const shown = sides.at(-1)!;
+  const [{ drops, rows }] = oddsOf(data, shown.state.built);
   const { rarity, quality, average, limit } = rowToShow(rows, settings.goal);
+  const isSame = sides.every(({ state }) => {
+    const other = rowToShow(oddsOf(data, state.built)[0].rows, settings.goal);
+    return other.average === average && other.limit === limit;
+  });
   const isPerCard = drops === 'catch-up';
   const curve = pityCurve(average, limit);
   const name = cardName(rarity, quality);
@@ -322,8 +327,9 @@ function PityStep({ data, sides, settings }: { data: Data; sides: BuiltSide[]; s
         </>
       )}
     >
+      {!isSame && <p><SideName side={shown} /></p>}
       <LineChart
-        lines={[{ which: 'both', points: curve.map((chance, i) => [i + 1, chance]) }]}
+        lines={[{ which: isSame ? 'both' : shown.which, points: curve.map((chance, i) => [i + 1, chance]) }]}
         from={1} to={limit} most={1}
         peak={{ text: formatPercent(100), at: 'end' }}
         mean={{ value: average, text: texts.average(formatShare(average)) }}
@@ -388,7 +394,7 @@ function TrialStep({ sides, settings, isNamed }: { sides: AnsweredSide[]; settin
         groups={[
           [
             { name: texts.bought, isMain: true, value: of(({ bought }) => sum(bought)) },
-            { name: texts.free, value: only((side) => giftsOf(side) > 0, (side) => formatNumber(giftsOf(side))) },
+            { name: texts.free, isMain: true, value: only((side) => giftsOf(side) > 0, (side) => formatNumber(giftsOf(side))) },
           ],
           [
             { name: texts.cards, isMain: true, value: of(({ cards }) => sum(cards.flat())) },
@@ -417,7 +423,7 @@ function TrialStep({ sides, settings, isNamed }: { sides: AnsweredSide[]; settin
           sides={sides} isNamed={isNamed}
           groups={[
             byRarity(texts.cards, ({ cards }, i) => sum(cards[i])),
-            byRarity(texts.found, ({ useful }, i) => useful[i]),
+            byRarity(texts.foundCopies, ({ useful }, i) => useful[i]),
             ...(isDustOn
               ? [byRarity(texts.dusted, ({ dusted }, i) => sum(dusted[i])), byRarity(texts.dustGained, ({ dust }, i) => dust[i])]
               : []),
@@ -429,17 +435,19 @@ function TrialStep({ sides, settings, isNamed }: { sides: AnsweredSide[]; settin
   );
 }
 
-/** Why the last cards take so long. Only where the first half of the packs did give more than the second. */
+/** Why the last cards take so long. Only where the first half of the packs did give much more than the second. */
 function Halves({ sides, isNamed }: { sides: AnsweredSide[]; isNamed: boolean }) {
   const { trial: texts } = t.value.method;
+  // With less than this the numbers would not show what the text says.
   const FEWEST_PACKS = 5;
+  const LEAST_RATIO = 1.5;
   const halves = sides.flatMap((side) => {
     const { journal } = side.state;
     if (!journal) return [];
     const [first, rest] = halvesOf(journal);
-    return first.packs >= FEWEST_PACKS && first.copies > rest.copies ? [{ side, first, rest }] : [];
+    return first.packs >= FEWEST_PACKS && first.copies >= LEAST_RATIO * rest.copies ? [{ side, first, rest }] : [];
   });
-  if (halves.length === 0) return null;
+  if (halves.length < sides.length) return null;
   return (
     <>
       {halves.map(({ side, first, rest }) => (
@@ -553,7 +561,8 @@ function PriceStep({ data, sides, settings, isNamed }: {
         name: texts.times(packs, formatMoney(price, currency)),
         value: (side) => {
           const bundle = bundles.get(side)!.find((bundle) => bundle.packs === packs && bundle.price === price);
-          if (!bundle) return texts.notOffered;
+          // Without the currency there was nothing at all, and the row of the sum says so.
+          if (!bundle) return isCurrencyUsed(data, currency, side.date) ? texts.notOffered : '';
           return bundle.times === null ? PENDING : `× ${formatNumber(bundle.times)}`;
         },
       }));

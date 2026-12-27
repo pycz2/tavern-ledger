@@ -95,7 +95,7 @@
   font-weight: 700;
 }
 
-.method .ledger tbody > .is-main ~ tr {
+.method .ledger tbody > .is-main ~ tr:not(.is-main) {
   color: var(--ink-soft);
 }
 
