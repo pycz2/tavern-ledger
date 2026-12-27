@@ -215,7 +215,7 @@ export const ru: Messages = {
     'golden-standard': 'золотые стандартные паки',
     'golden-wild': 'золотые вольные паки',
     signature: 'паки с особыми картами',
-    'catch-up': 'паки Catch-Up',
+    'catch-up': 'паки для догоняющих',
   },
   packNames: {
     golden: (name) => `${name}, золотой пак`,
@@ -225,7 +225,7 @@ export const ru: Messages = {
     'golden-standard': 'Золотой стандартный пак',
     'golden-wild': 'Золотой вольный пак',
     class: (name) => `Пак класса: ${name}`,
-    'catch-up': (name) => `Пак Catch-Up: ${name}`,
+    'catch-up': (name) => `Пак для догоняющих: ${name}`,
     // The names of the raptor and the scarab are from the game.
     years: {
       dragon: 'Год Дракона',
