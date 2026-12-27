@@ -200,8 +200,8 @@ test('missing_answers_are_explained', async ({ page }) => {
   await expect(side(page, 'Then')).toContainText('These packs did not exist yet: Standard packs.');
   await expect(side(page, 'Now')).toContainText('758 packs');
   await page.goto('#v=2018-12-04&sets=HOF&dust=off');
-  await expect(side(page, 'Then')).toContainText('there is no way to get 21 copies');
-  await expect(side(page, 'Now')).toContainText('there is no way to get 5 copies');
+  await expect(side(page, 'Then')).toContainText('21 copies are missing');
+  await expect(side(page, 'Now')).toContainText('5 copies are missing');
   await page.goto('#v=2014-12-08&cls=DEATHKNIGHT');
   await expect(page.getByText('This version has no cards that fit your goal.')).toBeVisible();
   await expect(page.getByRole('status')).toHaveText(/^The answer is ready\./);
