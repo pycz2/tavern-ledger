@@ -6,6 +6,7 @@ import './ui/ui.css';
 import './frame.css';
 import './result.css';
 import './distribution.css';
+import './details.css';
 
 import { effect } from '@preact/signals';
 import { render } from 'preact';

@@ -9,7 +9,8 @@ import { cardsOutOfReach } from '../../model/unreachable.ts';
 
 /** So many trials give the first answer. */
 const FIRST_TRIALS = 1000;
-const ALL_TRIALS = 10_000;
+/** And so many the final one. */
+export const ALL_TRIALS = 10_000;
 const FIRST_SEED = 1n;
 
 export type SideState =
