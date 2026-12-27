@@ -60,9 +60,11 @@
   font-size: var(--text-section);
 }
 
+/* As high as its line, whatever its baseline is. */
 .side-name {
   display: inline-flex;
   align-items: center;
+  vertical-align: top;
   gap: 0.5rem;
 }
 
@@ -118,7 +120,7 @@
  * What belongs to earlier settings is pale until something newer comes. Of the large number only the letters are, because
  * their ground still has to cover the lines.
  */
-[aria-busy='true'] :is(.number-figure > span, .number-unit, .side > p, .trouble, .ledger, .chart) {
+[aria-busy='true'] :is(.number-figure > span, .number-unit, .side > p, .trouble, .ledger, .chart, .plan-rows, .facts) {
   opacity: 0.5;
 }
 

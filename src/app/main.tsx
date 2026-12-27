@@ -9,6 +9,7 @@ import './timeline.css';
 import './forms.css';
 import './result.css';
 import './distribution.css';
+import './details.css';
 
 import { effect } from '@preact/signals';
 import { type ComponentChildren, render } from 'preact';

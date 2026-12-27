@@ -363,11 +363,8 @@ body::before {
   block-size: 0.75em;
 }
 
-.phone-bar strong {
-  color: var(--of-side);
-}
-
 .phone-bar .bar-number {
+  color: var(--of-side);
   font: 800 1.375em var(--serif);
   font-variant-numeric: lining-nums;
 }
@@ -384,13 +381,12 @@ body::before {
   }
 
   .page-answer {
-    --away-from-edge: 1rem;
-
     position: sticky;
-    /* A page higher than the window stops when its end is in sight. */
-    inset-block-start: min(var(--away-from-edge), 100dvh - var(--page-height, 0px) - var(--away-from-edge));
+    /* The numbers stay in sight. The end of a page higher than the window comes with the end of the left page. */
+    /* The pack stands out over the page, and it also stays in the window. */
+    inset-block-start: 2rem;
     align-self: start;
-    min-block-size: calc(100dvh - 2 * var(--away-from-edge));
+    min-block-size: calc(100dvh - 3rem);
   }
 
   /*

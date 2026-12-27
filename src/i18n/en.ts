@@ -236,6 +236,47 @@ export const en = {
       scarab: 'Year of the Scarab',
     } as Record<string, string>,
   },
+  // The sheet under the pages.
+  plan: {
+    title: 'Which packs',
+    explanation: 'How many packs of each kind you buy on average.',
+    /** A number that would round to nothing. */
+    lessThan: (packs: string) => `less than ${packs}`,
+    more: (number: number) => count(number, 'more kind of packs', 'more kinds of packs'),
+  },
+  wholeSets: {
+    title: 'Whole sets',
+    note: 'The price above already includes them.',
+    set: 'Set',
+    kinds: { adventure: 'Adventures', 'mini-set': 'Mini-sets' },
+    more: (number: number) => count(number, 'more set', 'more sets'),
+  },
+  sources: {
+    title: 'Where these numbers come from',
+    method: (trials: string) => `The program opens packs one by one by the rules of the game, until your goal is complete. It does this ${trials} times, because luck is different every time. The numbers are still approximate: the number of trials is limited, and some of the odds, prices and dates are estimates.`,
+    estimated: 'What is only an estimate',
+    known: 'Dates and rules',
+    version: (date: string) => `Game version of ${date}`,
+    rules: (date: string) => `Pack rules since ${date}`,
+    pages: (number: number) => count(number, 'page', 'pages'),
+    estimates: {
+      pityCurve: 'How the chance of an epic or legendary card grows with every pack without one',
+      version: (date: string) => `The day of the version of ${date} and what changed in it`,
+      rules: (date: string) => `The day when the pack rules of ${date} began`,
+      drops: (date: string, packs: string) => `Card odds since ${date}: ${packs}`,
+      dropTables: {
+        normal: 'usual packs', golden: 'golden packs', 'golden-expansion': 'golden packs of expansions',
+        signature: 'signature packs', 'catch-up': 'Catch-Up packs',
+      },
+      pack: (name: string) => `When players could get these packs: ${name}`,
+      signature: 'Which signature cards packs give, and since when',
+      price: (inCurrency: string, item: string) => `Price ${inCurrency}: ${item}`,
+      inCurrency: {
+        gold: 'in gold', runestones: 'in runestones', USD: 'in US dollars', EUR: 'in euros', GBP: 'in pounds',
+      } as Record<string, string>,
+      wholeSets: { adventure: 'adventures', 'mini-set': 'mini-sets' },
+    },
+  },
 
   about: 'Tavern Ledger is an unofficial fan project. Hearthstone is a trademark of Blizzard Entertainment, which also owns the names of the cards and sets.',
   reportNumber: 'Report a wrong number',

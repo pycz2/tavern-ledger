@@ -1,7 +1,6 @@
 // The whole page as a thing: the counter, the open ledger with its two pages, and one more sheet under it.
 
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
 
 import { t } from '../i18n/index.ts';
 import { Footer } from './Footer.tsx';
@@ -29,33 +28,17 @@ export function Frame({ timeline, goal, answer, details }: {
             <div class="page-head"><h2>{t.value.goalTitle}</h2></div>
             <div class="page-ruled">{goal}</div>
           </div>
-          <AnswerPage>{answer}</AnswerPage>
+          <div class="page page-answer" id="answer" tabIndex={-1}>
+            <div class="page-head">
+              <h2>{t.value.answerTitle}</h2>
+              <PackOpening />
+            </div>
+            <div class="page-ruled">{answer}</div>
+          </div>
         </div>
         {details && <div class="page page-details"><div class="page-ruled">{details}</div></div>}
       </main>
       <Footer />
     </>
-  );
-}
-
-function AnswerPage({ children }: { children: ComponentChildren }) {
-  const page = useRef<HTMLDivElement>(null);
-  // The styles need the height to keep a page in sight that is higher than the window.
-  useEffect(() => {
-    const element = page.current!;
-    const observer = new ResizeObserver(() => {
-      element.style.setProperty('--page-height', `${element.offsetHeight}px`);
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  return (
-    <div ref={page} class="page page-answer" id="answer" tabIndex={-1}>
-      <div class="page-head">
-        <h2>{t.value.answerTitle}</h2>
-        <PackOpening />
-      </div>
-      <div class="page-ruled">{children}</div>
-    </div>
   );
 }
