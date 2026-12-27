@@ -47,6 +47,7 @@ export type LanguageCode = keyof typeof LANGUAGES;
 const TEXTS = {
   en: () => import('./en.ts').then(({ en }) => en),
   ru: () => import('./ru.ts').then(({ ru }) => ru),
+  de: () => import('./de.ts').then(({ de }) => de),
 } satisfies Partial<Record<LanguageCode, () => Promise<Messages>>>;
 
 /** A language that the player can choose. */

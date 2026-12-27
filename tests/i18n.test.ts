@@ -241,9 +241,9 @@ test('every_language_writes_numbers_that_the_game_has', () => {
 
 test('language_of_the_browser', () => {
   assert.equal(preferredLocale(['ru-RU', 'en-US']), 'ru');
-  assert.equal(preferredLocale(['de-DE', 'RU', 'en']), 'ru');
+  assert.equal(preferredLocale(['sv-SE', 'RU', 'en']), 'ru');
   assert.equal(preferredLocale(['en-GB', 'ru']), 'en');
-  assert.equal(preferredLocale(['de', 'fr']), 'en');
+  assert.equal(preferredLocale(['sv', 'nl']), 'en');
   assert.equal(preferredLocale([]), 'en');
 
   const all = Object.keys(LANGUAGES) as LanguageCode[];
