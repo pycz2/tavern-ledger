@@ -55,7 +55,7 @@ export const zhTW: Messages = {
 
   // The left page
   sets: '系列',
-  setChoices: { all: '全部', standard: '標準', chosen: '自選' },
+  setChoices: { all: '全部', standard: '標準', chosen: '自選', cards: '指定卡牌' },
   standardSince: (date) => `${date}推出`,
   wholeYear: (year) => `${year}全年`,
   rarities: '稀有度',
@@ -75,6 +75,32 @@ export const zhTW: Messages = {
   share: '收集比例',
   shareText: (percent) => `總張數的${percent}`,
   keepOne: '至少要選一項。',
+
+  goalCards: {
+    choose: '選擇卡牌',
+    change: '增減單張卡牌',
+    noneYet: '請一張一張選擇卡牌，或貼上套牌代碼。',
+    chosen: (cards, copies) => `${count(cards, '種')}卡牌，共${count(copies, '張')}`,
+    added: (cards) => `單獨加入了${count(cards, '種')}卡牌。`,
+    leftOut: (cards) => `單獨排除了${count(cards, '種')}卡牌。`,
+    undo: '取消這些變更',
+    deck: '套牌代碼',
+    deckHint: '在遊戲或其他網站複製套牌，再貼到這裡。',
+    news: {
+      deck: (cards) => `這副套牌有${count(cards, '種')}卡牌在目標裡。`,
+      free: (cards) => `有${count(cards, '種')}屬於免費的核心系列。`,
+      others: (cards) => `有${count(cards, '種')}不符合所選的遊戲版本或卡牌版本。`,
+      notDeck: '裡面沒有套牌代碼。',
+      all: (cards) => `已加入目標：${cards}。`,
+      none: (cards) => `已移出目標：${cards}。`,
+      undone: '單張卡牌的變更已全部取消。',
+    },
+    // The window
+    title: '目標卡牌',
+    howTo: '標記每種卡牌想要幾張。要查看卡牌，請展開系列。',
+    onlyGoal: '只看目標卡牌',
+    cardsOf: (cards, most) => `${cards}/${most}種`,
+  },
 
   packsTitle: '要開哪種包',
   mainPack: '主要開的包',
@@ -145,7 +171,8 @@ export const zhTW: Messages = {
   },
   trouble: {
     filters: {
-      sets: { reason: (names) => `目標只包含這些系列的卡牌：${names}。`, none: '目標沒有選擇系列。', fix: '所有系列' },
+      sets: { reason: (names) => `目標只包含這些系列的卡牌：${names}。`, none: '目標沒有選擇系列，也沒有指定卡牌。', fix: '所有系列' },
+      cards: { reason: '符合其他條件的卡牌都被你排除了。', fix: '恢復排除的卡牌' },
       classes: { reason: (names) => `目標只包含這些職業的卡牌：${names}。`, none: '目標沒有選擇職業。', fix: '所有職業' },
       rarities: { reason: '所選的稀有度裡沒有這樣的卡牌。', none: '目標沒有選擇稀有度。', fix: '所有稀有度' },
       quality: {
@@ -273,6 +300,8 @@ export const zhTW: Messages = {
       title: '還缺幾張',
       text: (cards, copies) =>
         `目標有${count(cards, '種')}卡牌。一副套牌裡，同一張傳說只能放一張，其他卡牌可以放兩張，所以總共要${count(copies, '張')}。`,
+      textOfChosen: (cards, copies) =>
+        `目標有${count(cards, '種')}卡牌。照你選的張數，總共要${count(copies, '張')}。`,
       copies: '目標張數',
       owned: '已經擁有',
       fromSets: '整套購買取得',
@@ -406,6 +435,57 @@ export const zhTW: Messages = {
       engine: '計算的程式碼',
       checks: '與已知資料的比對',
     },
+  },
+
+  // Which pack to open next, and the window where the player records opened packs.
+  helper: {
+    title: '下一包開什麼',
+    open: '記錄開包結果',
+    explanation: '每記錄一包，都會重新計算建議。',
+    nextPack: (chance, copies, dust) =>
+      `有${chance}的機率開到你需要的卡牌，平均能拿到${copies}張目標卡牌和${dust}點魔塵。`,
+    own: (packs) => `這種卡牌包你已經有${count(packs, '個')}。`,
+    equal: (kinds) => `另外${count(kinds, '種')}卡牌包也一樣值得開。`,
+    legendary: (packs) => `最多再開${count(packs, '包')}，一定會開到傳說。`,
+    reached: '不用再開包了，你的卡牌和魔塵已經夠達成目標。',
+    craft: '請合成這些卡牌：',
+    useless: '這些卡牌包對目標都沒有幫助。',
+    notThere: '現在買不到這些卡牌包。',
+    failed: '無法算出建議。',
+
+    compare: '比較哪些卡牌包',
+    ofSettings: '設定中選的卡牌包',
+    ofShop: (inCurrency) => `商店所有卡牌包（依${inCurrency}價格）`,
+    comparison: '比較',
+    perPack: '開一包對目標的幫助有多大，最好的一種算100%。',
+    perPrice: '花同樣的錢對目標的幫助有多大，最好的一種算100%。',
+    price: (price) => `每包${price}`,
+
+    record: '這包開到了什麼',
+    card: '開到的卡牌',
+    cardHint: '輸入部分名稱，按 Enter 鍵新增第一張卡牌。',
+    notInPack: '這種包裡沒有這樣的卡牌。',
+    adds: (card, kind) => `新增：${card}，${kind}`,
+    needed: '需要',
+    save: '加到我的收藏',
+    saveEmpty: '不填卡牌，直接記錄',
+    hint: '不需要的卡牌可以不填，但分解它們得到的魔塵就不會算進去。',
+    recorded: (pack) => `已記錄：${pack}。`,
+    copies: (copies) => `其中目標卡牌有${count(copies, '張')}。`,
+    sinceLegendary: '上次開到傳說後又開了幾包',
+    sinceLegendaryHint: '如果你知道這個數字，填上後建議會更準確。',
+
+    state: '離目標還差多少',
+    missing: '還缺張數',
+    dust: '已有的魔塵',
+    cost: '合成所有缺的卡牌需要的魔塵',
+    missingCards: (cards) => `還缺${count(cards, '種')}卡牌`,
+
+    how: '這個建議怎麼算出來的',
+    howText: '程式會依你的目標、收藏和魔塵設定來計算。它對每種卡牌包都連續模擬開包，最多40包，重複幾千次，再比較它們讓你離目標近了多少。',
+    howTimers: '程式會計算已經有多少包沒開到史詩或傳說，也會算上每個系列前10包必出的傳說。',
+    howSets: '你選擇購買的迷你系列和冒險篇章，都當作已經買了。',
+    howReload: '開了很多包之後，重新載入收藏比一張一張記錄更快。',
   },
 
   // The collection of the player.
