@@ -7,9 +7,11 @@ How many packs does it take to collect a set, a class or every card in Hearthsto
 **[Open the site](https://pycz2.github.io/tavern-ledger/)** · [По-русски](#по-русски)
 
 - Choose sets, rarities, classes, golden or signature copies, and what share of them you want.
+- Go down to single cards: add them, leave them out, or paste the code of a deck.
 - Open any kind of pack: expansion, Standard, Wild, class, year, golden, signature, Catch-Up.
 - Get the number of packs that is enough with the probability you choose, the price in gold, money and runestones, and a plan by set.
 - Start from your own collection. Paste it from HSReplay, type how many copies you have of each set, or mark single cards.
+- Get advice while you open packs. Record what was in a pack, and the site works out again which one to open next, with your dust settings, your own packs and the guaranteed legendary cards in mind.
 - See how the answer came about: the odds and rules in use, one player pack by pack, and how 10,000 players become one number.
 - Read the page in 19 languages. Those of the game have the official names of cards and sets.
 - Every setting is in the link, so you can share a goal. Your collection is not in the link and stays in your browser.
@@ -54,6 +56,12 @@ With your collection, saved from the site or from HSReplay:
 node tools/calc.ts --version 2017-08-10 --sets ICECROWN --collection collection.json
 ```
 
+The program also says which pack to open next. `--cards` changes the goal card by card, here two copies of Wild Pyromancer:
+
+```sh
+node tools/calc.ts --sets none --cards 1014=2
+```
+
 | Command | What it does |
 |---|---|
 | `npm test` | checks of the data, the model and the engine |
@@ -63,7 +71,7 @@ node tools/calc.ts --version 2017-08-10 --sets ICECROWN --collection collection.
 
 ## По-русски
 
-Сайт считает, сколько паков Hearthstone нужно открыть, чтобы собрать выбранные карты в любой из 63 версий игры, и сколько это стоит в золоте, деньгах и рунах. Есть два ответа: по правилам и ценам того дня и по нынешним. Можно начать со своей коллекции: вставить её с HSReplay, ввести по наборам или отметить по картам. Она остаётся в вашем браузере. Сайт показывает, как получился ответ, и говорит на 19 языках.
+Сайт считает, сколько паков Hearthstone нужно открыть, чтобы собрать выбранные карты в любой из 63 версий игры, и сколько это стоит в золоте, деньгах и рунах. Есть два ответа: по правилам и ценам того дня и по нынешним. Можно начать со своей коллекции: вставить её с HSReplay, ввести по наборам или отметить по картам. Она остаётся в вашем браузере. Цель можно собрать по отдельным картам или вставить код колоды. Помощник подсказывает, какой пак открыть следующим, и пересчитывает совет после каждого записанного пака. Сайт показывает, как получился ответ, и говорит на 19 языках.
 
 [Как всё задумано](docs/superpowers/specs/2026-12-26-tavern-ledger-design.md) · [Откуда данные](docs/data-sources.md) · [Проверка ответов](docs/checks/stage-1.md) · [Исходный запрос](docs/request.md)
 

@@ -82,13 +82,13 @@ export function RecordForm({ data }: { data: Data }) {
           if (id !== pack.id) setDrawn([]);
         }}
       />
-      {!isFull && <CardSearch key={id} data={data} pack={pack} text={text} field={field} onText={setText} onAdd={add} />}
+      {!isFull && <CardSearch key={`cards-${id}`} data={data} pack={pack} text={text} field={field} onText={setText} onAdd={add} />}
       <DrawnCards drawn={drawn} needed={needed} onRemove={remove} />
       <div ref={saving} class="record-save">
         <Button kind={drawn.length > 0 ? 'solid' : 'quiet'} onClick={save}>{drawn.length > 0 ? texts.save : texts.saveEmpty}</Button>
         <p class="hint">{texts.hint}</p>
       </div>
-      <Timer key={id} data={data} pack={pack} />
+      <Timer key={`timer-${id}`} data={data} pack={pack} />
     </section>
   );
 }

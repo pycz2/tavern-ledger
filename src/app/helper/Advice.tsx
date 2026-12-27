@@ -1,6 +1,6 @@
 // The advice in words: the pack to open next and what to expect of it, or why there is none.
 
-import { formatNumber, formatPercent, formatTenths, gameNames, sentences, t } from '../../i18n/index.ts';
+import { formatAverage, formatChance, formatNumber, gameNames, sentences, t } from '../../i18n/index.ts';
 import { bestOffers, missingCards, type Offer, type Scope } from '../../model/advice.ts';
 import { currenciesOf, isCurrencyUsed } from '../../model/data.ts';
 import { packsToLegendary, today } from '../../model/packRecord.ts';
@@ -73,7 +73,7 @@ function Next({ data, offer: { id, own, chance, copies, dust }, others }: {
       <p>
         {sentences(
           ...(own > 0 ? [texts.own(own)] : []),
-          texts.nextPack(formatPercent(Math.round(chance * 100)), formatTenths(copies), formatNumber(Math.round(dust))),
+          texts.nextPack(formatChance(chance), formatAverage(copies), formatNumber(dust)),
         )}
       </p>
       {hints.length > 0 && <p class="hint">{sentences(...hints)}</p>}

@@ -20,8 +20,10 @@
 
 /* The window */
 
+/* A long word in one of the lists must not make the whole column wider than the page. */
 .helper {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--line) 3rem;
 }
 

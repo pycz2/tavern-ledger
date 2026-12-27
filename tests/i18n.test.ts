@@ -7,7 +7,7 @@ import { before, beforeEach, mock, test } from 'node:test';
 import { locale, preferredLocale } from '../src/app/state/preferences.ts';
 import { en } from '../src/i18n/en.ts';
 import {
-  asLabel, formatDate, formatMoney, formatMonth, formatNumber, formatPercent, formatTenths, gameNames, inSentence, isolate,
+  asLabel, formatAverage, formatChance, formatDate, formatMoney, formatMonth, formatNumber, formatPercent, formatTenths, gameNames, inSentence, isolate,
   plural, t,
 } from '../src/i18n/index.ts';
 import { LANGUAGES, type LanguageCode, LOCALE_CODES, LOCALES } from '../src/i18n/locales.ts';
@@ -205,6 +205,9 @@ test('money_by_locale', () => {
 
 test('numbers_and_dates_by_locale', () => {
   assert.deepEqual([formatNumber(10_860), formatTenths(1291.55), formatTenths(3)], ['10,860', '1,291.6', '3.0']);
+  assert.deepEqual([0, 0.0213, 0.094, 0.096, 4.96].map(formatAverage), ['0.0', '0.02', '0.09', '0.1', '5.0']);
+  // Only certainty is 100%.
+  assert.deepEqual([0, 0.0044, 0.126, 0.9996, 1].map(formatChance), ['0%', '0.4%', '13%', '99%', '100%']);
   assert.equal(formatPercent(90), '90%');
   // The day stays the same in every time zone.
   assert.equal(formatDate('2017-08-10'), 'August 10, 2017');

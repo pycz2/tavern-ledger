@@ -81,6 +81,7 @@ const formats = computed(() => {
     tenths: new Intl.NumberFormat(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
     percent: new Intl.NumberFormat(language, { style: 'percent' }),
     share: new Intl.NumberFormat(language, { style: 'percent', maximumFractionDigits: 1 }),
+    tiny: new Intl.NumberFormat(language, { maximumSignificantDigits: 1 }),
     small: new Intl.NumberFormat(language, { maximumFractionDigits: 5 }),
     // A day has no time zone. In the zone of the player it could turn into the day before.
     date: new Intl.DateTimeFormat(language, { dateStyle: 'long', timeZone: 'UTC' }),
@@ -96,6 +97,11 @@ export function formatTenths(number: number): string {
   return formats.value.tenths.format(number);
 }
 
+/** An average with one digit after the point, or with the first one that is not zero. */
+export function formatAverage(number: number): string {
+  return number > 0 && number < 0.095 ? formats.value.tiny.format(number) : formatTenths(number);
+}
+
 /** `percent` is a whole number, 90 for 90%. Each language has its own place for the sign. */
 export function formatPercent(percent: number): string {
   return formats.value.percent.format(percent / 100);
@@ -104,6 +110,15 @@ export function formatPercent(percent: number): string {
 /** `share` is from 0 to 1. It gets a digit after the point if it needs one: the chances of the rarest cards are below 1%. */
 export function formatShare(share: number): string {
   return formats.value.share.format(share);
+}
+
+/**
+ * A chance from trials, from 0 to 1. Tenths of a percent mean something only for small ones, and nothing but certainty
+ * is 100%.
+ */
+export function formatChance(chance: number): string {
+  if (chance < 0.1) return formatShare(chance);
+  return formatPercent(chance < 1 ? Math.min(Math.round(chance * 100), 99) : 100);
 }
 
 export function formatSmall(number: number): string {

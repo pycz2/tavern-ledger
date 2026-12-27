@@ -443,7 +443,7 @@ export const ko: Messages = {
     open: '개봉한 팩 기록',
     explanation: '팩을 기록할 때마다 추천을 다시 계산해요.',
     nextPack: (chance, copies, dust) =>
-      `필요한 카드가 나올 확률은 ${chance}예요. 목표 카드는 평균 ${copies}장, 가루는 평균 ${dust}만큼 얻을 수 있어요.`,
+      `${chance} 확률로 필요한 카드가 나와요. 목표 카드는 평균 ${copies}장, 가루는 평균 ${dust}만큼 얻을 수 있어요.`,
     own: (packs) => `이 팩을 이미 ${count(packs, '개')} 가지고 있어요.`,
     equal: (kinds) => `다른 팩 ${count(kinds, '종류')}도 똑같이 좋아요.`,
     legendary: (packs) => `전설 카드는 앞으로 ${count(packs, '팩')} 안에 반드시 나와요.`,
@@ -457,8 +457,9 @@ export const ko: Messages = {
     ofSettings: '설정에서 선택한 팩',
     ofShop: (inCurrency) => `상점의 모든 팩(${inCurrency} 가격 기준)`,
     comparison: '비교',
-    perPack: '팩 하나로 목표에 얼마나 가까워지는지 보여 줘요. 가장 좋은 팩이 100%예요.',
-    perPrice: '같은 금액으로 목표에 얼마나 가까워지는지 보여 줘요. 가장 좋은 팩이 100%예요.',
+    // The letter of no width keeps the ending beside the sign.
+    perPack: '팩 하나로 목표에 얼마나 가까워지는지 보여 줘요. 가장 좋은 팩이 100%\u2060예요.',
+    perPrice: '같은 금액으로 목표에 얼마나 가까워지는지 보여 줘요. 가장 좋은 팩이 100%\u2060예요.',
     price: (price) => `팩당 ${price}`,
 
     record: '팩에서 나온 카드',
