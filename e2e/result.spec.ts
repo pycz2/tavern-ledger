@@ -104,7 +104,9 @@ test('signature_goal_names_the_card', async ({ page }) => {
 test('names_that_did_not_load_can_be_asked_again', async ({ page }) => {
   await page.route('**/cards-en-*.json', (route) => route.abort());
   await page.goto(signatures);
-  await expect(page.getByText('The names of the cards did not load.').first()).toBeVisible();
+  // Each side asks for the names when it comes. The second one could bring them before the click.
+  await expect(page.getByRole('status')).toHaveText(/The answer is ready\./);
+  await expect(page.getByText('The names of the cards did not load.')).toHaveCount(2);
   await page.unroute('**/cards-en-*.json');
   await side(page, 'Then').getByRole('button', { name: 'Try again' }).click();
   await expect(side(page, 'Then')).toContainText('Gnomelia');
