@@ -347,3 +347,20 @@ test('everything_has_a_name', () => {
   const classes = new Set(data.cards.flatMap((card) => card.classes));
   assert.deepEqual([...classes].filter((name) => !(name in classNames)), []);
 });
+
+test('link_gives_the_settings_of_the_page', () => {
+  const page = 'https://pycz2.github.io/tavern-ledger/';
+  const parse = (...args: string[]) => parseOptions(args, data)!;
+  const { settings, confidence, trials, seed } = parse(
+    '--link', `${page}#v=2017-08-10&sets=ICECROWN&p=50&dust=off&extra=icecrown:10&c=75`);
+  assert.deepEqual([settings.version, settings.goal.sets, settings.goal.percent], ['2017-08-10', ['ICECROWN'], 50]);
+  assert.deepEqual([settings.dust, settings.extraPacks], ['off', [{ id: 'icecrown', count: 10 }]]);
+  // The page makes as many trials from the same seed.
+  assert.deepEqual([confidence, trials, seed], [75, 10_000, 1n]);
+  assert.deepEqual(parse('--link', page), parse());
+  assert.deepEqual(parse('--link', '#v=2017-08-10', '--confidence', '60', '--trials', '20').confidence, 60);
+
+  assert.throws(() => parse('--link', `${page}#p=500&x=1`), /не удалось прочитать: p, x/);
+  assert.throws(() => parse('--link', 'icecrown'), /нужен адрес страницы/);
+  assert.throws(() => parse('--link', page, '--sets', 'NAXX'), /--sets: в ссылке уже есть/);
+});

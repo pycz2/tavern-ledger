@@ -32,7 +32,7 @@ export interface WaysOut {
 
 /** Runs a goal. The settings are checked before, so a request that the engine rejects is a mistake in the program. */
 export async function runGoal(
-  engine: EngineRunner, { request }: Built, trials: number, seed: bigint, signal?: AbortSignal,
+  engine: Pick<EngineRunner, 'run'>, { request }: Built, trials: number, seed: bigint, signal?: AbortSignal,
 ): Promise<Batch[] | Extract<EngineError, { kind: 'unreachable' }>> {
   const answer = await engine.run(request, trials, seed, signal);
   if ('kind' in answer && answer.kind === 'invalid-request') {
@@ -43,7 +43,7 @@ export async function runGoal(
 
 /** The goal with packs and dust only. Null if it cannot be reached. */
 export async function withoutWholeSets(
-  data: Data, engine: EngineRunner, settings: Settings, when: When, trials: number, seed: bigint, signal?: AbortSignal,
+  data: Data, engine: Pick<EngineRunner, 'run'>, settings: Settings, when: When, trials: number, seed: bigint, signal?: AbortSignal,
 ): Promise<{ built: Built; batches: Batch[] } | null> {
   const built = buildRequest(data, { ...settings, buyAdventures: false, buyMiniSets: false }, when);
   if ('kind' in built) return null;
@@ -53,7 +53,7 @@ export async function withoutWholeSets(
 
 /** `missing` are the cards that the player cannot get with these settings, see `cardsOutOfReach`. */
 export async function waysOut(
-  data: Data, engine: EngineRunner, settings: Settings, when: When, missing: number[], signal?: AbortSignal,
+  data: Data, engine: Pick<EngineRunner, 'run'>, settings: Settings, when: When, missing: number[], signal?: AbortSignal,
 ): Promise<WaysOut> {
   const attempt = async (changes: Partial<Settings>) => {
     // It takes a while to build ten requests. Together they would hold the page for too long.

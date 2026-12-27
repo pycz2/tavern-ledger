@@ -115,6 +115,8 @@ impl Opener {
     }
 
     /// Opens a pack and adds its cards to the collection, one after another.
+    // See `PackOpener::open`.
+    #[inline(always)]
     pub fn open(
         &mut self,
         c: &mut Collection,

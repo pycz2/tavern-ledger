@@ -225,6 +225,8 @@ impl PackOpener {
     }
 
     /// Adds the cards of a pack to the collection and returns their number.
+    // Without it the trials with a journal, which open packs too, make `run` 2% slower.
+    #[inline(always)]
     pub(crate) fn open(
         &mut self,
         c: &mut Collection,

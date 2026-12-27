@@ -3,9 +3,9 @@
 import { existsSync } from 'node:fs';
 import { Worker } from 'node:worker_threads';
 
-import type { Batch, EngineError, EngineRequest } from '../../src/model/engine.ts';
+import type { Batch, EngineError, EngineRequest, Journal } from '../../src/model/engine.ts';
 import type { EngineRunner } from '../../src/model/runner.ts';
-import { joinParts, splitTrials } from '../../src/model/trials.ts';
+import { joinParts, readJournal, splitTrials } from '../../src/model/trials.ts';
 import type { Task } from '../worker.ts';
 
 /** So many parts for each thread, so that a slow thread does not keep the others waiting. */
@@ -42,6 +42,13 @@ export class EngineThreads implements EngineRunner {
     const jobs = splitTrials(trials, seed, this.#threads.length * PARTS_PER_THREAD)
       .map((part): Job => ({ task: { request: text, ...part }, ...Promise.withResolvers<string>() }));
     return joinParts(await this.#do(jobs, signal));
+  }
+
+  async explain(request: EngineRequest, seed: bigint, signal?: AbortSignal): Promise<Journal> {
+    signal?.throwIfAborted();
+    const task = { request: JSON.stringify(request), trials: null, seed };
+    const [answer] = await this.#do([{ task, ...Promise.withResolvers<string>() }], signal);
+    return readJournal(answer);
   }
 
   async close(): Promise<void> {

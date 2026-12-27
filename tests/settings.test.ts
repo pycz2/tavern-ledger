@@ -8,7 +8,7 @@ import { defaultSettings } from '../src/app/state/link.ts';
 import {
   calculation, confidence, hasLinkFlaws, isUsual, pageLink, reset, retry, settings, stale, start, update, updateGoal,
 } from '../src/app/state/settings.ts';
-import type { EngineRequest } from '../src/model/engine.ts';
+import type { EngineRequest, Journal } from '../src/model/engine.ts';
 import type { EngineRunner } from '../src/model/runner.ts';
 import { loadData } from '../tools/data/load.ts';
 
@@ -48,6 +48,7 @@ const runner: EngineRunner = {
     const packs = new Array<number>(trials).fill(7);
     return [{ packs, byKind: request.packs.map(() => 0), costs: request.prices.map(() => packs) }];
   },
+  explain: async () => ({}) as Journal,
 };
 
 mock.timers.enable({ apis: ['setTimeout'] });

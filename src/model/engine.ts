@@ -60,6 +60,35 @@ export interface Batch {
   costs: (number | null)[][];
 }
 
+/** Numbers of copies: a row for each rarity from common to legendary, with normal, golden and signature copies. */
+export type CopyCounts = [normal: number, golden: number, signature: number][];
+
+/** The account of one trial. Every list by rarity goes from common to legendary. */
+export interface Journal {
+  /** Bought packs of each kind. The gifts are in the request. */
+  bought: number[];
+  /** Cards from all packs, gifts too. */
+  cards: CopyCounts;
+  /** Copies of the goal that the packs gave. */
+  useful: number[];
+  /** Copies of the goal that the packs did not give. Below 100 percent the player does not need all of them. */
+  missing: number[];
+  /** Dust for copies that the player had before the first pack. */
+  dustFromStart: number;
+  /** Copies that turned into dust after that, and the dust for them. */
+  dusted: CopyCounts;
+  dust: number[];
+  /** Copies that the player crafted at the end. The second number counts those made from a normal copy. */
+  crafted: [whole: number, upgraded: number][];
+  dustSpent: number;
+  dustLeft: number;
+  /** Opened packs, gifts too, and the copies that the goal still needs after them. At most 60 points. */
+  course: [packs: number, missing: number][];
+  /** For each currency the price as in `Batch.costs`, and how many times the player buys each bundle of each pack. */
+  costs: (number | null)[];
+  bundles: (number[] | null)[][];
+}
+
 export type EngineError =
   /** Says what is wrong with the request. */
   | { kind: 'invalid-request'; details: string }

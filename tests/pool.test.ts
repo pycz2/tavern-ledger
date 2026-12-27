@@ -35,7 +35,7 @@ class FakeWorker {
   /** Finishes the last task. The answer tells which part it is for. */
   answer() {
     const { trials, seed } = this.tasks.at(-1)!;
-    const batch: Batch = { packs: [Number(seed), trials], byKind: [], costs: [] };
+    const batch: Batch = { packs: [Number(seed), trials!], byKind: [], costs: [] };
     this.onmessage!({ data: JSON.stringify(batch) });
   }
 }
@@ -92,6 +92,21 @@ test('error_of_the_engine_is_an_answer', async () => {
   const error = { kind: 'unreachable', details: { missingCopies: 2 } };
   FakeWorker.all[0].onmessage!({ data: JSON.stringify({ error }) });
   assert.deepEqual(await run, error);
+});
+
+test('account_of_one_trial_is_one_task', async () => {
+  const pool = new WorkerPool(2);
+  const account = pool.explain(request, 77n);
+  await aMoment();
+  const [thread, other] = FakeWorker.all;
+  assert.deepEqual([thread.tasks[0].trials, thread.tasks[0].seed, other.tasks.length], [null, 77n, 0]);
+  thread.onmessage!({ data: JSON.stringify({ bought: [5] }) });
+  assert.deepEqual(await account, { bought: [5] });
+
+  const failed = pool.explain(request, 78n);
+  await aMoment();
+  thread.onmessage!({ data: JSON.stringify({ error: { kind: 'unreachable', details: { missingCopies: 2 } } }) });
+  await assert.rejects(failed, /unreachable/);
 });
 
 test('cancelled_run_leaves_the_queue', async () => {
