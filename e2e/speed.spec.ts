@@ -14,8 +14,8 @@ test('sizes', () => {
     .reduce((sum, file) => sum + (isPacked ? statSync(file).size : gzipSync(readFileSync(file)).length), 0) / 1024;
 
   expect(sizeOf(/\.js$/)).toBeLessThan(70);
-  // The names of the cards are loaded only if the page has to name one.
-  expect(sizeOf(/^(?!cards-(en|ru)-).*\.json$/)).toBeLessThan(80);
+  // The names of the cards and the codes of their pictures are loaded only if the page has to name one.
+  expect(sizeOf(/^(?!cards-(en|ru)-|codes-).*\.json$/)).toBeLessThan(80);
   expect(sizeOf(/\.woff2$/, true)).toBeLessThan(220);
   expect(sizeOf(/\.webp$/, true)).toBeLessThan(450);
 });
