@@ -178,19 +178,28 @@ test('goal_that_needs_whole_sets_says_so', async ({ page }) => {
   expect(rows.slice(rows.indexOf('Without whole sets')).join()).toContain('Packs | out of reach');
 });
 
-/** The threads get nothing for two seconds, so the page has nothing new either. */
-const holdThreads = (page: Page) => page.evaluate(() => {
-  const until = performance.now() + 2000;
-  const send = Worker.prototype.postMessage;
-  Worker.prototype.postMessage = function (message: unknown, transfer?: unknown) {
-    setTimeout(() => send.call(this, message, transfer as StructuredSerializeOptions), until - performance.now());
-  };
-});
+/** The threads get nothing, so the page has nothing new either. The result lets them go on. */
+async function holdThreads(page: Page) {
+  await page.evaluate(() => {
+    const send = Worker.prototype.postMessage;
+    const held: (() => void)[] = [];
+    Worker.prototype.postMessage = function (message: unknown, transfer?: unknown) {
+      held.push(() => send.call(this, message, transfer as StructuredSerializeOptions));
+    };
+    Object.assign(window, {
+      release: () => {
+        Worker.prototype.postMessage = send;
+        for (const go of held) go();
+      },
+    });
+  });
+  return () => page.evaluate(() => (window as unknown as { release(): void }).release());
+}
 
 test('old_numbers_keep_their_title', async ({ page }) => {
   await page.goto('');
   await ready(page);
-  await holdThreads(page);
+  const release = await holdThreads(page);
   await openLink(page, '#v=2017-08-10');
   await expect(page.getByText('Recalculating…')).toBeVisible();
   await page.waitForTimeout(500);
@@ -198,6 +207,7 @@ test('old_numbers_keep_their_title', async ({ page }) => {
   await expect(side(page, 'Today')).toHaveAttribute('aria-busy', 'true');
   await expect(page.getByRole('region')).toHaveCount(1);
   await expect(page.locator('.prices table')).toHaveCSS('opacity', '0.5');
+  await release();
   await ready(page);
   await expect(page.getByRole('region')).toHaveCount(2);
 

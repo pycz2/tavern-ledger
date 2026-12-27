@@ -60,13 +60,16 @@ jobs:
 
   browsers:
     needs: site
-    # WebKit is far too slow on Linux, and on a Mac it is closer to Safari.
-    runs-on: ${{ matrix.browser == 'webkit' && 'macos-latest' || 'ubuntu-latest' }}
+    runs-on: ${{ matrix.system }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, webkit]
+        include:
+          - { browser: chromium, system: ubuntu-latest, part: 1/1 }
+          # WebKit is far too slow on Linux, and on a Mac it is closer to Safari. It still needs twice the time.
+          - { browser: webkit, system: macos-latest, part: 1/2 }
+          - { browser: webkit, system: macos-latest, part: 2/2 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -78,7 +81,7 @@ jobs:
         with:
           name: built
       - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: npm run e2e -- --project ${{ matrix.browser }}
+      - run: npm run e2e -- --project ${{ matrix.browser }} --shard ${{ matrix.part }}
 
   deploy:
     if: github.ref == 'refs/heads/main'

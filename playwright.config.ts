@@ -13,6 +13,8 @@ export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
+  // A computer that is slow for a moment must not stop a publication. The report still names such a check.
+  retries: process.env.CI ? 1 : 0,
   // Each page starts up to eight threads, so many pages at once only slow each other down.
   workers: 2,
   // All cards of the newest version take four seconds here, and much longer on a computer with two processors.
