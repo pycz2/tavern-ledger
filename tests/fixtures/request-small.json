@@ -1,0 +1,86 @@
+{
+  "cards": [
+    {"rarity": "common", "inGoal": true, "craftable": true, "hasSignature": false, "owned": [1, 0, 0], "locked": 0},
+    {"rarity": "common", "inGoal": true, "craftable": true, "hasSignature": false, "owned": [0, 1, 0], "locked": 0},
+    {"rarity": "common", "inGoal": true, "craftable": true, "hasSignature": false, "owned": [0, 0, 0], "locked": 0},
+    {"rarity": "common", "inGoal": true, "craftable": true, "hasSignature": false, "owned": [0, 0, 0], "locked": 0},
+    {"rarity": "rare", "inGoal": true, "craftable": true, "hasSignature": false, "owned": [2, 0, 0], "locked": 0},
+    {"rarity": "rare", "inGoal": true, "craftable": true, "hasSignature": false, "owned": [0, 0, 0], "locked": 0},
+    {"rarity": "rare", "inGoal": true, "craftable": true, "hasSignature": false, "owned": [0, 0, 0], "locked": 0},
+    {"rarity": "epic", "inGoal": true, "craftable": true, "hasSignature": false, "owned": [0, 0, 0], "locked": 0},
+    {"rarity": "epic", "inGoal": false, "craftable": true, "hasSignature": false, "owned": [0, 0, 0], "locked": 0},
+    {"rarity": "legendary", "inGoal": true, "craftable": true, "hasSignature": true, "owned": [0, 0, 0], "locked": 0},
+    {"rarity": "legendary", "inGoal": true, "craftable": false, "hasSignature": false, "owned": [0, 0, 0], "locked": 1},
+    {"rarity": "common", "inGoal": true, "craftable": true, "hasSignature": false, "owned": [0, 0, 0], "locked": 0},
+    {"rarity": "common", "inGoal": true, "craftable": true, "hasSignature": false, "owned": [0, 0, 0], "locked": 0},
+    {"rarity": "common", "inGoal": true, "craftable": true, "hasSignature": false, "owned": [0, 0, 0], "locked": 0},
+    {"rarity": "rare", "inGoal": true, "craftable": true, "hasSignature": false, "owned": [0, 0, 0], "locked": 0},
+    {"rarity": "rare", "inGoal": true, "craftable": true, "hasSignature": false, "owned": [0, 0, 0], "locked": 0},
+    {"rarity": "epic", "inGoal": true, "craftable": true, "hasSignature": false, "owned": [0, 0, 0], "locked": 0},
+    {"rarity": "epic", "inGoal": true, "craftable": true, "hasSignature": false, "owned": [0, 0, 0], "locked": 0},
+    {"rarity": "legendary", "inGoal": true, "craftable": true, "hasSignature": true, "owned": [0, 0, 0], "locked": 0}
+  ],
+  "packs": [
+    {
+      "content": {
+        "kind": "fixed",
+        "cards": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+        "drops": [
+          {"rarity": "legendary", "quality": "signature", "average": 0.006, "maxGap": 361, "firstWithin": null},
+          {"rarity": "legendary", "quality": "golden", "average": 0.006, "maxGap": 361, "firstWithin": null},
+          {"rarity": "legendary", "quality": "normal", "average": 0.05, "maxGap": 40, "firstWithin": 10},
+          {"rarity": "epic", "quality": "golden", "average": 0.014, "maxGap": 142, "firstWithin": null},
+          {"rarity": "epic", "quality": "normal", "average": 0.21, "maxGap": 10, "firstWithin": null},
+          {"rarity": "rare", "quality": "golden", "average": 0.071, "maxGap": 29, "firstWithin": null},
+          {"rarity": "common", "quality": "golden", "average": 0.081, "maxGap": 25, "firstWithin": null}
+        ],
+        "filler": "normal",
+        "rareShare": 0.0986
+      },
+      "gift": null,
+      "openedBefore": 0
+    },
+    {
+      "content": {
+        "kind": "fixed",
+        "cards": [11, 12, 13, 14, 15, 16, 17, 18],
+        "drops": [
+          {"rarity": "legendary", "quality": "signature", "average": 0.006, "maxGap": 361, "firstWithin": null},
+          {"rarity": "legendary", "quality": "golden", "average": 0.006, "maxGap": 361, "firstWithin": null},
+          {"rarity": "legendary", "quality": "normal", "average": 0.05, "maxGap": 40, "firstWithin": 10},
+          {"rarity": "epic", "quality": "golden", "average": 0.014, "maxGap": 142, "firstWithin": null},
+          {"rarity": "epic", "quality": "normal", "average": 0.21, "maxGap": 10, "firstWithin": null},
+          {"rarity": "rare", "quality": "golden", "average": 0.071, "maxGap": 29, "firstWithin": null},
+          {"rarity": "common", "quality": "golden", "average": 0.081, "maxGap": 25, "firstWithin": null}
+        ],
+        "filler": "normal",
+        "rareShare": 0.0986
+      },
+      "gift": null,
+      "openedBefore": 3
+    },
+    {
+      "content": {
+        "kind": "fixed",
+        "cards": [11, 12, 13, 14, 15, 16, 17, 18],
+        "drops": [
+          {"rarity": "legendary", "quality": "signature", "average": 0.05, "maxGap": 40, "firstWithin": null},
+          {"rarity": "legendary", "quality": "golden", "average": 0.05, "maxGap": 40, "firstWithin": null},
+          {"rarity": "epic", "quality": "golden", "average": 0.21, "maxGap": 10, "firstWithin": null}
+        ],
+        "filler": "golden",
+        "rareShare": 0.0697
+      },
+      "gift": 2,
+      "openedBefore": 0
+    }
+  ],
+  "rules": {"protection": "all", "playsetCapInPack": true, "reroll": true, "goldenUpgrade": true, "signatureDust": true},
+  "goal": {"quality": "normal", "percent": 100},
+  "dust": "extras",
+  "startingDust": 0,
+  "prices": [
+    {"bundles": [[{"packs": 1, "price": 100}], [{"packs": 1, "price": 100}], null]},
+    {"bundles": [[{"packs": 2, "price": 299}, {"packs": 7, "price": 999}], null, null]}
+  ]
+}
