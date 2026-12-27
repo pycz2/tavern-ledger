@@ -1,0 +1,210 @@
+{
+  "sets": {
+    "EXPERT1": {
+      "name": "Klassik",
+      "short": "Klassik"
+    },
+    "REWARD": {
+      "name": "Belohnungen",
+      "short": "Belohnungen"
+    },
+    "PROMO": {
+      "name": "Promo",
+      "short": "Promo"
+    },
+    "NAXX": {
+      "name": "Naxxramas",
+      "short": "Naxxramas"
+    },
+    "GVG": {
+      "name": "Goblins gegen Gnome",
+      "short": "Goblins gegen Gnome"
+    },
+    "BRM": {
+      "name": "Der Schwarzfels",
+      "short": "Der Schwarzfels"
+    },
+    "TGT": {
+      "name": "Das Große Turnier",
+      "short": "Das Große Turnier"
+    },
+    "LOE": {
+      "name": "Die Forscherliga",
+      "short": "Forscherliga"
+    },
+    "OG": {
+      "name": "Das Flüstern der Alten Götter",
+      "short": "Die Alten Götter"
+    },
+    "KARA": {
+      "name": "Eine Nacht in Karazhan",
+      "short": "Karazhan"
+    },
+    "GANGS": {
+      "name": "Die Straßen von Gadgetzan",
+      "short": "Gadgetzan"
+    },
+    "UNGORO": {
+      "name": "Reise nach Un’Goro",
+      "short": "Un’Goro"
+    },
+    "HOF": {
+      "name": "Zeitlose Klassiker",
+      "short": "Zeitlose Klassiker"
+    },
+    "ICECROWN": {
+      "name": "Ritter des Frostthrons",
+      "short": "Frostthron"
+    },
+    "LOOTAPALOOZA": {
+      "name": "Kobolde & Katakomben",
+      "short": "Kobolde"
+    },
+    "GILNEAS": {
+      "name": "Der Hexenwald",
+      "short": "Hexenwald"
+    },
+    "BOOMSDAY": {
+      "name": "Dr. Bumms Geheimlabor",
+      "short": "Dr. Bumm"
+    },
+    "TROLL": {
+      "name": "Rastakhans Rambazamba",
+      "short": "Rambazamba"
+    },
+    "DALARAN": {
+      "name": "Verschwörung der Schatten",
+      "short": "Schatten"
+    },
+    "ULDUM": {
+      "name": "Retter von Uldum",
+      "short": "Uldum"
+    },
+    "DRAGONS": {
+      "name": "Erbe der Drachen",
+      "short": "Drachen"
+    },
+    "YEAR_OF_THE_DRAGON": {
+      "name": "Galakronds Erwachen",
+      "short": "Galakronds Erwachen"
+    },
+    "BLACK_TEMPLE": {
+      "name": "Ruinen der Scherbenwelt",
+      "short": "Scherbenwelt"
+    },
+    "DEMON_HUNTER_INITIATE": {
+      "name": "Initiand der Dämonenjäger",
+      "short": "Initiand"
+    },
+    "SCHOLOMANCE": {
+      "name": "Akademie Scholomance",
+      "short": "Scholomance"
+    },
+    "DARKMOON_FAIRE": {
+      "name": "Der Dunkelmond-Wahnsinn",
+      "short": "Dunkelmond"
+    },
+    "LEGACY": {
+      "name": "Archiv",
+      "short": "Archiv"
+    },
+    "THE_BARRENS": {
+      "name": "Geschmiedet im Brachland",
+      "short": "Brachland"
+    },
+    "STORMWIND": {
+      "name": "Vereint in Sturmwind",
+      "short": "Sturmwind"
+    },
+    "ALTERAC_VALLEY": {
+      "name": "Gespalten im Alteractal",
+      "short": "Alteractal"
+    },
+    "THE_SUNKEN_CITY": {
+      "name": "Reise in die Versunkene Stadt",
+      "short": "Versunkene Stadt"
+    },
+    "REVENDRETH": {
+      "name": "Mord auf Schloss Nathria",
+      "short": "Schloss Nathria"
+    },
+    "RETURN_OF_THE_LICH_KING": {
+      "name": "Marsch des Lichkönigs",
+      "short": "Lichkönig"
+    },
+    "PATH_OF_ARTHAS": {
+      "name": "Arthas’ Pfad",
+      "short": "Arthas’ Pfad"
+    },
+    "BATTLE_OF_THE_BANDS": {
+      "name": "Festival der Legenden",
+      "short": "Festival"
+    },
+    "TITANS": {
+      "name": "TITANEN",
+      "short": "Titanen"
+    },
+    "WONDERS": {
+      "name": "Höhlen der Zeit",
+      "short": "Höhlen"
+    },
+    "WILD_WEST": {
+      "name": "Showdown im Ödland",
+      "short": "Ödland"
+    },
+    "EVENT": {
+      "name": "Event",
+      "short": "Event"
+    },
+    "WHIZBANGS_WORKSHOP": {
+      "name": "Wurbelfitz’ Werkstatt",
+      "short": "Wurbelfitz’ Werkstatt"
+    },
+    "ISLAND_VACATION": {
+      "name": "Gefahr im Paradies",
+      "short": "Paradies"
+    },
+    "SPACE": {
+      "name": "Die Großen Dunklen Weiten",
+      "short": "Dunkle Weiten"
+    },
+    "EMERALD_DREAM": {
+      "name": "Der Smaragdgrüne Traum",
+      "short": "Smaragdgrüner Traum"
+    },
+    "THE_LOST_CITY": {
+      "name": "Die Verlorene Stadt Un’goro",
+      "short": "Verlorene Stadt"
+    },
+    "TIME_TRAVEL": {
+      "name": "Reise durch die Zeitwege",
+      "short": "Zeitwege"
+    },
+    "CATACLYSM": {
+      "name": "KATAKLYSMUS",
+      "short": "Kataklysmus"
+    },
+    "ESCAPEFROM_VIOLET_HOLD": {
+      "name": "Flucht aus der Violetten Festung",
+      "short": "Violette Festung"
+    },
+    "BE": {
+      "name": "Herrschaft des Schwarzen Imperiums",
+      "short": "Schwarzes Imperium"
+    }
+  },
+  "classes": {
+    "DEATHKNIGHT": "Todesritter",
+    "DEMONHUNTER": "Dämonenjäger",
+    "DRUID": "Druide",
+    "HUNTER": "Jäger",
+    "MAGE": "Magier",
+    "NEUTRAL": "Neutral",
+    "PALADIN": "Paladin",
+    "PRIEST": "Priester",
+    "ROGUE": "Schurke",
+    "SHAMAN": "Schamane",
+    "WARLOCK": "Hexenmeister",
+    "WARRIOR": "Krieger"
+  }
+}

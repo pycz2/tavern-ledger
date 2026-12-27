@@ -2,19 +2,15 @@
 
 import cardsUrl from '../../data/cards.json?url';
 import coreUrl from '../../data/core.json?url';
-import cardsEnUrl from '../../data/names/cards-en.json?url';
-import cardsRuUrl from '../../data/names/cards-ru.json?url';
-import enUrl from '../../data/names/en.json?url';
-import ruUrl from '../../data/names/ru.json?url';
 import packsUrl from '../../data/packs.json?url';
 import pricesUrl from '../../data/prices.json?url';
 import rulesUrl from '../../data/rules.json?url';
 import setsUrl from '../../data/sets.json?url';
 import signatureUrl from '../../data/signature.json?url';
 import versionsUrl from '../../data/timeline.json?url';
+import { type Locale, LOCALES } from '../i18n/locales.ts';
 import type { CardNames, GameNames } from '../model/names.ts';
 import type { Data } from '../model/types.ts';
-import type { Locale } from './state/preferences.ts';
 
 const DATA_URLS: Record<keyof Data, string> = {
   versions: versionsUrl,
@@ -27,30 +23,34 @@ const DATA_URLS: Record<keyof Data, string> = {
   prices: pricesUrl,
 };
 
-const NAME_URLS: Record<Locale, string> = { en: enUrl, ru: ruUrl };
-const CARD_NAME_URLS: Record<Locale, string> = { en: cardsEnUrl, ru: cardsRuUrl };
+/** The addresses of all files with names. Only the files of the chosen language are loaded. */
+const NAME_URLS: Record<string, string> = import.meta.glob('../../data/names/*.json', { query: '?url', import: 'default', eager: true });
 
 export async function loadData(): Promise<Data> {
   return await loadAll(DATA_URLS) as unknown as Data;
 }
 
-/** The names of sets and classes. They are small, so both languages come at once and a change of language never waits. */
-export async function loadGameNames(): Promise<Record<Locale, GameNames>> {
-  return await loadAll(NAME_URLS) as Record<Locale, GameNames>;
-}
-
-const cardNames = new Map<Locale, Promise<CardNames>>();
+/** The names of sets and classes. */
+export const loadGameNames = nameLoader<GameNames>('');
 
 /** The names of all cards. The file is larger than everything else together, so ask only when a name is needed. */
-export function loadCardNames(locale: Locale): Promise<CardNames> {
-  let names = cardNames.get(locale);
-  if (!names) {
-    names = load(CARD_NAME_URLS[locale]) as Promise<CardNames>;
-    cardNames.set(locale, names);
-    // The next call tries again.
-    names.catch(() => cardNames.delete(locale));
-  }
-  return names;
+export const loadCardNames = nameLoader<CardNames>('cards-');
+
+/** Asks for the file of each language once. */
+function nameLoader<Names>(prefix: string): (locale: Locale) => Promise<Names> {
+  const asked = new Map<string, Promise<Names>>();
+  return (locale) => {
+    // The game does not have every language of the site.
+    const file = prefix + (LOCALES[locale].game === null ? 'en' : locale);
+    let names = asked.get(file);
+    if (!names) {
+      names = load(NAME_URLS[`../../data/names/${file}.json`]) as Promise<Names>;
+      asked.set(file, names);
+      // The next call tries again.
+      names.catch(() => asked.delete(file));
+    }
+    return names;
+  };
 }
 
 async function loadAll(urls: Record<string, string>): Promise<Record<string, unknown>> {

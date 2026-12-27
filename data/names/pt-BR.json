@@ -1,0 +1,210 @@
+{
+  "sets": {
+    "EXPERT1": {
+      "name": "Clássico",
+      "short": "Clássico"
+    },
+    "REWARD": {
+      "name": "Recompensas",
+      "short": "Recompensas"
+    },
+    "PROMO": {
+      "name": "Promoção",
+      "short": "Promoção"
+    },
+    "NAXX": {
+      "name": "Naxxramas",
+      "short": "Naxxramas"
+    },
+    "GVG": {
+      "name": "Goblins x Gnomos",
+      "short": "Goblins x Gnomos"
+    },
+    "BRM": {
+      "name": "Montanha Rocha Negra",
+      "short": "Montanha Rocha Negra"
+    },
+    "TGT": {
+      "name": "O Grande Torneio",
+      "short": "Grande Torneio"
+    },
+    "LOE": {
+      "name": "A Liga dos Exploradores",
+      "short": "Liga dos Exploradores"
+    },
+    "OG": {
+      "name": "Sussurros dos Deuses Antigos",
+      "short": "Deuses Antigos"
+    },
+    "KARA": {
+      "name": "Uma Noite em Karazhan",
+      "short": "Karazhan"
+    },
+    "GANGS": {
+      "name": "Gangues de Geringontzan",
+      "short": "Geringontzan"
+    },
+    "UNGORO": {
+      "name": "Jornada a Un'Goro",
+      "short": "Un'Goro"
+    },
+    "HOF": {
+      "name": "Salão da Fama",
+      "short": "Salão da Fama"
+    },
+    "ICECROWN": {
+      "name": "Cavaleiros do Trono de Gelo",
+      "short": "Trono de Gelo"
+    },
+    "LOOTAPALOOZA": {
+      "name": "Kobolds & Catacumbas",
+      "short": "Kobolds"
+    },
+    "GILNEAS": {
+      "name": "Bosque das Bruxas",
+      "short": "Bosque das Bruxas"
+    },
+    "BOOMSDAY": {
+      "name": "Projeto Cabum",
+      "short": "Projeto Cabum"
+    },
+    "TROLL": {
+      "name": "Ringue do Rastakhan",
+      "short": "Rastakhan"
+    },
+    "DALARAN": {
+      "name": "Ascensão das Sombras",
+      "short": "Ascensão das Sombras"
+    },
+    "ULDUM": {
+      "name": "Salvadores de Uldum",
+      "short": "Uldum"
+    },
+    "DRAGONS": {
+      "name": "Despontar dos Dragões",
+      "short": "Dragões"
+    },
+    "YEAR_OF_THE_DRAGON": {
+      "name": "O Despertar de Galakrond",
+      "short": "O Despertar de Galakrond"
+    },
+    "BLACK_TEMPLE": {
+      "name": "Cinzas de Terralém",
+      "short": "Terralém"
+    },
+    "DEMON_HUNTER_INITIATE": {
+      "name": "Caçador de Demônios Iniciado",
+      "short": "Iniciado"
+    },
+    "SCHOLOMANCE": {
+      "name": "Universidade de Scolomântia",
+      "short": "Scolomântia"
+    },
+    "DARKMOON_FAIRE": {
+      "name": "Delírios em Negraluna",
+      "short": "Negraluna"
+    },
+    "LEGACY": {
+      "name": "Legado",
+      "short": "Legado"
+    },
+    "THE_BARRENS": {
+      "name": "Forjado nos Sertões",
+      "short": "Sertões"
+    },
+    "STORMWIND": {
+      "name": "Juntos em Ventobravo",
+      "short": "Ventobravo"
+    },
+    "ALTERAC_VALLEY": {
+      "name": "Divididos no Vale Alterac",
+      "short": "Vale Alterac"
+    },
+    "THE_SUNKEN_CITY": {
+      "name": "Viagem à Cidade Submersa",
+      "short": "Cidade Submersa"
+    },
+    "REVENDRETH": {
+      "name": "Assassinato no Castelo de Nathria",
+      "short": "Castelo de Nathria"
+    },
+    "RETURN_OF_THE_LICH_KING": {
+      "name": "Ascensão do Lich Rei",
+      "short": "Lich Rei"
+    },
+    "PATH_OF_ARTHAS": {
+      "name": "Caminho de Arthas",
+      "short": "Caminho de Arthas"
+    },
+    "BATTLE_OF_THE_BANDS": {
+      "name": "Festival das Lendas",
+      "short": "Festival"
+    },
+    "TITANS": {
+      "name": "TITÃS",
+      "short": "Titãs"
+    },
+    "WONDERS": {
+      "name": "Cavernas do Tempo",
+      "short": "Cavernas"
+    },
+    "WILD_WEST": {
+      "name": "Confronto Final nos Ermos",
+      "short": "Ermos"
+    },
+    "EVENT": {
+      "name": "Evento",
+      "short": "Evento"
+    },
+    "WHIZBANGS_WORKSHOP": {
+      "name": "Oficina do Rojão",
+      "short": "Oficina do Rojão"
+    },
+    "ISLAND_VACATION": {
+      "name": "Perigos no Paraíso",
+      "short": "Paraíso"
+    },
+    "SPACE": {
+      "name": "Grande Treva Infinita",
+      "short": "Treva Infinita"
+    },
+    "EMERALD_DREAM": {
+      "name": "Rumo ao Sonho Esmeralda",
+      "short": "Sonho Esmeralda"
+    },
+    "THE_LOST_CITY": {
+      "name": "A Cidade Perdida de Un'Goro",
+      "short": "Cidade Perdida"
+    },
+    "TIME_TRAVEL": {
+      "name": "Através dos Percursos Temporais",
+      "short": "Percursos Temporais"
+    },
+    "CATACLYSM": {
+      "name": "CATACLISMO",
+      "short": "Cataclismo"
+    },
+    "ESCAPEFROM_VIOLET_HOLD": {
+      "name": "Fuga do Castelo Violeta",
+      "short": "Castelo Violeta"
+    },
+    "BE": {
+      "name": "Reinado dos Deuses Antigos",
+      "short": "Reinado dos Antigos"
+    }
+  },
+  "classes": {
+    "DEATHKNIGHT": "Cavaleiro da Morte",
+    "DEMONHUNTER": "Caçador de Demônios",
+    "DRUID": "Druida",
+    "HUNTER": "Caçador",
+    "MAGE": "Mago",
+    "NEUTRAL": "Neutro",
+    "PALADIN": "Paladino",
+    "PRIEST": "Sacerdote",
+    "ROGUE": "Ladino",
+    "SHAMAN": "Xamã",
+    "WARLOCK": "Bruxo",
+    "WARRIOR": "Guerreiro"
+  }
+}

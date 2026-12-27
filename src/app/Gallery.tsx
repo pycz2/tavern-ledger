@@ -19,7 +19,7 @@ import { Switch } from './ui/Switch.tsx';
 const RARITIES = ['common', 'rare', 'epic', 'legendary'] as const;
 
 export function Gallery() {
-  const text = GALLERY_TEXTS[locale.value];
+  const text = GALLERY_TEXTS[locale.value] ?? GALLERY_TEXTS.en;
   const classes = text.classNames.map((label, i) => ({ value: String(i), label, disabled: i < 2 ? text.notYet : undefined }));
   const [rarities, setRarities] = useState<(typeof RARITIES)[number][]>(['epic', 'legendary']);
   // The first one was chosen for another version of the game.

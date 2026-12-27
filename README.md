@@ -19,6 +19,10 @@ The engine opens packs 10,000 times for each question. It knows the guaranteed c
 
 Blizzard published exact odds only in March 2023. Older odds come from counts that players made, and the site marks every such number as an estimate. [Sources and gaps](docs/data-sources.md) and [comparisons with other calculations](docs/checks/stage-1.md) are in Russian.
 
+## Translations
+
+To add a language, you write one file and one line. [How to do it](docs/translations.md) is in Russian.
+
 ## Run it yourself
 
 You need Node 24, Rust through [rustup](https://rustup.rs) and wasm-pack 0.15.2 (`cargo install wasm-pack --version 0.15.2`).

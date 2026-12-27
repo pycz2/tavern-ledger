@@ -78,7 +78,7 @@ function Links({ addresses }: { addresses: string[] }) {
       {addresses.map((address, i) => {
         // Two pages of one site get a number.
         const number = names.slice(0, i + 1).filter((name) => name === names[i]).length;
-        return <li key={address}><a href={address} rel="noopener">{names[i]}{number > 1 && ` (${number})`}</a></li>;
+        return <li key={address}><a href={address} rel="noopener"><bdi>{names[i]}{number > 1 && ` (${number})`}</bdi></a></li>;
       })}
     </ul>
   );

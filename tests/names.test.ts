@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { LANGUAGES } from '../src/i18n/locales.ts';
 import type { CardNames, GameNames } from '../src/model/names.ts';
 import type { RawCard } from '../tools/data/fetch.ts';
 import { loadData } from '../tools/data/load.ts';
@@ -12,14 +13,14 @@ import { cardCodes, cardNames, cleanName, gameNames } from '../tools/data/names.
 
 const dir = fileURLToPath(new URL('../data/', import.meta.url));
 const data = loadData(dir);
-const LANGUAGES = ['en', 'ru'] as const;
+const GAME_LANGUAGES = Object.entries(LANGUAGES).filter(([, { game }]) => game !== null).map(([code]) => code);
 
 function read<T>(name: string): T {
   return JSON.parse(readFileSync(`${dir}names/${name}.json`, 'utf8'));
 }
 
 test('every_set_has_a_name', () => {
-  for (const language of LANGUAGES) {
+  for (const language of GAME_LANGUAGES) {
     const { sets } = read<GameNames>(language);
     for (const { id } of data.sets) {
       assert.ok(sets[id]?.name.trim(), `${language} ${id} name`);
@@ -29,7 +30,7 @@ test('every_set_has_a_name', () => {
 });
 
 test('every_class_has_a_name', () => {
-  for (const language of LANGUAGES) {
+  for (const language of GAME_LANGUAGES) {
     const { classes } = read<GameNames>(language);
     for (const id of new Set(data.cards.flatMap((card) => card.classes))) {
       assert.ok(classes[id]?.trim(), `${language} ${id}`);
@@ -45,10 +46,13 @@ test('known_names', () => {
   assert.equal(ru.sets.BE.name, 'Власть Темной Империи');
   assert.equal(en.classes.MAGE, 'Mage');
   assert.equal(ru.classes.MAGE, 'Маг');
+  assert.equal(read<GameNames>('de').classes.MAGE, 'Magier');
+  assert.equal(read<GameNames>('zh-CN').classes.MAGE, '法师');
+  assert.equal(read<GameNames>('zh-TW').classes.MAGE, '法師');
 });
 
 test('every_card_has_a_name', () => {
-  for (const language of LANGUAGES) {
+  for (const language of GAME_LANGUAGES) {
     const names = read<CardNames>(`cards-${language}`);
     const missing = data.cards.filter((card) => !names[card.id]?.trim()).map((card) => card.id);
     assert.deepEqual(missing, [], language);
@@ -57,7 +61,7 @@ test('every_card_has_a_name', () => {
 });
 
 test('names_have_no_markup', () => {
-  for (const language of LANGUAGES) {
+  for (const language of GAME_LANGUAGES) {
     const { sets, classes } = read<GameNames>(language);
     const all = [
       ...Object.values(sets).flatMap(({ name, short }) => [name, short]),
@@ -88,6 +92,24 @@ test('a_new_set_takes_the_code_of_its_cards', () => {
   assert.deepEqual(codes, { BIG_CITY: 'BC' });
   const strings = { GLOBAL_CARD_SET_BC: 'The Big City', GLOBAL_CARD_SET_BC_SHORT: 'City' };
   assert.deepEqual(gameNames(strings, ['BIG_CITY'], [], codes).sets, { BIG_CITY: { name: 'The Big City', short: 'City' } });
+});
+
+test('names_fall_back_to_english', async () => {
+  const used: string[] = [];
+  const onUse = (id: string) => used.push(id);
+  const english = { GLOBAL_CARD_SET_GVG: 'Goblins vs Gnomes', GLOBAL_CLASS_MAGE: 'Mage', GLOBAL_CLASS_ROGUE: '<b>Rogue</b>' };
+  assert.deepEqual(gameNames({ GLOBAL_CLASS_MAGE: 'Magier' }, ['GVG'], ['MAGE', 'ROGUE'], {}, { english, onUse }), {
+    sets: { GVG: { name: 'Goblins vs Gnomes', short: 'Goblins vs Gnomes' } },
+    classes: { MAGE: 'Magier', ROGUE: 'Rogue' },
+  });
+  assert.throws(() => gameNames({}, ['NEW_SET'], [], {}, { english, onUse }), /NEW_SET/);
+
+  const cards: RawCard[] = [1, 2].map((id) => ({ id, code: `X_${id}`, name: '', classes: ['MAGE'], mini: false }));
+  const load = async () => new Map([[1, 'Eins']]);
+  assert.deepEqual(await cardNames('deDE', [1, 2], [100], [cards], load, { english: { 1: 'One', 2: 'Two' }, onUse }),
+    { 1: 'Eins', 2: 'Two' });
+  await assert.rejects(cardNames('deDE', [1, 2], [100], [cards], load, { english: { 1: 'One' }, onUse }), /deDE.* 2/);
+  assert.deepEqual(used, ['GVG', 'ROGUE', '2']);
 });
 
 test('a_card_that_left_gets_its_name_from_its_last_build', async () => {

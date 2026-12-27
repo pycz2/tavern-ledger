@@ -1,18 +1,15 @@
 // The Russian texts.
 
 import type { Messages } from './en.ts';
-
-const numbers = new Intl.NumberFormat('ru-RU');
-const plurals = new Intl.PluralRules('ru-RU');
+import { plural } from './words.ts';
 
 /** A number with the right form of a word: 1 пак, 2 пака, 5 паков. */
 function count(number: number, one: string, few: string, many: string): string {
-  return `${numbers.format(number)} ${form(number, one, few, many)}`;
+  return form(number, `# ${one}`, `# ${few}`, `# ${many}`);
 }
 
 function form(number: number, one: string, few: string, many: string): string {
-  const rule = plurals.select(number);
-  return rule === 'one' ? one : rule === 'few' ? few : many;
+  return plural('ru-RU', number, { one, few, many });
 }
 
 export const ru: Messages = {
@@ -24,6 +21,8 @@ export const ru: Messages = {
   loading: 'Загружаем данные игры…',
   loadingFailed: 'Данные игры не загрузились. Проверьте интернет и попробуйте ещё раз.',
   retry: 'Повторить',
+  languageFailed: (language) => `Язык не загрузился: ${language}. Проверьте интернет и попробуйте ещё раз.`,
+  comma: ', ',
   linkFlaws: 'Часть настроек из ссылки прочитать не удалось. Для них выбраны обычные значения.',
 
   skipToAnswer: 'Перейти к ответу',
@@ -276,7 +275,7 @@ export const ru: Messages = {
   reportNumberTitle: 'Неверная цифра: ',
   reportNumberBody: (link) => `Страница: ${link}\n\nКакая цифра неверна:\n\nКакой она должна быть и откуда это известно:\n`,
   reportTranslation: 'Сообщить об ошибке в переводе',
-  reportTranslationTitle: 'Ошибка в переводе (русский): ',
+  reportTranslationTitle: (language) => `Ошибка в переводе (${language}): `,
   reportTranslationBody: 'Текст на странице:\n\nКак должно быть:\n',
   sourceCode: 'Исходный код',
   dataSources: 'Откуда взяты данные',

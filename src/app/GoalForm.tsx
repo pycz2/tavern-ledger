@@ -2,12 +2,11 @@
 
 import { useRef } from 'preact/hooks';
 
-import { formatDate, formatPercent, gameNames, t } from '../i18n/index.ts';
+import { compareTexts, formatDate, formatPercent, gameNames, t } from '../i18n/index.ts';
 import type { Availability } from '../model/availability.ts';
 import { classesOf, firstRotation, RARITIES } from '../model/data.ts';
 import type { Data } from '../model/types.ts';
 import { SetChoice } from './SetChoice.tsx';
-import { locale } from './state/preferences.ts';
 import { settings, updateGoal } from './state/settings.ts';
 import { ChipGroup } from './ui/ChipGroup.tsx';
 import { Icon } from './ui/Icon.tsx';
@@ -84,7 +83,7 @@ function Classes({ data, available }: { data: Data; available: Availability }) {
   const isThere = (name: string) => available.classes.includes(name);
   // By the alphabet of the language, and the cards of no class at the end.
   const shown = classesOf(data).filter((name) => isThere(name) || chosen.includes(name)).sort((a, b) =>
-    Number(a === 'NEUTRAL') - Number(b === 'NEUTRAL') || names[a].localeCompare(names[b], locale.value));
+    Number(a === 'NEUTRAL') - Number(b === 'NEUTRAL') || compareTexts(names[a], names[b]));
   return (
     <ChipGroup
       label={t.value.classes} all={t.value.allClasses} selected={chosen}

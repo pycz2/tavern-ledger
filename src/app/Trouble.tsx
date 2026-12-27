@@ -3,7 +3,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 
-import { formatPercent, gameNames, t } from '../i18n/index.ts';
+import { formatPercent, gameNames, inSentence, listOf, t } from '../i18n/index.ts';
 import { filtersToWiden, filtersToWidenTogether, type Filter } from '../model/alternatives.ts';
 import { packsNotThere, WHOLE_GOAL } from '../model/availability.ts';
 import type { Settings } from '../model/buildRequest.ts';
@@ -33,7 +33,7 @@ export function EmptyGoal({ data }: { data: Data }) {
   const filters = filtersToWiden(data, settings);
   // Without a single one that is to blame, several of them can have nothing in this version.
   const together = filters.length > 0 ? [] : filtersToWidenTogether(data, settings);
-  const fixes = together.map((filter) => trouble.filters[filter].fix).map((text, i) => (i === 0 ? text : text.toLocaleLowerCase()));
+  const fixes = together.map((filter) => trouble.filters[filter].fix).map((text, i) => (i === 0 ? text : inSentence(text)));
   const goalWith = (names: Filter[]) =>
     ({ goal: { ...presentSettings.value.goal, ...Object.fromEntries(names.map((name) => [name, WHOLE_GOAL[name]])) } });
   return (
@@ -45,7 +45,7 @@ export function EmptyGoal({ data }: { data: Data }) {
         ))
         : (
           <SettingsButton change={goalWith(together.length > 0 ? together : ['sets', 'classes', 'rarities', 'quality'])} isMain>
-            {together.length > 0 ? trouble.fixTogether(fixes.slice(0, -1).join(', '), fixes.at(-1)!) : trouble.wholeGoal}
+            {together.length > 0 ? trouble.fixTogether(listOf(fixes.slice(0, -1)), fixes.at(-1)!) : trouble.wholeGoal}
           </SettingsButton>
         )}
     >
@@ -59,7 +59,7 @@ function reasonOf(filter: Filter, { sets, classes, rarities, quality }: Settings
   const list = (codes: string | string[], names: (code: string) => string, { reason, none }: typeof filters.sets) => {
     // One word for many of them, for example `standard`.
     if (typeof codes === 'string') return null;
-    return codes.length === 0 ? none : reason(codes.map(names).join(', '));
+    return codes.length === 0 ? none : reason(listOf(codes.map(names)));
   };
   const { sets: setNames, classes: classNames } = gameNames.value;
   switch (filter) {
@@ -88,7 +88,7 @@ function MissingPacks({ data, when }: { data: Data; when: When }) {
     : packTypes[settings.mainPack];
   return (
     <TroubleText
-      text={main === null ? trouble.added[when](names.join(', ')) : trouble.packs[when][main](ofClass)}
+      text={main === null ? trouble.added[when](listOf(names)) : trouble.packs[when][main](ofClass)}
       buttons={(
         <>
           {main !== null && (
@@ -104,7 +104,7 @@ function MissingPacks({ data, when }: { data: Data; when: When }) {
         </>
       )}
     >
-      {main !== null && extra.length > 0 && <p>{trouble.added[when](names.join(', '))}</p>}
+      {main !== null && extra.length > 0 && <p>{trouble.added[when](listOf(names))}</p>}
     </TroubleText>
   );
 }
@@ -134,7 +134,7 @@ function OutOfReach({ side: { missingCopies, cards, ways } }: { side: Extract<Si
       buttons={fixes.map(([change, text], i) => <SettingsButton key={text} change={change} isMain={i === 0}>{text}</SettingsButton>)}
     >
       {cards.length > 0 && <Cards ids={cards} />}
-      {others.length > 0 && <p>{trouble.otherPacks(others.map((type) => packTypes[type]).join(', '), missingCopies)}</p>}
+      {others.length > 0 && <p>{trouble.otherPacks(listOf(others.map((type) => packTypes[type])), missingCopies)}</p>}
     </TroubleText>
   );
 }
@@ -153,7 +153,7 @@ function Cards({ ids }: { ids: number[] }) {
   const { names, isFailed, retry } = useCardNames();
   const { trouble, retry: again } = t.value;
   if (isFailed) return <p>{trouble.cardNamesFailed}{' '}<Button onClick={retry}>{again}</Button></p>;
-  const list = (ids: number[]) => <ul class="card-names">{ids.map((id) => <li key={id}>{names?.[id] ?? '…'}</li>)}</ul>;
+  const list = (ids: number[]) => <ul class="card-names">{ids.map((id) => <li key={id}><bdi>{names?.[id] ?? '…'}</bdi></li>)}</ul>;
   const rest = ids.slice(FIRST_CARDS);
   return (
     <div class="missing-cards">

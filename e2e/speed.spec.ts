@@ -5,19 +5,37 @@ import { gzipSync } from 'node:zlib';
 
 import { expect, test } from '@playwright/test';
 
+import { LANGUAGES, LOCALE_CODES, LOCALES } from '../src/i18n/locales.ts';
+
 test('sizes', () => {
   const dir = new URL('../dist/assets/', import.meta.url);
-  const sizeOf = (pattern: RegExp, isPacked = false) => readdirSync(dir)
-    .filter((name) => pattern.test(name))
-    .map((name) => new URL(name, dir))
+  const files = readdirSync(dir).map((name) => {
+    const file = new URL(name, dir);
     // GitHub compresses everything but fonts and pictures.
-    .reduce((sum, file) => sum + (isPacked ? statSync(file).size : gzipSync(readFileSync(file)).length), 0) / 1024;
+    const size = (/\.(woff2|webp)$/.test(name) ? statSync(file).size : gzipSync(readFileSync(file)).length) / 1024;
+    // Vite adds eight letters to the name of a file.
+    return { name: name.replace(/-[\w-]{8}(\.\w+)$/, '$1'), size };
+  });
+  const sizeOf = (isWanted: (name: string) => boolean) =>
+    files.filter(({ name }) => isWanted(name)).reduce((sum, { size }) => sum + size, 0);
 
-  expect(sizeOf(/\.js$/)).toBeLessThan(70);
-  // The names of the cards are loaded only if the page has to name one.
-  expect(sizeOf(/^(?!cards-(en|ru)-).*\.json$/)).toBeLessThan(80);
-  expect(sizeOf(/\.woff2$/, true)).toBeLessThan(220);
-  expect(sizeOf(/\.webp$/, true)).toBeLessThan(450);
+  // A page takes the program with the texts and names of one language. The names of the cards come only if it has to
+  // name one.
+  const codes = Object.keys(LANGUAGES);
+  const isOfLanguage = (name: string) => codes.some((code) => [`${code}.js`, `${code}.json`, `cards-${code}.json`].includes(name));
+  for (const code of LOCALE_CODES) {
+    expect(files.map(({ name }) => name)).toContain(`${code}.js`);
+    const names = LOCALES[code].game === null ? 'en.json' : `${code}.json`;
+    expect(files.map(({ name }) => name)).toContain(names);
+    expect(sizeOf((name) => name.endsWith('.js') && (name === `${code}.js` || !isOfLanguage(name))), code).toBeLessThan(80);
+    expect(sizeOf((name) => name.endsWith('.json') && (name === names || !isOfLanguage(name))), code).toBeLessThan(80);
+  }
+  // No language needs both the Cyrillic letters and the ones of Polish.
+  for (const other of [/-cyrillic-/, /-latin-ext-/]) {
+    expect(sizeOf((name) => name.endsWith('.woff2') && !other.test(name))).toBeLessThan(220);
+  }
+  expect(sizeOf((name) => name.endsWith('.webp'))).toBeLessThan(450);
+  expect(files.filter(({ name }) => /pseudo|gallery/i.test(name))).toEqual([]);
 });
 
 test('first_answer_is_fast', async ({ page }) => {

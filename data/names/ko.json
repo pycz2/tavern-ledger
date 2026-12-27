@@ -1,0 +1,210 @@
+{
+  "sets": {
+    "EXPERT1": {
+      "name": "오리지널",
+      "short": "오리지널"
+    },
+    "REWARD": {
+      "name": "보상",
+      "short": "보상"
+    },
+    "PROMO": {
+      "name": "특전",
+      "short": "특전"
+    },
+    "NAXX": {
+      "name": "낙스라마스",
+      "short": "낙스라마스"
+    },
+    "GVG": {
+      "name": "고블린 대 노움",
+      "short": "고블린 대 노움"
+    },
+    "BRM": {
+      "name": "검은바위 산",
+      "short": "검은바위 산"
+    },
+    "TGT": {
+      "name": "대 마상시합",
+      "short": "대 마상시합"
+    },
+    "LOE": {
+      "name": "탐험가 연맹",
+      "short": "탐험가 연맹"
+    },
+    "OG": {
+      "name": "고대 신의 속삭임",
+      "short": "고대 신"
+    },
+    "KARA": {
+      "name": "한여름 밤의 카라잔",
+      "short": "카라잔"
+    },
+    "GANGS": {
+      "name": "비열한 거리의 가젯잔",
+      "short": "가젯잔"
+    },
+    "UNGORO": {
+      "name": "운고로를 향한 여정",
+      "short": "운고로"
+    },
+    "HOF": {
+      "name": "명예의 전당",
+      "short": "명예의 전당"
+    },
+    "ICECROWN": {
+      "name": "얼어붙은 왕좌의 기사들",
+      "short": "얼어붙은 왕좌"
+    },
+    "LOOTAPALOOZA": {
+      "name": "코볼트와 지하 미궁",
+      "short": "코볼트"
+    },
+    "GILNEAS": {
+      "name": "마녀숲",
+      "short": "마녀숲"
+    },
+    "BOOMSDAY": {
+      "name": "박사 붐의 폭심만만 프로젝트",
+      "short": "폭심만만"
+    },
+    "TROLL": {
+      "name": "라스타칸의 대난투",
+      "short": "대난투"
+    },
+    "DALARAN": {
+      "name": "어둠의 반격",
+      "short": "어둠의 반격"
+    },
+    "ULDUM": {
+      "name": "울둠의 구원자",
+      "short": "울둠"
+    },
+    "DRAGONS": {
+      "name": "용의 강림",
+      "short": "용의 강림"
+    },
+    "YEAR_OF_THE_DRAGON": {
+      "name": "갈라크론드의 부활",
+      "short": "갈라크론드의 부활"
+    },
+    "BLACK_TEMPLE": {
+      "name": "황폐한 아웃랜드",
+      "short": "아웃랜드"
+    },
+    "DEMON_HUNTER_INITIATE": {
+      "name": "수습 악마사냥꾼",
+      "short": "수습"
+    },
+    "SCHOLOMANCE": {
+      "name": "스칼로맨스 아카데미",
+      "short": "스칼로맨스"
+    },
+    "DARKMOON_FAIRE": {
+      "name": "광기의 다크문 축제",
+      "short": "다크문"
+    },
+    "LEGACY": {
+      "name": "고전",
+      "short": "고전"
+    },
+    "THE_BARRENS": {
+      "name": "불모의 땅",
+      "short": "불모의 땅"
+    },
+    "STORMWIND": {
+      "name": "스톰윈드",
+      "short": "스톰윈드"
+    },
+    "ALTERAC_VALLEY": {
+      "name": "알터랙 계곡",
+      "short": "알터랙 계곡"
+    },
+    "THE_SUNKEN_CITY": {
+      "name": "가라앉은 도시로의 항해",
+      "short": "가라앉은 도시"
+    },
+    "REVENDRETH": {
+      "name": "나스리아 성채 살인 사건",
+      "short": "나스리아 성채"
+    },
+    "RETURN_OF_THE_LICH_KING": {
+      "name": "리치 왕의 진군",
+      "short": "리치 왕"
+    },
+    "PATH_OF_ARTHAS": {
+      "name": "아서스의 길",
+      "short": "아서스의 길"
+    },
+    "BATTLE_OF_THE_BANDS": {
+      "name": "전설노래자랑",
+      "short": "노래"
+    },
+    "TITANS": {
+      "name": "티탄",
+      "short": "티탄"
+    },
+    "WONDERS": {
+      "name": "시간의 동굴",
+      "short": "동굴"
+    },
+    "WILD_WEST": {
+      "name": "황야의 땅 결투",
+      "short": "황야의 땅"
+    },
+    "EVENT": {
+      "name": "이벤트",
+      "short": "이벤트"
+    },
+    "WHIZBANGS_WORKSHOP": {
+      "name": "위즈뱅의 장난감 공방",
+      "short": "위즈뱅"
+    },
+    "ISLAND_VACATION": {
+      "name": "극한의 극락",
+      "short": "극락"
+    },
+    "SPACE": {
+      "name": "끝없는 어둠",
+      "short": "어둠"
+    },
+    "EMERALD_DREAM": {
+      "name": "에메랄드의 꿈 속으로",
+      "short": "에메랄드의 꿈"
+    },
+    "THE_LOST_CITY": {
+      "name": "운고로의 잃어버린 도시",
+      "short": "잃어버린 도시"
+    },
+    "TIME_TRAVEL": {
+      "name": "시간의 길 너머로",
+      "short": "시간의 길"
+    },
+    "CATACLYSM": {
+      "name": "대격변",
+      "short": "대격변"
+    },
+    "ESCAPEFROM_VIOLET_HOLD": {
+      "name": "보랏빛 요새 탈출 작전",
+      "short": "보랏빛 요새"
+    },
+    "BE": {
+      "name": "검은 제국의 지배",
+      "short": "검은 제국"
+    }
+  },
+  "classes": {
+    "DEATHKNIGHT": "죽음의 기사",
+    "DEMONHUNTER": "악마사냥꾼",
+    "DRUID": "드루이드",
+    "HUNTER": "사냥꾼",
+    "MAGE": "마법사",
+    "NEUTRAL": "중립",
+    "PALADIN": "성기사",
+    "PRIEST": "사제",
+    "ROGUE": "도적",
+    "SHAMAN": "주술사",
+    "WARLOCK": "흑마법사",
+    "WARRIOR": "전사"
+  }
+}

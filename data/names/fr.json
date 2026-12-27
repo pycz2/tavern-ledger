@@ -1,0 +1,210 @@
+{
+  "sets": {
+    "EXPERT1": {
+      "name": "Classique",
+      "short": "Classique"
+    },
+    "REWARD": {
+      "name": "Récompenses",
+      "short": "Récompenses"
+    },
+    "PROMO": {
+      "name": "Promo",
+      "short": "Promo"
+    },
+    "NAXX": {
+      "name": "Naxxramas",
+      "short": "Naxxramas"
+    },
+    "GVG": {
+      "name": "Gobelins et Gnomes",
+      "short": "Gobelins et Gnomes"
+    },
+    "BRM": {
+      "name": "Mont Rochenoire",
+      "short": "Mont Rochenoire"
+    },
+    "TGT": {
+      "name": "Le Grand Tournoi",
+      "short": "Grand Tournoi"
+    },
+    "LOE": {
+      "name": "La Ligue des explorateurs",
+      "short": "Ligue des explorateurs"
+    },
+    "OG": {
+      "name": "Dieux très anciens",
+      "short": "Dieux très anciens"
+    },
+    "KARA": {
+      "name": "Une nuit à Karazhan",
+      "short": "Karazhan"
+    },
+    "GANGS": {
+      "name": "Main basse sur Gadgetzan",
+      "short": "Gadgetzan"
+    },
+    "UNGORO": {
+      "name": "Voyage au centre d’Un’Goro",
+      "short": "Un’Goro"
+    },
+    "HOF": {
+      "name": "Panthéon",
+      "short": "Panthéon"
+    },
+    "ICECROWN": {
+      "name": "Chevaliers du Trône de glace",
+      "short": "Trône de glace"
+    },
+    "LOOTAPALOOZA": {
+      "name": "Kobolds et Catacombes",
+      "short": "Kobolds"
+    },
+    "GILNEAS": {
+      "name": "Le Bois Maudit",
+      "short": "Bois Maudit"
+    },
+    "BOOMSDAY": {
+      "name": "Projet Armageboum",
+      "short": "Armageboum"
+    },
+    "TROLL": {
+      "name": "Les Jeux de Rastakhan",
+      "short": "Rastakhan"
+    },
+    "DALARAN": {
+      "name": "L’Éveil des ombres",
+      "short": "Éveil des ombres"
+    },
+    "ULDUM": {
+      "name": "Les Aventuriers d’Uldum",
+      "short": "Uldum"
+    },
+    "DRAGONS": {
+      "name": "L’Envol des Dragons",
+      "short": "Dragons"
+    },
+    "YEAR_OF_THE_DRAGON": {
+      "name": "Le Réveil de Galakrond",
+      "short": "Galakrond"
+    },
+    "BLACK_TEMPLE": {
+      "name": "Les Cendres de l’Outreterre",
+      "short": "Outreterre"
+    },
+    "DEMON_HUNTER_INITIATE": {
+      "name": "Initié chasseur de démons",
+      "short": "Initié"
+    },
+    "SCHOLOMANCE": {
+      "name": "L’Académie Scholomance",
+      "short": "Scholomance"
+    },
+    "DARKMOON_FAIRE": {
+      "name": "Folle journée à Sombrelune",
+      "short": "Sombrelune"
+    },
+    "LEGACY": {
+      "name": "Héritage",
+      "short": "Héritage"
+    },
+    "THE_BARRENS": {
+      "name": "Forgés dans les Tarides",
+      "short": "Tarides"
+    },
+    "STORMWIND": {
+      "name": "Unis à Hurlevent",
+      "short": "Hurlevent"
+    },
+    "ALTERAC_VALLEY": {
+      "name": "Divisés dans la vallée d’Alterac",
+      "short": "Vallée d’Alterac"
+    },
+    "THE_SUNKEN_CITY": {
+      "name": "Au cœur de la cité engloutie",
+      "short": "Cité engloutie"
+    },
+    "REVENDRETH": {
+      "name": "Meurtre au château Nathria",
+      "short": "Château Nathria"
+    },
+    "RETURN_OF_THE_LICH_KING": {
+      "name": "La marche du roi-liche",
+      "short": "Roi-liche"
+    },
+    "PATH_OF_ARTHAS": {
+      "name": "Voie d’Arthas",
+      "short": "Voie d’Arthas"
+    },
+    "BATTLE_OF_THE_BANDS": {
+      "name": "La fête des légendes",
+      "short": "Fête"
+    },
+    "TITANS": {
+      "name": "TITANS",
+      "short": "Titans"
+    },
+    "WONDERS": {
+      "name": "Grottes du Temps",
+      "short": "Grottes"
+    },
+    "WILD_WEST": {
+      "name": "Rixe en terres Ingrates",
+      "short": "Terres Ingrates"
+    },
+    "EVENT": {
+      "name": "Évènement",
+      "short": "Évènement"
+    },
+    "WHIZBANGS_WORKSHOP": {
+      "name": "L’Atelier de Mystifix",
+      "short": "L’Atelier de Mystifix"
+    },
+    "ISLAND_VACATION": {
+      "name": "Paradis en péril",
+      "short": "Paradis"
+    },
+    "SPACE": {
+      "name": "La Ténèbre de l’Au-delà",
+      "short": "Ténèbre de l’Au-delà"
+    },
+    "EMERALD_DREAM": {
+      "name": "Au cœur du Rêve d’émeraude",
+      "short": "Rêve d’émeraude"
+    },
+    "THE_LOST_CITY": {
+      "name": "La cité perdue d’Un’Goro",
+      "short": "Cité perdue"
+    },
+    "TIME_TRAVEL": {
+      "name": "Par-delà les voies temporelles",
+      "short": "Voies temporelles"
+    },
+    "CATACLYSM": {
+      "name": "CATACLYSME",
+      "short": "Cataclysme"
+    },
+    "ESCAPEFROM_VIOLET_HOLD": {
+      "name": "Évasion du fort Pourpre",
+      "short": "Fort Pourpre"
+    },
+    "BE": {
+      "name": "Le règne de l’Empire noir",
+      "short": "Empire noir"
+    }
+  },
+  "classes": {
+    "DEATHKNIGHT": "Chevalier de la mort",
+    "DEMONHUNTER": "Chasseur de démons",
+    "DRUID": "Druide",
+    "HUNTER": "Chasseur",
+    "MAGE": "Mage",
+    "NEUTRAL": "Neutre",
+    "PALADIN": "Paladin",
+    "PRIEST": "Prêtre",
+    "ROGUE": "Voleur",
+    "SHAMAN": "Chaman",
+    "WARLOCK": "Démoniste",
+    "WARRIOR": "Guerrier"
+  }
+}

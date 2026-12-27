@@ -7,12 +7,12 @@ import { fileURLToPath } from 'node:url';
 import { packName, packTypeSince } from '../src/app/packName.ts';
 import { setGroups } from '../src/app/setGroups.ts';
 import { en } from '../src/i18n/en.ts';
-import { ru } from '../src/i18n/ru.ts';
+import { LOCALE_CODES, LOCALES } from '../src/i18n/locales.ts';
 import { availabilityAt } from '../src/model/availability.ts';
 import { packTypesOf } from '../src/model/data.ts';
 import { loadData } from '../tools/data/load.ts';
+import { namesOf } from './languages.ts';
 import enNames from '../data/names/en.json' with { type: 'json' };
-import ruNames from '../data/names/ru.json' with { type: 'json' };
 
 const data = loadData(fileURLToPath(new URL('../data/', import.meta.url)));
 
@@ -47,8 +47,9 @@ test('first_day_of_every_pack_type', () => {
   }
 });
 
-test('packs_have_different_names', () => {
-  for (const [names, t] of [[enNames, en], [ruNames, ru]] as const) {
+test('packs_have_different_names', async () => {
+  for (const code of LOCALE_CODES) {
+    const [names, t] = [namesOf(code), await LOCALES[code].load()];
     const packNames = data.packs.map((pack) => packName(pack, names, t));
     assert.ok(packNames.every((name) => name && !name.includes('undefined')));
     assert.equal(new Set(packNames).size, packNames.length);

@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 
 import { GALLERY } from '../playwright.config.ts';
+import { textsOffTheLines } from './layout.ts';
 
 const frozenThrone = '#v=2017-08-10&sets=ICECROWN';
 
@@ -176,44 +177,6 @@ test('large_letters_fit', async ({ page }) => {
     expect(cut).toEqual([]);
   }
 });
-
-/**
- * The page is ruled, and the lines must run under the letters and never through them. Gives the texts that stand
- * wrong, with the distance from the baseline down to the next line. A text with its own ground covers the lines.
- */
-function textsOffTheLines() {
-  const line = parseFloat(getComputedStyle(document.documentElement).fontSize) * 1.75;
-  const isBare = (element: Element) => {
-    const { backgroundColor, backgroundImage } = getComputedStyle(element);
-    return backgroundColor === 'rgba(0, 0, 0, 0)' && backgroundImage === 'none';
-  };
-  const wrong: string[] = [];
-  for (const sheet of document.querySelectorAll('.page')) {
-    const ruled = sheet.querySelector('.page-ruled')!;
-    const top = ruled.getBoundingClientRect().top;
-    const texts = document.createTreeWalker(ruled, NodeFilter.SHOW_TEXT);
-    while (texts.nextNode()) {
-      const text = texts.currentNode as Text;
-      const parent = text.parentElement!;
-      if (!text.data.trim() || !parent.checkVisibility() || parent.closest('.visually-hidden, option')) continue;
-      let ground: Element = parent;
-      while (ground !== ruled && isBare(ground)) ground = ground.parentElement!;
-      if (ground !== ruled) continue;
-      // An empty box stands on the baseline. It needs a common parent with the text, or a flex box parts them.
-      const holder = document.createElement('span');
-      const mark = document.createElement('span');
-      mark.style.display = 'inline-block';
-      text.replaceWith(holder);
-      holder.append(mark, text);
-      const baseline = mark.getBoundingClientRect().bottom - top;
-      holder.replaceWith(text);
-      texts.currentNode = text;
-      const space = (((line * 0.8 - baseline) % line) + line) % line;
-      if (space < 0.5 || space > line / 4) wrong.push(`${text.data.trim().slice(0, 40)}: ${space.toFixed(1)}`);
-    }
-  }
-  return wrong;
-}
 
 for (const width of [390, 1440]) {
   test(`text_stands_on_the_lines, ${width}`, async ({ page }) => {

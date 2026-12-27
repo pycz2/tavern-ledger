@@ -1,14 +1,14 @@
 // The English texts. `Messages` comes from this file, so every other language has the same ones.
 
-const numbers = new Intl.NumberFormat('en-US');
+import { plural } from './words.ts';
 
 /** A number with the right form of a word: 1 pack, 2 packs. */
 function count(number: number, one: string, many: string): string {
-  return `${numbers.format(number)} ${form(number, one, many)}`;
+  return form(number, `# ${one}`, `# ${many}`);
 }
 
 function form(number: number, one: string, many: string): string {
-  return number === 1 ? one : many;
+  return plural('en-US', number, { one, other: many });
 }
 
 export const en = {
@@ -22,6 +22,10 @@ export const en = {
   loading: 'Loading the game data…',
   loadingFailed: 'The game data did not load. Check your internet connection and try again.',
   retry: 'Try again',
+  /** `language` is its own name for itself. */
+  languageFailed: (language: string) => `This language did not load: ${language}. Check your internet connection and try again.`,
+  /** Between the names of a list. */
+  comma: ', ',
   linkFlaws: 'Some settings in this link could not be read. The usual ones are used in their place.',
 
   skipToAnswer: 'Skip to the answer',
@@ -294,7 +298,8 @@ export const en = {
   reportNumberTitle: 'Wrong number: ',
   reportNumberBody: (link: string) => `Page: ${link}\n\nWhich number is wrong:\n\nWhat it should be, and how you know:\n`,
   reportTranslation: 'Report a translation mistake',
-  reportTranslationTitle: 'Translation mistake (English): ',
+  /** `language` is its name and its code. */
+  reportTranslationTitle: (language: string) => `Translation mistake (${language}): `,
   reportTranslationBody: 'The text on the page:\n\nWhat it should say:\n',
   sourceCode: 'Source code',
   dataSources: 'Where the data comes from',

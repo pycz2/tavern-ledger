@@ -38,10 +38,10 @@ function itemOf(data: Data, { id, date, reasons, sets }: Version, names: GameNam
     ...miniSets.map(({ id }) => t.miniSet(short(id))),
     ...(reasons.includes('rotation') ? [t.rotation] : []),
     ...(reasons.includes('rules') ? [t.newRules] : []),
-    ...(changed.length > 0 ? [t.setChanges(changed.map(short).join(', '))] : []),
+    ...(changed.length > 0 ? [t.setChanges(changed.map(short).join(t.comma))] : []),
   ];
   const [title, ...rest] = news;
   return {
-    id, date, title: title[0].toLocaleUpperCase() + title.slice(1), detail: rest.join(', '), hasSet: released.length > 0,
+    id, date, title: title[0].toLocaleUpperCase() + title.slice(1), detail: rest.join(t.comma), hasSet: released.length > 0,
   };
 }
