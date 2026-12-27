@@ -367,6 +367,20 @@ impl Collection {
             .saturating_sub(self.goal_copies - self.missing)
     }
 
+    /// `missing_copies` that are left after crafting as many as the dust pays
+    /// for.
+    pub(crate) fn missing_after_dust(&self) -> u32 {
+        let mut missing = self.missing_copies();
+        let mut dust = self.dust;
+        for (&copies, &price) in self.craftable.iter().zip(&self.prices) {
+            let affordable = dust.checked_div(price).unwrap_or(u64::MAX);
+            let crafted = u64::from(missing.min(copies)).min(affordable);
+            dust -= crafted * price;
+            missing -= crafted as u32;
+        }
+        missing
+    }
+
     /// Price of the missing copies, cheapest first. `None` if too few of them
     /// can be crafted.
     pub fn craft_cost(&self) -> Option<u64> {

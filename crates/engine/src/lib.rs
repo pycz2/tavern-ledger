@@ -6,6 +6,7 @@
 pub mod catchup;
 mod choice;
 pub mod collection;
+pub mod cost;
 mod drops;
 mod market;
 pub mod opening;
@@ -19,11 +20,12 @@ pub mod types;
 
 pub use catchup::{CatchUpOpener, slot_size};
 pub use collection::Collection;
+pub use cost::cost_table;
 pub use opening::Opener;
 pub use pity::PityCurve;
 pub use rng::Rng;
 pub use sim::run;
 pub use types::{
-    Batch, Card, CatchUpPack, Drop, DustMode, EngineError, FixedPack, Goal, PackContent, PackKind,
-    PriceList, Protection, Quality, Rarity, Request, Rules,
+    Batch, Bundle, Card, CatchUpPack, Drop, DustMode, EngineError, FixedPack, Goal, PackContent,
+    PackKind, PriceList, Protection, Quality, Rarity, Request, Rules,
 };

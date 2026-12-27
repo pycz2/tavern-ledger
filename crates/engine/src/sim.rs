@@ -3,6 +3,7 @@
 use crate::catchup::CatchUpOpener;
 use crate::choice::Choice;
 use crate::collection::Collection;
+use crate::cost::{Pricing, check_prices};
 use crate::drops::Averages;
 use crate::market::Market;
 use crate::opening::Opener;
@@ -12,8 +13,12 @@ use crate::types::{Batch, Card, EngineError, PackContent, PackKind, Request, Rul
 /// A goal that needs more cards than this from bought packs is out of reach. This
 /// ends a trial that waits for something with next to no chance, such as a rare card
 /// with a `rare_share` of 1e-12. The hardest real goal, all golden cards of all sets
-/// without dust, takes about a million cards.
+/// without dust, takes about a million cards with full protection, and up to about
+/// 2.9 million with the other two modes.
 const MOST_CARDS: usize = 20_000_000;
+
+/// More gift packs of one kind than this are a mistake in the request.
+const MOST_GIFTS: u32 = 100_000;
 
 /// Runs `trials` independent trials. Trial `i` depends only on `seed + i`, so one
 /// series can be split: 50 trials from `seed` and 50 from `seed + 50` are the
@@ -40,13 +45,17 @@ fn run_with_limit(
     let mut batch = Batch {
         packs: Vec::new(),
         by_kind: vec![0; req.packs.len()],
-        costs: Vec::new(),
+        costs: vec![Vec::new(); req.prices.len()],
     };
+    let mut pricing = Pricing::new(&req.prices);
+    // The packs that the trial bought, of each kind.
+    let mut bought_by_kind = vec![0; req.packs.len()];
     for trial in 0..trials {
         let mut rng = Rng::new(splitmix64(seed.wrapping_add(u64::from(trial))));
         let mut c = start.clone();
         openers.iter_mut().for_each(PackOpener::reset);
         choice.reset();
+        bought_by_kind.fill(0);
 
         for (i, kind) in req.packs.iter().enumerate() {
             for _ in 0..kind.gift.unwrap_or(0) {
@@ -54,10 +63,10 @@ fn run_with_limit(
                 batch.by_kind[i] += 1;
             }
         }
-        let (mut bought, mut cards) = (0, 0);
+        let mut cards = 0;
         while !c.is_done() {
             if cards >= most_cards {
-                let missing_copies = c.missing_copies();
+                let missing_copies = c.missing_after_dust();
                 return Err(EngineError::Unreachable { missing_copies });
             }
             choice.update(&mut c);
@@ -68,9 +77,12 @@ fn run_with_limit(
             };
             cards += openers[kind].open(&mut c, &req.rules, &mut rng);
             batch.by_kind[kind] += 1;
-            bought += 1;
+            bought_by_kind[kind] += 1;
         }
-        batch.packs.push(bought);
+        batch.packs.push(bought_by_kind.iter().sum());
+        for (currency, costs) in batch.costs.iter_mut().enumerate() {
+            costs.push(pricing.cost(currency, &bought_by_kind));
+        }
     }
     Ok(batch)
 }
@@ -118,7 +130,13 @@ fn check(req: &Request) -> Result<(), EngineError> {
     if req.packs.iter().all(|kind| kind.gift.is_some()) {
         return invalid("there is no pack to buy".to_string());
     }
-    Ok(())
+    for (i, kind) in req.packs.iter().enumerate() {
+        if kind.gift.is_some_and(|gifts| gifts > MOST_GIFTS) {
+            return invalid(format!("pack kind {i}: more than {MOST_GIFTS} gift packs"));
+        }
+    }
+    // Every pack has a card, so no trial buys more packs than `MOST_CARDS`.
+    check_prices(&req.prices, req.packs.len(), MOST_CARDS)
 }
 
 /// Opens packs of one kind.
@@ -169,7 +187,9 @@ mod tests {
         assert_close, buy, card, cards, drop, gift, normal_pack, pack_of, protected,
         random_request, request,
     };
-    use crate::types::{CatchUpPack, Drop, DustMode, FixedPack, Protection, Quality, Rarity};
+    use crate::types::{
+        Bundle, CatchUpPack, Drop, DustMode, FixedPack, PriceList, Protection, Quality, Rarity,
+    };
     use Quality::{Golden, Normal, Signature};
     use Rarity::{Common, Epic, Legendary, Rare};
 
@@ -261,6 +281,85 @@ mod tests {
         assert!(batch.packs.iter().any(|&n| n != batch.packs[0]));
     }
 
+    /// One bundle for each kind, as packs and price.
+    fn price_list(offers: &[(u32, u64)]) -> PriceList {
+        let list = |&(packs, price)| Some(vec![Bundle { packs, price }]);
+        PriceList {
+            bundles: offers.iter().map(list).collect(),
+        }
+    }
+
+    #[test]
+    fn a_trial_costs_what_its_bought_packs_cost() {
+        // Each set of ten cards needs four packs, and two of the second set are
+        // gifts.
+        let cards = cards([20, 0, 0, 0]);
+        let set = |first: u32| FixedPack {
+            cards: (first..first + 10).collect(),
+            ..commons_only(&cards, Normal)
+        };
+        let packs = vec![buy(set(0)), gift(2, set(10)), buy(set(10))];
+        let mut req = request(&cards, packs, DustMode::Off);
+        req.prices = vec![
+            price_list(&[(1, 100), (1, 7), (3, 1_000)]),
+            price_list(&[(5, 1), (1, 1), (1, 2)]),
+        ];
+        // A pack with no price matters only if it is bought.
+        req.prices[1].bundles[2] = None;
+        req.prices[0].bundles[1] = None;
+        let batch = run(&req, 3, 1).unwrap();
+        assert_eq!(batch.by_kind, [12, 6, 6]);
+        assert_eq!(batch.packs, [6; 3]);
+        assert_eq!(batch.costs, [vec![Some(1_400); 3], vec![None; 3]]);
+    }
+
+    #[test]
+    fn rejects_bad_prices() {
+        let cards = cards([5, 0, 0, 0]);
+        let pack = commons_only(&cards, Normal);
+        let mut good = request(
+            &cards,
+            vec![gift(1, pack.clone()), buy(pack)],
+            DustMode::Off,
+        );
+        let most = u64::MAX / MOST_CARDS as u64;
+        good.prices = vec![price_list(&[(1, 1), (1, most)])];
+        assert_eq!(run(&good, 1, 1).unwrap().costs, [[Some(most)]]);
+
+        type Change = fn(&mut PriceList);
+        let rejected: [(Change, &str); 5] = [
+            (|list| list.bundles.truncate(1), "1 kinds, not 2"),
+            (|list| list.bundles.push(None), "3 kinds, not 2"),
+            (|list| list.bundles[1] = Some(vec![]), "no bundle"),
+            (
+                |list| list.bundles[1].as_mut().unwrap()[0].packs = 0,
+                "no packs",
+            ),
+            (
+                |list| list.bundles[1].as_mut().unwrap()[0].price += 1,
+                "price",
+            ),
+        ];
+        for (change, reason) in rejected {
+            let mut req = good.clone();
+            req.prices.push(req.prices[0].clone());
+            change(&mut req.prices[1]);
+            assert_rejected(&req, reason);
+            assert_rejected(&req, "price list 1");
+        }
+    }
+
+    #[test]
+    fn rejects_too_many_gifts() {
+        let cards = cards([5, 0, 0, 0]);
+        let pack = commons_only(&cards, Normal);
+        let packs = vec![gift(MOST_GIFTS, pack.clone()), buy(pack)];
+        let mut req = request(&cards, packs, DustMode::Off);
+        assert!(run(&req, 1, 1).is_ok());
+        req.packs[0].gift = Some(MOST_GIFTS + 1);
+        assert_rejected(&req, "gift");
+    }
+
     #[test]
     fn a_series_can_be_split() {
         let (cards, mut packs) = sets(&[[9, 7, 5, 4], [6, 5, 4, 3]]);
@@ -283,6 +382,14 @@ mod tests {
         let price = |card: &Card| copies(card) * [360, 700, 1200, 1600][card.rarity as usize];
         let with_upgrades = upgrades(&cards, packs.to_vec(), cards.iter().map(price).sum());
 
+        let mut with_upgrades = with_upgrades;
+        for req in [&mut with_dust, &mut with_upgrades] {
+            let kinds = req.packs.len();
+            // The second currency has no price for the first kind.
+            let mut unknown = price_list(&vec![(1, 100); kinds]);
+            unknown.bundles[0] = None;
+            req.prices = vec![price_list(&vec![(7, 999); kinds]), unknown];
+        }
         // The last seed goes over the largest number.
         for seed in [0, 42, u64::MAX - 60] {
             for req in [&with_dust, &with_upgrades] {
@@ -290,6 +397,11 @@ mod tests {
                 let [first, second] =
                     [seed, seed.wrapping_add(50)].map(|seed| run(req, 50, seed).unwrap());
                 assert_eq!(whole.packs, [first.packs, second.packs].concat());
+                for (currency, costs) in whole.costs.iter().enumerate() {
+                    let halves = [&first.costs[currency], &second.costs[currency]];
+                    assert_eq!(*costs, halves.map(Vec::as_slice).concat());
+                }
+                assert_eq!(whole.costs.len(), 2);
                 let both = first.by_kind.iter().zip(&second.by_kind);
                 assert_eq!(whole.by_kind, both.map(|(a, b)| a + b).collect::<Vec<_>>());
             }
@@ -1056,6 +1168,14 @@ mod tests {
         assert_eq!(run_with_limit(&req, 5, 1, 81).unwrap().packs, [17; 5]);
         let missing_copies = 98 - 19 * 5;
         let result = run_with_limit(&req, 5, 1, 80);
+        assert_eq!(result, Err(EngineError::Unreachable { missing_copies }));
+        // Dust for one common card leaves one copy less to get.
+        let with_dust = Request {
+            starting_dust: 79,
+            ..req.clone()
+        };
+        let missing_copies = missing_copies - 1;
+        let result = run_with_limit(&with_dust, 5, 1, 80);
         assert_eq!(result, Err(EngineError::Unreachable { missing_copies }));
 
         // The chance of the rare card is above 0, but too low to wait for it.

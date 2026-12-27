@@ -183,10 +183,24 @@ pub struct PackKind {
     pub opened_before: u32,
 }
 
+/// Several packs that are sold together.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Bundle {
+    pub packs: u32,
+    /// In hundredths of the currency. Gold and runestones are counted in whole
+    /// units.
+    pub price: u64,
+}
+
 /// Prices of the packs in one currency.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct PriceList {}
+pub struct PriceList {
+    /// For each `PackKind`, the bundles that sell it. A bundle can be bought any
+    /// number of times. `None` if the price is not known.
+    pub bundles: Vec<Option<Vec<Bundle>>>,
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -197,6 +211,7 @@ pub struct Request {
     pub goal: Goal,
     pub dust: DustMode,
     pub starting_dust: u64,
+    /// One list for each currency.
     pub prices: Vec<PriceList>,
 }
 
@@ -208,7 +223,8 @@ pub struct Batch {
     pub packs: Vec<u32>,
     /// Opened packs of each kind in all trials together, gifts too.
     pub by_kind: Vec<u64>,
-    /// Price of the bought packs by currency and trial.
+    /// Price of the bought packs by currency, in the order of `Request::prices`,
+    /// and trial. `None` if a pack with no known price was bought.
     pub costs: Vec<Vec<Option<u64>>>,
 }
 
@@ -321,7 +337,7 @@ mod tests {
             r#"{"content":{"kind":"fixed","cards":[4],"drops":[],"filler":"golden","rareShare":0.5},"gift":null,"openedBefore":10},"#,
             r#"{"content":{"kind":"catch-up","slots":[[4]],"drops":[],"cap":1.5,"base":1.5,"slope":0.5,"rareShare":0.5},"gift":3,"openedBefore":0}"#,
             r#"],"rules":{"protection":"none","playsetCapInPack":false,"reroll":false,"goldenUpgrade":false,"signatureDust":false},"#,
-            r#""goal":{"quality":"golden","percent":1},"dust":"extras-and-premium","startingDust":7,"prices":[{}]}"#
+            r#""goal":{"quality":"golden","percent":1},"dust":"extras-and-premium","startingDust":7,"prices":[{"bundles":[[{"packs":2,"price":299}],null]}]}"#
         );
         let fixed = FixedPack {
             cards: vec![4],
@@ -364,7 +380,15 @@ mod tests {
             },
             dust: DustMode::ExtrasAndPremium,
             starting_dust: 7,
-            prices: vec![PriceList {}],
+            prices: vec![PriceList {
+                bundles: vec![
+                    Some(vec![Bundle {
+                        packs: 2,
+                        price: 299,
+                    }]),
+                    None,
+                ],
+            }],
         };
         assert_eq!(serde_json::to_string(&request).unwrap(), json);
         assert_eq!(serde_json::from_str::<Request>(json).unwrap(), request);
