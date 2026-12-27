@@ -140,7 +140,7 @@ export function buildRequest(data: Data, s: Settings, when: 'then' | 'now'): Bui
   const quality = GOAL_QUALITY[s.goal.quality];
   const rules = rulesAt(data, date);
   // The records that shape the request go through these three functions.
-  const estimates = new Set<string>();
+  const estimates = new Set<string>([estimateKey.pityCurve]);
   const use = (key: string, record: Sourced) => {
     if (record.estimate) estimates.add(key);
   };

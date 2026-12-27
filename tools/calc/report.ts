@@ -12,6 +12,10 @@ import {
 
 type When = 'then' | 'now';
 
+type WholeSet = Built['fixed'][number]['what'];
+
+const wholeSetNames: Record<WholeSet, string> = { adventure: 'приключение', 'mini-set': 'мини-набор' };
+
 const noPriceNames: Record<When, Record<NoPrice, string>> = {
   then: { 'not-sold': 'не продавали', unknown: 'нет данных' },
   now: { 'not-sold': 'не продаётся', unknown: 'нет данных' },
@@ -106,13 +110,12 @@ function isUsed(data: Data, s: Settings, when: When, currency: string): boolean 
 }
 
 function purchases(data: Data, s: Settings, when: When, { fixed }: Built): string[] {
-  const what = { adventure: 'приключение', 'mini-set': 'мини-набор' };
   const currencies = s.currencies.filter((currency) => isUsed(data, s, when, currency));
   return [
     'Целые наборы:',
-    ...fixed.map(({ set, what: kind, prices }) => {
+    ...fixed.map(({ set, what, prices }) => {
       const each = currencies.map((currency) => `${currencyNames[currency]} ${money(prices[currency], currency, when)}`);
-      return `  ${setNames[set]}, ${what[kind]}: ${each.join(', ')}`;
+      return `  ${setNames[set]}, ${wholeSetNames[what]}: ${each.join(', ')}`;
     }),
   ];
 }
@@ -137,12 +140,16 @@ function plan(data: Data, { packIds, request }: Built, { byKind }: Summary): str
 export function describeEstimates(data: Data, s: Settings, estimates: { when: When; keys: string[] }[]): string {
   const lines = new Map<string, When[]>();
   for (const { when, keys } of estimates) {
-    for (const key of keys) {
-      const line = `${estimateName(data, key)}: ${estimateSource(data, key, s.version, when)}`;
-      lines.set(line, [...(lines.get(line) ?? []), when]);
+    const isSignature = (key: string) => key.startsWith('signature:');
+    const texts = keys.filter((key) => !isSignature(key))
+      .map((key) => `${estimateName(data, key)}: ${estimateSource(data, key, s.version, when)}`);
+    const signatures = keys.filter(isSignature).length;
+    if (signatures > 0) {
+      texts.push(`именные копии из паков, ${count(signatures, 'карта', 'карты', 'карт')}: `
+        + 'ссылка для каждой карты есть в data/signature.json');
     }
+    for (const text of texts) lines.set(text, [...(lines.get(text) ?? []), when]);
   }
-  if (lines.size === 0) return 'Оценки: нет';
   const names = { then: 'тогда', now: 'сейчас' };
   const width = 'тогда и сейчас'.length;
   return [
@@ -159,9 +166,11 @@ function estimateName(data: Data, key: string): string {
     case 'rules': return `правила с ${longDate(name)}`;
     case 'drops': return `шансы с ${longDate(rest[0])}, ${dropTableNames[name as keyof RuleSet['drops']]}`;
     case 'pack': return `когда был доступен пак «${packName(data.packs.find(({ id }) => id === name)!)}»`;
-    case 'signature': return 'именная копия карты из паков';
+    case 'model': return 'как от пака к паку растёт шанс получить ценную карту';
     case 'price': {
-      const item = rest.length === 1 ? packTypeNames[name as PackType] : `${setNames[name]} целиком`;
+      const item = rest.length === 1
+        ? packTypeNames[name as PackType]
+        : `${wholeSetNames[rest[0] as WholeSet]} ${setNames[name]}`;
       return `цена, ${item}, ${currencyNames[rest.at(-1)!]}`;
     }
   }

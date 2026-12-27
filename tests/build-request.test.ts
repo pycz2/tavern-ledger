@@ -811,6 +811,16 @@ test('estimates_name_the_records_in_use', () => {
   assert.ok(miniSet.includes('price:THE_BARRENS:mini-set:USD'));
 });
 
+test('every_request_rests_on_the_pity_curve', () => {
+  // Nobody but the players describes how the chance grows, not even for the official odds of today.
+  for (const [version, when] of [['2014-03-11', 'then'], ['2023-08-01', 'then'], ['2014-03-11', 'now']] as const) {
+    const { estimates } = build({ version, currencies: [], goal: { sets: ['EXPERT1'] } }, when);
+    assert.ok(estimates.includes('model:pity-curve'), `${version} ${when}`);
+    assert.match(estimateSource(data, 'model:pity-curve', version, when)!, /^https:.*pity_timer/);
+  }
+  assert.equal(estimateSource(data, 'model:abc', '2014-03-11', 'then'), null);
+});
+
 test('every_estimate_has_a_source', () => {
   for (const { id: version } of data.versions) {
     for (const when of ['then', 'now'] as const) {

@@ -140,6 +140,29 @@ test('calc_tells_apart_not_sold_and_unknown', async () => {
   assert.match(old.now, /Curse of Naxxramas, приключение: золото 2 800, доллары США не продаётся, руны 2 500\n/);
 });
 
+test('calc_names_the_estimates', async () => {
+  const [troll, classic, badlands, naxxramas, titans] = (await Promise.all([
+    '--sets TROLL --currencies runestones', '--version 2014-12-08', '--version 2023-11-14',
+    '--version 2014-07-22 --sets NAXX', '--sets TITANS',
+  ].map((args) => answer(`${args} --trials 50`)))).map((out) =>
+    part(out, 'Оценки', 'Расчёт').split('\n').slice(1).filter((line) => line !== ''));
+  // The odds, the days and the prices are known here, but not how the chance grows.
+  assert.equal(troll.length, 1);
+  assert.match(troll[0], /^ +тогда и сейчас +как от пака к паку растёт шанс получить ценную карту: https:/);
+
+  // One line with the number of the signature cards, not a line for each of them.
+  const signatures = (lines: string[]) =>
+    lines.filter((line) => line.includes('именные копии')).map((line) => line.trim().replaceAll(/ {2,}/g, ' '));
+  const line = (when: string, cards: string) =>
+    `${when} именные копии из паков, ${cards}: ссылка для каждой карты есть в data/signature.json`;
+  assert.deepEqual(signatures(classic), [line('сейчас', '4 карты')]);
+  assert.deepEqual(signatures(badlands), [line('тогда', '16 карт'), line('сейчас', '24 карты')]);
+
+  // Whole sets are named by what the shop sells.
+  assert.ok(naxxramas.some((line) => line.includes('цена, приключение Curse of Naxxramas, золото: https:')));
+  assert.ok(titans.some((line) => line.includes('цена, мини-набор TITANS, золото: https:')));
+});
+
 test('calc_explains_special_answers', async () => {
   const [unreachable, onlyDust, noPacks, free] = await Promise.all([
     '--quality signature --trials 50',
