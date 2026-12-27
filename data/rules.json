@@ -1,0 +1,449 @@
+[
+  {
+    "from": "2014-03-11",
+    "rules": {"protection": "none", "playsetCapInPack": false, "reroll": false, "goldenUpgrade": false, "signatureDust": false},
+    "drops": {
+      "normal": {
+        "drops": [
+          {"rarity": "legendary", "quality": "golden", "average": 0.00555, "maxGap": 360, "firstWithin": null},
+          {"rarity": "legendary", "quality": "normal", "average": 0.05414, "maxGap": 40, "firstWithin": null},
+          {"rarity": "epic", "quality": "golden", "average": 0.01541, "maxGap": 129, "firstWithin": null},
+          {"rarity": "epic", "quality": "normal", "average": 0.21419, "maxGap": 10, "firstWithin": null},
+          {"rarity": "rare", "quality": "golden", "average": 0.06867, "maxGap": 29, "firstWithin": null},
+          {"rarity": "common", "quality": "golden", "average": 0.07351, "maxGap": 27, "firstWithin": null}
+        ],
+        "rareShare": 0.1007,
+        "source": "https://hearthstone.wiki.gg/wiki/Card_pack_statistics",
+        "estimate": true,
+        "note": "Kjellgren, August 2014: 11,359 Classic packs. The limits of 40 and 10 packs are the official ones of 2023, the limits of the golden cards are the smallest that fit the averages."
+      },
+      "golden": null,
+      "golden-expansion": null,
+      "signature": null,
+      "catch-up": null
+    },
+    "source": "https://hearthstone.wiki.gg/wiki/Card_pack",
+    "estimate": false
+  },
+  {
+    "from": "2015-08-24",
+    "rules": {"protection": "none", "playsetCapInPack": false, "reroll": false, "goldenUpgrade": false, "signatureDust": false},
+    "drops": {
+      "normal": {
+        "drops": [
+          {"rarity": "legendary", "quality": "golden", "average": 0.00371, "maxGap": 539, "firstWithin": null},
+          {"rarity": "legendary", "quality": "normal", "average": 0.04879, "maxGap": 40, "firstWithin": null},
+          {"rarity": "epic", "quality": "golden", "average": 0.00966, "maxGap": 207, "firstWithin": null},
+          {"rarity": "epic", "quality": "normal", "average": 0.20425, "maxGap": 10, "firstWithin": null},
+          {"rarity": "rare", "quality": "golden", "average": 0.06334, "maxGap": 31, "firstWithin": null},
+          {"rarity": "common", "quality": "golden", "average": 0.07413, "maxGap": 26, "firstWithin": null}
+        ],
+        "rareShare": 0.0972,
+        "source": "https://hearthstone.wiki.gg/wiki/Card_pack",
+        "estimate": true,
+        "note": "HearthSim, August 2015: 15,109 packs of The Grand Tournament. They had 0.047 legendary cards per pack; 0.0488 is the lowest average that the limit of 40 packs allows. The limits of 40 and 10 packs are the official ones of 2023, the limits of the golden cards are the smallest that fit the averages."
+      },
+      "golden": null,
+      "golden-expansion": null,
+      "signature": null,
+      "catch-up": null
+    },
+    "source": "https://hearthstone.wiki.gg/wiki/Card_pack",
+    "estimate": false,
+    "note": "The rules are the same as before, only the odds come from other packs."
+  },
+  {
+    "from": "2016-04-26",
+    "rules": {"protection": "none", "playsetCapInPack": false, "reroll": false, "goldenUpgrade": false, "signatureDust": false},
+    "drops": {
+      "normal": {
+        "drops": [
+          {"rarity": "legendary", "quality": "golden", "average": 0.00538, "maxGap": 371, "firstWithin": null},
+          {"rarity": "legendary", "quality": "normal", "average": 0.04929, "maxGap": 40, "firstWithin": null},
+          {"rarity": "epic", "quality": "golden", "average": 0.01325, "maxGap": 150, "firstWithin": null},
+          {"rarity": "epic", "quality": "normal", "average": 0.21309, "maxGap": 10, "firstWithin": null},
+          {"rarity": "rare", "quality": "golden", "average": 0.07144, "maxGap": 27, "firstWithin": null},
+          {"rarity": "common", "quality": "golden", "average": 0.07973, "maxGap": 25, "firstWithin": null}
+        ],
+        "rareShare": 0.1011,
+        "source": "https://hearthstone.wiki.gg/wiki/Card_pack_statistics",
+        "estimate": true,
+        "note": "The studies of 4,829 packs of Whispers of the Old Gods, Mean Streets of Gadgetzan and Journey to Un'Goro together. The limits of 40 and 10 packs are the official ones of 2023, the limits of the golden cards are the smallest that fit the averages."
+      },
+      "golden": null,
+      "golden-expansion": null,
+      "signature": null,
+      "catch-up": null
+    },
+    "source": "https://hearthstone.wiki.gg/wiki/Card_pack",
+    "estimate": false,
+    "note": "The rules are the same as before, only the odds come from other packs."
+  },
+  {
+    "from": "2017-08-10",
+    "rules": {"protection": "legendary", "playsetCapInPack": true, "reroll": false, "goldenUpgrade": false, "signatureDust": false},
+    "drops": {
+      "normal": {
+        "drops": [
+          {"rarity": "legendary", "quality": "golden", "average": 0.00538, "maxGap": 371, "firstWithin": null},
+          {"rarity": "legendary", "quality": "normal", "average": 0.04929, "maxGap": 40, "firstWithin": 10},
+          {"rarity": "epic", "quality": "golden", "average": 0.01325, "maxGap": 150, "firstWithin": null},
+          {"rarity": "epic", "quality": "normal", "average": 0.21309, "maxGap": 10, "firstWithin": null},
+          {"rarity": "rare", "quality": "golden", "average": 0.07144, "maxGap": 27, "firstWithin": null},
+          {"rarity": "common", "quality": "golden", "average": 0.07973, "maxGap": 25, "firstWithin": null}
+        ],
+        "rareShare": 0.1011,
+        "source": "https://hearthstone.wiki.gg/wiki/Card_pack_statistics",
+        "estimate": true,
+        "note": "The studies of 4,829 packs of Whispers of the Old Gods, Mean Streets of Gadgetzan and Journey to Un'Goro together. Later studies and the official numbers of 2023 are close to them. The limits of 40 and 10 packs are the official ones of 2023, the limits of the golden cards are the smallest that fit the averages."
+      },
+      "golden": null,
+      "golden-expansion": null,
+      "signature": null,
+      "catch-up": null
+    },
+    "source": "https://hearthstone.wiki.gg/wiki/Card_pack_statistics",
+    "estimate": false,
+    "note": "Players noticed the new rules about 1 August 2017, see https://blizzpro.com/2017/08/01/naxx-is-out-pack-upgrades-to-all-sets-go-live-ahead-of-schedule/"
+  },
+  {
+    "from": "2017-10-06",
+    "rules": {"protection": "legendary", "playsetCapInPack": true, "reroll": false, "goldenUpgrade": false, "signatureDust": false},
+    "drops": {
+      "normal": {
+        "drops": [
+          {"rarity": "legendary", "quality": "golden", "average": 0.00538, "maxGap": 371, "firstWithin": null},
+          {"rarity": "legendary", "quality": "normal", "average": 0.04929, "maxGap": 40, "firstWithin": 10},
+          {"rarity": "epic", "quality": "golden", "average": 0.01325, "maxGap": 150, "firstWithin": null},
+          {"rarity": "epic", "quality": "normal", "average": 0.21309, "maxGap": 10, "firstWithin": null},
+          {"rarity": "rare", "quality": "golden", "average": 0.07144, "maxGap": 27, "firstWithin": null},
+          {"rarity": "common", "quality": "golden", "average": 0.07973, "maxGap": 25, "firstWithin": null}
+        ],
+        "rareShare": 0.1011,
+        "source": "https://hearthstone.wiki.gg/wiki/Card_pack_statistics",
+        "estimate": true,
+        "note": "The studies of 4,829 packs of Whispers of the Old Gods, Mean Streets of Gadgetzan and Journey to Un'Goro together. Later studies and the official numbers of 2023 are close to them. The limits of 40 and 10 packs are the official ones of 2023, the limits of the golden cards are the smallest that fit the averages."
+      },
+      "golden": {
+        "drops": [
+          {"rarity": "legendary", "quality": "golden", "average": 0.05, "maxGap": 40, "firstWithin": null},
+          {"rarity": "epic", "quality": "golden", "average": 0.2, "maxGap": 10, "firstWithin": null}
+        ],
+        "rareShare": 0.0727,
+        "source": "https://eu.forums.blizzard.com/de/hearthstone/t/offizielle-drop-rates-f%C3%BCr-goldene-karten/7126",
+        "estimate": true,
+        "note": "Blizzard gave these averages in October 2022 for all golden packs. In 2017 and 2020 it said that golden packs do not guarantee a legendary card in the first 10 packs. The limits are those of 2023. `rareShare` is calculated from the 3.7 golden common cards per pack."
+      },
+      "golden-expansion": null,
+      "signature": null,
+      "catch-up": null
+    },
+    "source": "https://hearthstone.wiki.gg/wiki/Card_pack_statistics",
+    "estimate": false,
+    "note": "The rules are the same as before. The first golden packs came on this day."
+  },
+  {
+    "from": "2020-03-26",
+    "rules": {"protection": "all", "playsetCapInPack": true, "reroll": false, "goldenUpgrade": false, "signatureDust": false},
+    "drops": {
+      "normal": {
+        "drops": [
+          {"rarity": "legendary", "quality": "golden", "average": 0.00538, "maxGap": 371, "firstWithin": null},
+          {"rarity": "legendary", "quality": "normal", "average": 0.04929, "maxGap": 40, "firstWithin": 10},
+          {"rarity": "epic", "quality": "golden", "average": 0.01325, "maxGap": 150, "firstWithin": null},
+          {"rarity": "epic", "quality": "normal", "average": 0.21309, "maxGap": 10, "firstWithin": null},
+          {"rarity": "rare", "quality": "golden", "average": 0.07144, "maxGap": 27, "firstWithin": null},
+          {"rarity": "common", "quality": "golden", "average": 0.07973, "maxGap": 25, "firstWithin": null}
+        ],
+        "rareShare": 0.1011,
+        "source": "https://hearthstone.wiki.gg/wiki/Card_pack_statistics",
+        "estimate": true,
+        "note": "The studies of 4,829 packs of Whispers of the Old Gods, Mean Streets of Gadgetzan and Journey to Un'Goro together. Later studies and the official numbers of 2023 are close to them. The limits of 40 and 10 packs are the official ones of 2023, the limits of the golden cards are the smallest that fit the averages."
+      },
+      "golden": {
+        "drops": [
+          {"rarity": "legendary", "quality": "golden", "average": 0.05, "maxGap": 40, "firstWithin": null},
+          {"rarity": "epic", "quality": "golden", "average": 0.2, "maxGap": 10, "firstWithin": null}
+        ],
+        "rareShare": 0.0727,
+        "source": "https://eu.forums.blizzard.com/de/hearthstone/t/offizielle-drop-rates-f%C3%BCr-goldene-karten/7126",
+        "estimate": true,
+        "note": "Blizzard gave these averages in October 2022 for all golden packs. In 2017 and 2020 it said that golden packs do not guarantee a legendary card in the first 10 packs. The limits are those of 2023. `rareShare` is calculated from the 3.7 golden common cards per pack."
+      },
+      "golden-expansion": null,
+      "signature": null,
+      "catch-up": null
+    },
+    "source": "https://hearthstone.wiki.gg/wiki/Patch_17.0.0.44222",
+    "estimate": false
+  },
+  {
+    "from": "2022-05-10",
+    "rules": {"protection": "all", "playsetCapInPack": true, "reroll": false, "goldenUpgrade": true, "signatureDust": false},
+    "drops": {
+      "normal": {
+        "drops": [
+          {"rarity": "legendary", "quality": "golden", "average": 0.00538, "maxGap": 371, "firstWithin": null},
+          {"rarity": "legendary", "quality": "normal", "average": 0.04929, "maxGap": 40, "firstWithin": 10},
+          {"rarity": "epic", "quality": "golden", "average": 0.01325, "maxGap": 150, "firstWithin": null},
+          {"rarity": "epic", "quality": "normal", "average": 0.21309, "maxGap": 10, "firstWithin": null},
+          {"rarity": "rare", "quality": "golden", "average": 0.07144, "maxGap": 27, "firstWithin": null},
+          {"rarity": "common", "quality": "golden", "average": 0.07973, "maxGap": 25, "firstWithin": null}
+        ],
+        "rareShare": 0.1011,
+        "source": "https://hearthstone.wiki.gg/wiki/Card_pack_statistics",
+        "estimate": true,
+        "note": "The studies of 4,829 packs of Whispers of the Old Gods, Mean Streets of Gadgetzan and Journey to Un'Goro together. Later studies and the official numbers of 2023 are close to them. The limits of 40 and 10 packs are the official ones of 2023, the limits of the golden cards are the smallest that fit the averages."
+      },
+      "golden": {
+        "drops": [
+          {"rarity": "legendary", "quality": "golden", "average": 0.05, "maxGap": 40, "firstWithin": null},
+          {"rarity": "epic", "quality": "golden", "average": 0.2, "maxGap": 10, "firstWithin": null}
+        ],
+        "rareShare": 0.0727,
+        "source": "https://eu.forums.blizzard.com/de/hearthstone/t/offizielle-drop-rates-f%C3%BCr-goldene-karten/7126",
+        "estimate": true,
+        "note": "Blizzard gave these averages in October 2022 for all golden packs. In 2017 and 2020 it said that golden packs do not guarantee a legendary card in the first 10 packs. The limits are those of 2023. `rareShare` is calculated from the 3.7 golden common cards per pack."
+      },
+      "golden-expansion": null,
+      "signature": null,
+      "catch-up": null
+    },
+    "source": "https://hearthstone.wiki.gg/wiki/Crafting",
+    "estimate": false
+  },
+  {
+    "from": "2022-12-06",
+    "rules": {"protection": "all", "playsetCapInPack": true, "reroll": true, "goldenUpgrade": true, "signatureDust": false},
+    "drops": {
+      "normal": {
+        "drops": [
+          {"rarity": "legendary", "quality": "signature", "average": 0.006, "maxGap": 361, "firstWithin": null},
+          {"rarity": "legendary", "quality": "golden", "average": 0.006, "maxGap": 361, "firstWithin": null},
+          {"rarity": "legendary", "quality": "normal", "average": 0.05, "maxGap": 40, "firstWithin": 10},
+          {"rarity": "epic", "quality": "golden", "average": 0.014, "maxGap": 142, "firstWithin": null},
+          {"rarity": "epic", "quality": "normal", "average": 0.21, "maxGap": 10, "firstWithin": null},
+          {"rarity": "rare", "quality": "golden", "average": 0.071, "maxGap": 29, "firstWithin": null},
+          {"rarity": "common", "quality": "golden", "average": 0.081, "maxGap": 25, "firstWithin": null}
+        ],
+        "rareShare": 0.0986,
+        "source": "https://web.archive.org/web/20230404034630/https://us.battle.net/support/en/article/32545",
+        "estimate": true,
+        "note": "Blizzard published these numbers on 14 March 2023. Before, it only said that the signature cards are as rare as the golden legendary ones. `rareShare` is calculated from the 3.5 common cards per pack."
+      },
+      "golden": {
+        "drops": [
+          {"rarity": "legendary", "quality": "signature", "average": 0.006, "maxGap": 361, "firstWithin": null},
+          {"rarity": "legendary", "quality": "golden", "average": 0.05, "maxGap": 40, "firstWithin": 10},
+          {"rarity": "epic", "quality": "golden", "average": 0.21, "maxGap": 10, "firstWithin": null}
+        ],
+        "rareShare": 0.0722,
+        "source": "https://web.archive.org/web/20230404034630/https://us.battle.net/support/en/article/32545",
+        "estimate": true,
+        "note": "Blizzard published these numbers on 14 March 2023. `rareShare` is calculated from the 3.7 golden common cards per pack."
+      },
+      "golden-expansion": null,
+      "signature": {
+        "drops": [
+          {"rarity": "legendary", "quality": "signature", "average": 0.151, "maxGap": 14, "firstWithin": null},
+          {"rarity": "legendary", "quality": "golden", "average": 0.05, "maxGap": 40, "firstWithin": 10},
+          {"rarity": "epic", "quality": "golden", "average": 0.21, "maxGap": 10, "firstWithin": null}
+        ],
+        "rareShare": 0.0637,
+        "source": "https://web.archive.org/web/20230404034630/https://us.battle.net/support/en/article/32545",
+        "estimate": true,
+        "note": "Blizzard published these numbers on 14 March 2023. In November 2022 it said that signature cards come three times as often as golden legendary ones. `rareShare` is calculated from the 3.7 golden common cards per pack."
+      },
+      "catch-up": null
+    },
+    "source": "https://hearthstone.wiki.gg/wiki/Card_pack",
+    "estimate": false
+  },
+  {
+    "from": "2023-03-14",
+    "rules": {"protection": "all", "playsetCapInPack": true, "reroll": true, "goldenUpgrade": true, "signatureDust": false},
+    "drops": {
+      "normal": {
+        "drops": [
+          {"rarity": "legendary", "quality": "signature", "average": 0.006, "maxGap": 361, "firstWithin": null},
+          {"rarity": "legendary", "quality": "golden", "average": 0.006, "maxGap": 361, "firstWithin": null},
+          {"rarity": "legendary", "quality": "normal", "average": 0.05, "maxGap": 40, "firstWithin": 10},
+          {"rarity": "epic", "quality": "golden", "average": 0.014, "maxGap": 142, "firstWithin": null},
+          {"rarity": "epic", "quality": "normal", "average": 0.21, "maxGap": 10, "firstWithin": null},
+          {"rarity": "rare", "quality": "golden", "average": 0.071, "maxGap": 29, "firstWithin": null},
+          {"rarity": "common", "quality": "golden", "average": 0.081, "maxGap": 25, "firstWithin": null}
+        ],
+        "rareShare": 0.0986,
+        "source": "https://web.archive.org/web/20230404034630/https://us.battle.net/support/en/article/32545",
+        "estimate": false,
+        "note": "`rareShare` is calculated from the 3.5 common cards per pack."
+      },
+      "golden": {
+        "drops": [
+          {"rarity": "legendary", "quality": "signature", "average": 0.006, "maxGap": 361, "firstWithin": null},
+          {"rarity": "legendary", "quality": "golden", "average": 0.05, "maxGap": 40, "firstWithin": 10},
+          {"rarity": "epic", "quality": "golden", "average": 0.21, "maxGap": 10, "firstWithin": null}
+        ],
+        "rareShare": 0.0722,
+        "source": "https://web.archive.org/web/20230404034630/https://us.battle.net/support/en/article/32545",
+        "estimate": false,
+        "note": "`rareShare` is calculated from the 3.7 golden common cards per pack."
+      },
+      "golden-expansion": {
+        "drops": [
+          {"rarity": "legendary", "quality": "signature", "average": 0.05, "maxGap": 40, "firstWithin": null},
+          {"rarity": "legendary", "quality": "golden", "average": 0.05, "maxGap": 40, "firstWithin": 10},
+          {"rarity": "epic", "quality": "golden", "average": 0.21, "maxGap": 10, "firstWithin": null}
+        ],
+        "rareShare": 0.0697,
+        "source": "https://web.archive.org/web/20230404034630/https://us.battle.net/support/en/article/32545",
+        "estimate": false,
+        "note": "`rareShare` is calculated from the 3.7 golden common cards per pack."
+      },
+      "signature": {
+        "drops": [
+          {"rarity": "legendary", "quality": "signature", "average": 0.151, "maxGap": 14, "firstWithin": null},
+          {"rarity": "legendary", "quality": "golden", "average": 0.05, "maxGap": 40, "firstWithin": 10},
+          {"rarity": "epic", "quality": "golden", "average": 0.21, "maxGap": 10, "firstWithin": null}
+        ],
+        "rareShare": 0.0637,
+        "source": "https://web.archive.org/web/20230404034630/https://us.battle.net/support/en/article/32545",
+        "estimate": false,
+        "note": "The wiki has 20.1% for the signature cards, which looks like the sum of 15.1% and 5.0%. `rareShare` is calculated from the 3.7 golden common cards per pack."
+      },
+      "catch-up": null
+    },
+    "source": "https://hearthstone.wiki.gg/wiki/Card_pack_statistics",
+    "estimate": false,
+    "note": "The rules are the same as before. Blizzard published the odds on this day."
+  },
+  {
+    "from": "2023-04-04",
+    "rules": {"protection": "all", "playsetCapInPack": true, "reroll": true, "goldenUpgrade": true, "signatureDust": true},
+    "drops": {
+      "normal": {
+        "drops": [
+          {"rarity": "legendary", "quality": "signature", "average": 0.006, "maxGap": 361, "firstWithin": null},
+          {"rarity": "legendary", "quality": "golden", "average": 0.006, "maxGap": 361, "firstWithin": null},
+          {"rarity": "legendary", "quality": "normal", "average": 0.05, "maxGap": 40, "firstWithin": 10},
+          {"rarity": "epic", "quality": "golden", "average": 0.014, "maxGap": 142, "firstWithin": null},
+          {"rarity": "epic", "quality": "normal", "average": 0.21, "maxGap": 10, "firstWithin": null},
+          {"rarity": "rare", "quality": "golden", "average": 0.071, "maxGap": 29, "firstWithin": null},
+          {"rarity": "common", "quality": "golden", "average": 0.081, "maxGap": 25, "firstWithin": null}
+        ],
+        "rareShare": 0.0986,
+        "source": "https://web.archive.org/web/20230404034630/https://us.battle.net/support/en/article/32545",
+        "estimate": false,
+        "note": "`rareShare` is calculated from the 3.5 common cards per pack."
+      },
+      "golden": {
+        "drops": [
+          {"rarity": "legendary", "quality": "signature", "average": 0.006, "maxGap": 361, "firstWithin": null},
+          {"rarity": "legendary", "quality": "golden", "average": 0.05, "maxGap": 40, "firstWithin": 10},
+          {"rarity": "epic", "quality": "golden", "average": 0.21, "maxGap": 10, "firstWithin": null}
+        ],
+        "rareShare": 0.0722,
+        "source": "https://web.archive.org/web/20230404034630/https://us.battle.net/support/en/article/32545",
+        "estimate": false,
+        "note": "`rareShare` is calculated from the 3.7 golden common cards per pack."
+      },
+      "golden-expansion": {
+        "drops": [
+          {"rarity": "legendary", "quality": "signature", "average": 0.05, "maxGap": 40, "firstWithin": null},
+          {"rarity": "legendary", "quality": "golden", "average": 0.05, "maxGap": 40, "firstWithin": 10},
+          {"rarity": "epic", "quality": "golden", "average": 0.21, "maxGap": 10, "firstWithin": null}
+        ],
+        "rareShare": 0.0697,
+        "source": "https://web.archive.org/web/20230404034630/https://us.battle.net/support/en/article/32545",
+        "estimate": false,
+        "note": "`rareShare` is calculated from the 3.7 golden common cards per pack."
+      },
+      "signature": {
+        "drops": [
+          {"rarity": "legendary", "quality": "signature", "average": 0.151, "maxGap": 14, "firstWithin": null},
+          {"rarity": "legendary", "quality": "golden", "average": 0.05, "maxGap": 40, "firstWithin": 10},
+          {"rarity": "epic", "quality": "golden", "average": 0.21, "maxGap": 10, "firstWithin": null}
+        ],
+        "rareShare": 0.0637,
+        "source": "https://web.archive.org/web/20230404034630/https://us.battle.net/support/en/article/32545",
+        "estimate": false,
+        "note": "The wiki has 20.1% for the signature cards, which looks like the sum of 15.1% and 5.0%. `rareShare` is calculated from the 3.7 golden common cards per pack."
+      },
+      "catch-up": null
+    },
+    "source": "https://hearthstone.wiki.gg/wiki/Patch_26.0.0.170824",
+    "estimate": false
+  },
+  {
+    "from": "2023-11-14",
+    "rules": {"protection": "all", "playsetCapInPack": true, "reroll": true, "goldenUpgrade": true, "signatureDust": true},
+    "drops": {
+      "normal": {
+        "drops": [
+          {"rarity": "legendary", "quality": "signature", "average": 0.006, "maxGap": 361, "firstWithin": null},
+          {"rarity": "legendary", "quality": "golden", "average": 0.006, "maxGap": 361, "firstWithin": null},
+          {"rarity": "legendary", "quality": "normal", "average": 0.05, "maxGap": 40, "firstWithin": 10},
+          {"rarity": "epic", "quality": "golden", "average": 0.014, "maxGap": 142, "firstWithin": null},
+          {"rarity": "epic", "quality": "normal", "average": 0.21, "maxGap": 10, "firstWithin": null},
+          {"rarity": "rare", "quality": "golden", "average": 0.071, "maxGap": 29, "firstWithin": null},
+          {"rarity": "common", "quality": "golden", "average": 0.081, "maxGap": 25, "firstWithin": null}
+        ],
+        "rareShare": 0.0986,
+        "source": "https://web.archive.org/web/20230404034630/https://us.battle.net/support/en/article/32545",
+        "estimate": false,
+        "note": "`rareShare` is calculated from the 3.5 common cards per pack."
+      },
+      "golden": {
+        "drops": [
+          {"rarity": "legendary", "quality": "signature", "average": 0.006, "maxGap": 361, "firstWithin": null},
+          {"rarity": "legendary", "quality": "golden", "average": 0.05, "maxGap": 40, "firstWithin": 10},
+          {"rarity": "epic", "quality": "golden", "average": 0.21, "maxGap": 10, "firstWithin": null}
+        ],
+        "rareShare": 0.0722,
+        "source": "https://web.archive.org/web/20230404034630/https://us.battle.net/support/en/article/32545",
+        "estimate": false,
+        "note": "`rareShare` is calculated from the 3.7 golden common cards per pack."
+      },
+      "golden-expansion": {
+        "drops": [
+          {"rarity": "legendary", "quality": "signature", "average": 0.05, "maxGap": 40, "firstWithin": null},
+          {"rarity": "legendary", "quality": "golden", "average": 0.05, "maxGap": 40, "firstWithin": 10},
+          {"rarity": "epic", "quality": "golden", "average": 0.21, "maxGap": 10, "firstWithin": null}
+        ],
+        "rareShare": 0.0697,
+        "source": "https://web.archive.org/web/20230404034630/https://us.battle.net/support/en/article/32545",
+        "estimate": false,
+        "note": "`rareShare` is calculated from the 3.7 golden common cards per pack."
+      },
+      "signature": {
+        "drops": [
+          {"rarity": "legendary", "quality": "signature", "average": 0.151, "maxGap": 14, "firstWithin": null},
+          {"rarity": "legendary", "quality": "golden", "average": 0.05, "maxGap": 40, "firstWithin": 10},
+          {"rarity": "epic", "quality": "golden", "average": 0.21, "maxGap": 10, "firstWithin": null}
+        ],
+        "rareShare": 0.0637,
+        "source": "https://web.archive.org/web/20230404034630/https://us.battle.net/support/en/article/32545",
+        "estimate": false,
+        "note": "The wiki has 20.1% for the signature cards, which looks like the sum of 15.1% and 5.0%. `rareShare` is calculated from the 3.7 golden common cards per pack."
+      },
+      "catch-up": {
+        "drops": [
+          {"rarity": "legendary", "quality": "normal", "average": 0.012309, "maxGap": 163, "firstWithin": 50},
+          {"rarity": "epic", "quality": "normal", "average": 0.0448, "maxGap": 45, "firstWithin": null}
+        ],
+        "rareShare": 0.23,
+        "slotSizes": [
+          {"sets": 3, "cap": 17, "base": 25, "slope": 32},
+          {"sets": 4, "cap": 12.5, "base": 18.25, "slope": 23},
+          {"sets": 5, "cap": 10, "base": 14.5, "slope": 18}
+        ],
+        "source": "https://hearthstone.wiki.gg/wiki/Card_pack",
+        "estimate": true,
+        "note": "Only `rareShare` is an estimate. Blizzard says that the rarities are the same as in usual packs. This number gives the same share of rare cards in a pack of 27 cards."
+      }
+    },
+    "source": "https://hearthstone.blizzard.com/en-us/news/24008690/introducing-catch-up-packs",
+    "estimate": false,
+    "note": "The rules are the same as before. The first Catch-Up packs came on this day."
+  }
+]

@@ -97,6 +97,23 @@ export async function fetchNoPack(): Promise<Set<number>> {
   return new Set(rows.map((row) => Number(row.dbfId)));
 }
 
+/**
+ * Numbers and names of the cards whose signature copy comes from packs. The game says it in the
+ * collection, for example "Obtainable in Festival of Legends card packs.", and the wiki has these texts.
+ */
+export async function fetchSignatures(): Promise<Map<number, string>> {
+  const rows = await cached('signatures.json.gz', () =>
+    wikiTable({
+      tables: 'Card,CardTag',
+      join_on: 'Card.dbfId=CardTag.dbfId',
+      fields: 'Card.dbfId=dbfId,Card.name=name',
+      // A few cards have the text, but no signature copy.
+      where: 'CardTag.stringTags LIKE "%HAS_SIGNATURE_QUALITY=1%" AND Card.howToGetSignatureCard LIKE "%card packs%"',
+      order_by: 'Card.dbfId',
+    }));
+  return new Map(rows.map(({ dbfId, name }) => [Number(dbfId), name]));
+}
+
 /** Collectible cards of each build, in the same order as `builds`. */
 export async function fetchBuilds(builds: number[]): Promise<RawCard[][]> {
   const result: RawCard[][] = new Array(builds.length);

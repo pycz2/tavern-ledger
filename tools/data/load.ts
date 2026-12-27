@@ -11,12 +11,23 @@ function read(dir: string, name: string) {
 }
 
 export function loadData(dir: string): Data {
-  return { ...loadTimeline(dir), cards: read(dir, 'cards.json'), core: read(dir, 'core.json') };
+  return {
+    ...loadWritten(dir),
+    cards: read(dir, 'cards.json'),
+    core: read(dir, 'core.json'),
+    signature: read(dir, 'signature.json'),
+  };
 }
 
 /** The files that people write. The other files are built from them and from the card data. */
-export function loadTimeline(dir: string): Pick<Data, 'versions' | 'sets'> {
-  return { versions: read(dir, 'timeline.json'), sets: read(dir, 'sets.json') };
+export function loadWritten(dir: string): Pick<Data, 'versions' | 'sets' | 'rules' | 'packs' | 'prices'> {
+  return {
+    versions: read(dir, 'timeline.json'),
+    sets: read(dir, 'sets.json'),
+    rules: read(dir, 'rules.json'),
+    packs: read(dir, 'packs.json'),
+    prices: read(dir, 'prices.json'),
+  };
 }
 
 export function loadBuildChanges(dir: string): BuildChanges[] {

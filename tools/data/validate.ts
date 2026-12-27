@@ -1,13 +1,19 @@
 // Checks of the data files. Every check returns one line for each problem.
 
-import { cardsAt } from '../../src/model/data.ts';
-import type { CardSpan, CoreSpan, Data } from '../../src/model/types.ts';
+import { cardsAt, isSold } from '../../src/model/data.ts';
+import type { CardSpan, CoreSpan, Data, EngineDrop, Price } from '../../src/model/types.ts';
 import { LATE_ADDITIONS, SET_CORRECTIONS } from './corrections.ts';
 import { type BuildChanges, correctedChanges, versionOf } from './timeline.ts';
 
+/** The day of patch 24.2, see https://hearthstone.wiki.gg/wiki/Patch_24.2.0.148211 */
+const RUNESTONES_FROM = '2022-08-30';
+
 /** Problems inside the data files, without the card data. */
 export function validate(data: Data): string[] {
-  return [...checkVersions(data), ...checkSets(data), ...checkCards(data), ...checkCore(data)];
+  return [
+    ...checkVersions(data), ...checkSets(data), ...checkCards(data), ...checkCore(data),
+    ...checkRules(data), ...checkPacks(data), ...checkSignature(data), ...checkPrices(data),
+  ];
 }
 
 function checkVersions({ versions, sets, cards }: Data): string[] {
@@ -96,6 +102,104 @@ function checkCore({ versions, cards, core }: Data): string[] {
   return problems;
 }
 
+function checkRules({ rules }: Data): string[] {
+  const problems: string[] = [];
+  rules.forEach(({ from, source, drops }, index) => {
+    const report = (problem: string) => problems.push(`rules from ${from}: ${problem}`);
+    if (!isDate(from)) report('has no date like 2014-12-08');
+    if (index > 0 && from <= rules[index - 1].from) report('is not in order');
+    if (!source.startsWith('https://')) report('has no source');
+    for (const [name, table] of Object.entries(drops)) {
+      if (table === null) continue;
+      if (!table.source.startsWith('https://')) report(`${name} has no source`);
+      if (table.drops.some((drop, i) => i > 0 && worth(drop) >= worth(table.drops[i - 1]))) {
+        report(`${name} rows are not from the most valuable to the simplest`);
+      }
+    }
+  });
+  return problems;
+}
+
+/** Orders the rows of a drop table: first the rarity, then the quality. */
+function worth({ rarity, quality }: EngineDrop): number {
+  return 3 * ['common', 'rare', 'epic', 'legendary'].indexOf(rarity) + ['normal', 'golden', 'signature'].indexOf(quality);
+}
+
+function checkPacks({ sets, cards, rules, packs }: Data): string[] {
+  const problems: string[] = [];
+  const known = new Set(sets.map(({ id }) => id));
+  const classes = new Set(cards.flatMap((card) => card.classes));
+  for (const pack of packs) {
+    const report = (problem: string) => problems.push(`pack ${pack.id}: ${problem}`);
+    if (packs.find(({ id }) => id === pack.id) !== pack) report('is there twice');
+    if (!pack.source.startsWith('https://')) report('has no source');
+    for (const set of Array.isArray(pack.sets) ? pack.sets : []) if (!known.has(set)) report(`unknown set ${set}`);
+    if (pack.class !== null && !classes.has(pack.class)) report(`unknown class ${pack.class}`);
+    if (!isRange(pack)) report(`impossible dates ${pack.from} to ${pack.to}`);
+
+    pack.sold.forEach((sale, index) => {
+      if (!isRange(sale)) report(`impossible sale from ${sale.from} to ${sale.to}`);
+      if (sale.from < pack.from) report(`is on sale from ${sale.from}, but exists from ${pack.from}`);
+      const before = pack.sold[index - 1];
+      if (before && (before.to === null || before.to >= sale.from)) report('sales are not in order');
+    });
+
+    rules.forEach(({ from, drops }, index) => {
+      const start = from < pack.from ? pack.from : from;
+      const next = rules[index + 1]?.from ?? null;
+      const applies = (next === null || start < next) && (pack.to === null || start <= pack.to);
+      if (applies && drops[pack.drops] === null) report(`no drop table ${pack.drops} on ${start}`);
+    });
+  }
+  return problems;
+}
+
+function checkSignature({ cards, signature }: Data): string[] {
+  const problems: string[] = [];
+  const legendary = new Set(cards.filter(({ rarity }) => rarity === 'legendary').map(({ id }) => id));
+  for (const card of signature) {
+    const report = (problem: string) => problems.push(`signature card ${card.id}: ${problem}`);
+    if (signature.find(({ id }) => id === card.id) !== card) report('is there twice');
+    if (!legendary.has(card.id)) report('is not a legendary card');
+    if (!card.source.startsWith('https://')) report('has no source');
+    if (!isDate(card.from)) report(`${card.from} is not a date like 2014-12-08`);
+  }
+  return problems;
+}
+
+function checkPrices({ sets, packs, prices }: Data): string[] {
+  const problems: string[] = [];
+  const nameOf = ({ item }: Price) => ('packType' in item ? item.packType : `${item.set} ${item.what}`);
+  const groups = Map.groupBy(prices, (price) => `${nameOf(price)} in ${price.currency}`);
+  for (const price of prices) {
+    const { item, currency, from } = price;
+    const group = `${nameOf(price)} in ${currency}`;
+    const report = (problem: string) => problems.push(`price of ${group} from ${from}: ${problem}`);
+    if (!price.source.startsWith('https://')) report('has no source');
+    if (!isRange(price)) report(`impossible dates ${from} to ${price.to}`);
+    if (currency === 'runestones' && from < RUNESTONES_FROM) report(`there were no runestones before ${RUNESTONES_FROM}`);
+    if (groups.get(group)!.some((other) => other !== price && other.from >= from && other.from <= (price.to ?? '9999'))) {
+      report('overlaps with another price');
+    }
+    for (const bundle of price.bundles ?? []) {
+      if (![bundle.packs, bundle.price].every((value) => Number.isInteger(value) && value > 0)) {
+        report(`${bundle.price} for ${bundle.packs}`);
+      }
+    }
+
+    if ('packType' in item) {
+      const sold = packs.some((pack) => pack.type === item.packType && isSold(pack, from, currency));
+      if (!sold) report('no such pack was on sale');
+      continue;
+    }
+    const set = sets.find(({ id }) => id === item.set);
+    const released = set && (item.what === 'mini-set' ? set.miniSetReleased ?? set.released : set.released);
+    if (!released) report('unknown set');
+    else if (from < released) report(`is on sale before its release on ${released}`);
+  }
+  return problems;
+}
+
 type Span = CardSpan | CoreSpan;
 
 function isPossible({ from, to }: Span, versions: number): boolean {
@@ -105,6 +209,10 @@ function isPossible({ from, to }: Span, versions: number): boolean {
 /** True if the other span starts while this one lasts. */
 function overlaps(span: Span, other: Span): boolean {
   return other !== span && span.from <= other.from && other.from <= (span.to ?? Infinity);
+}
+
+function isRange({ from, to }: { from: string; to: string | null }): boolean {
+  return isDate(from) && (to === null || (isDate(to) && from <= to));
 }
 
 function isDate(text: string): boolean {

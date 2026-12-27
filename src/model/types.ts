@@ -12,6 +12,8 @@ export interface Sourced {
   source: string;
   /** True if the date or the fact is inferred and no page states it. */
   estimate: boolean;
+  /** What is doubtful or where a number comes from, if the source alone does not tell it. */
+  note?: string;
 }
 
 /**
@@ -104,9 +106,134 @@ export interface CoreSpan {
   to: number | null;
 }
 
+export type Quality = 'normal' | 'golden' | 'signature';
+
+/** The type `Rules` of the engine. */
+export interface EngineRules {
+  /** Rarities of which a pack gives no extra copies while a card of the rarity is not complete. */
+  protection: 'none' | 'legendary' | 'all';
+  /** No more copies of a card in one pack than fit in a deck. */
+  playsetCapInPack: boolean;
+  /** An extra copy of lower quality turns into another card. */
+  reroll: boolean;
+  /** A normal copy pays its craft cost towards the golden one. */
+  goldenUpgrade: boolean;
+  /** Signature copies give as much dust as golden ones. Before, they gave none. */
+  signatureDust: boolean;
+}
+
+/** The type `Drop` of the engine: one line of the odds of a pack. It gives at most one card per pack. */
+export interface EngineDrop {
+  rarity: Rarity;
+  quality: Quality;
+  /** Such cards per pack in the long run. */
+  average: number;
+  /** The pack, counted from the last such card, that always has one. */
+  maxGap: number;
+  /** The same limit for the very first such card of a set, null if there is none. */
+  firstWithin: number | null;
+}
+
+/**
+ * The odds of a pack of five cards. The other cards are normal in the table `normal` and golden in
+ * the tables `golden`, `golden-expansion` and `signature`. The first of them is rare, unless a card
+ * from `drops` is rare or better.
+ */
+export interface DropTable extends Sourced {
+  /** From the most valuable to the simplest. */
+  drops: EngineDrop[];
+  /** Chance that one of the remaining cards is rare and not common. */
+  rareShare: number;
+}
+
+/**
+ * The odds of a Catch-Up pack. All its cards are normal, and every number in `drops` counts cards
+ * and not packs.
+ */
+export interface CatchUpTable extends DropTable {
+  /**
+   * Cards from each set, by the number of sets in the pack: `cap` while the player has at most 25%
+   * of the set, `base - slope * share` between 25% and 75%, one card from 75% on.
+   */
+  slotSizes: { sets: number; cap: number; base: number; slope: number }[];
+}
+
+/** The rules and the odds from a date to the next `RuleSet`. The source states the rules. */
+export interface RuleSet extends Sourced {
+  /** YYYY-MM-DD. Most of these days are versions, but not all. */
+  from: string;
+  rules: EngineRules;
+  /** Null while there were no such packs. `golden-expansion` is for golden packs since April 2023. */
+  drops: Record<'normal' | 'golden' | 'golden-expansion' | 'signature', DropTable | null>
+    & { 'catch-up': CatchUpTable | null };
+}
+
+export type PackType =
+  | 'expansion' | 'standard' | 'wild' | 'class' | 'year'
+  | 'golden' | 'golden-standard' | 'golden-wild' | 'signature' | 'catch-up';
+
+/** The source states `from`. `estimate` is true if `from` or a date in `sold` is inferred. */
+export interface Pack extends Sourced {
+  id: string;
+  type: PackType;
+  drops: keyof RuleSet['drops'];
+  /** Sets that the pack holds, or the format whose sets it holds at the time of the opening. */
+  sets: string[] | 'standard' | 'wild';
+  /** The only class in the pack, null for all cards. */
+  class: string | null;
+  /** First and last day on which players could open the pack. `to` is null if they still can. */
+  from: string;
+  to: string | null;
+  /** When the shop sold the pack on its own. Empty if it was only a gift or a part of an offer. */
+  sold: Sale[];
+}
+
+export interface Sale {
+  from: string;
+  to: string | null;
+  /** Present if the pack was sold for real money only, and neither for gold nor for runestones. */
+  realMoneyOnly?: true;
+}
+
+/**
+ * A card whose signature copy drops from packs. All of them are legendary.
+ *
+ * For some of these cards packs give nothing but the signature copy: `CardSpan.gift` is `both`, or
+ * the card has `CardSpan.noPack` and its signature copy comes from Caverns of Time packs.
+ */
+export interface SignatureCard extends Sourced {
+  id: number;
+  /** First day on which the copy could drop. */
+  from: string;
+}
+
+export type PriceItem = { packType: PackType } | { set: string; what: 'adventure' | 'mini-set' };
+
+/**
+ * What an item cost from one day to another. No record means that it was not on sale. Only for
+ * currencies other than gold, runestones and USD it can also mean that no price was found.
+ */
+export interface Price extends Sourced {
+  /** The price of a pack type is for all packs of the type that were on sale, see `Pack.sold`. */
+  item: PriceItem;
+  /** `gold`, `runestones` or a code like `USD`. */
+  currency: string;
+  from: string;
+  to: string | null;
+  /**
+   * In hundredths of the currency, gold and runestones in whole units. A whole set is one `pack`.
+   * Null if the item was on sale and no source with the price was found.
+   */
+  bundles: { packs: number; price: number }[] | null;
+}
+
 export interface Data {
   versions: Version[];
   sets: SetInfo[];
   cards: CardSpan[];
   core: CoreSpan[];
+  rules: RuleSet[];
+  packs: Pack[];
+  signature: SignatureCard[];
+  prices: Price[];
 }

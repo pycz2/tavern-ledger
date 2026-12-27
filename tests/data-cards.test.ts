@@ -271,6 +271,10 @@ function example(): { data: Data; builds: BuildChanges[] } {
       sets: [{ id: 'A', released: '2020-01-10', ...set }, { id: 'B', released: '2020-03-10', ...set }],
       cards: [card(1, 'A', 0), card(2, 'A', 0, 1), card(2, 'B', 2), card(3, 'B', 1)],
       core: [{ id: 2, core: 90, from: 0, to: 0 }, { id: 2, core: 90, from: 2, to: null }],
+      rules: [],
+      packs: [],
+      signature: [],
+      prices: [],
     },
     builds: [
       change(100, '2020-01-10', { A: [1, 2] }),
