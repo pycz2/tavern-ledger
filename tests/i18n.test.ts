@@ -83,7 +83,7 @@ function flawsOf(messages: object, { tag, dir }: { tag: string; dir: string }): 
       continue;
     }
     if (place !== 'name' && /[a-z]/i.test(inEnglish)) {
-      const words = inEnglish.replaceAll(/Hearthstone|Tavern Ledger|Blizzard Entertainment|Q\w+/g, '').match(/\p{L}+/gu) ?? [];
+      const words = inEnglish.replaceAll(/Hearthstone|Tavern Ledger|Blizzard Entertainment|[Mm]ini-sets?|Q\w+/g, '').match(/\p{L}+/gu) ?? [];
       // One word can be the same in two languages that share their letters.
       const isLeftover = script ? !script.test(said) : ENGLISH_WORDS.test(said) || (said === inEnglish && words.length > 1);
       if (isLeftover) flaw('is still English');
