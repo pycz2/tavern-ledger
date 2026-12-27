@@ -47,11 +47,12 @@ jobs:
         if: steps.search.outputs.build
         env:
           BUILD: ${{ steps.search.outputs.build }}
+          PROBLEMS: ${{ steps.search.outputs.problems }}
         run: |
           branch=$(git ls-remote origin "refs/heads/new-cards/$BUILD")
           if [ -n "$branch" ]; then
             echo "Build $BUILD has a branch already."
-          elif git diff --quiet -- data ':!data/builds.json'; then
+          elif [ -z "$PROBLEMS" ] && git diff --quiet -- data ':!data/builds.json'; then
             echo "Build $BUILD changes nothing for the calculator."
           else
             echo "found=true" >> "$GITHUB_OUTPUT"
@@ -145,7 +146,8 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch --create "$branch"
           git add data
-          git commit --message "feat: add the cards of build $BUILD"
+          # If the cards could not be built, there may be nothing but the text, and the branch says that it was sent.
+          git commit --allow-empty --message "feat: add the cards of build $BUILD"
           git push origin "$branch"
           title="Новые карты: сборка $BUILD"
           if gh pr create --base "$GITHUB_REF_NAME" --head "$branch" --title "$title" --body-file news.md; then

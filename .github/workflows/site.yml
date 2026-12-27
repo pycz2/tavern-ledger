@@ -20,7 +20,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      # A fixed version: a newer one has new warnings, and they would stop the publication of new cards.
+      - run: rustup toolchain install 1.99.0 --profile minimal --component rustfmt,clippy && rustup default 1.99.0
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --release -- -D warnings
@@ -48,14 +49,39 @@ jobs:
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist
-      - name: Check the site in real browsers
-        run: |
-          npx playwright install --with-deps chromium webkit
-          npm run e2e
+      # For the checks in browsers, which run at the same time.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: built
+          path: |
+            dist
+            crates/engine-wasm/pkg
+          retention-days: 1
+
+  browsers:
+    needs: site
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: built
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm run e2e -- --project ${{ matrix.browser }}
 
   deploy:
     if: github.ref == 'refs/heads/main'
-    needs: [engine, site]
+    needs: [engine, browsers]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

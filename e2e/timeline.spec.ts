@@ -2,6 +2,11 @@
 
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
+import versions from '../data/timeline.json' with { type: 'json' };
+
+const newest = versions.at(-1)!.id;
+const newestMonth = new Date(newest).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+
 const rail = (page: Page) => page.getByRole('list', { name: 'Timeline' });
 const mark = (page: Page, name: string) => rail(page).getByRole('button', { name, exact: true });
 const chosen = (page: Page) => rail(page).locator('[aria-current="true"]');
@@ -19,7 +24,7 @@ test('keys_move_the_choice', async ({ page }) => {
   await page.goto('#v=2017-08-10&sets=ICECROWN');
   await expect(chosen(page)).toHaveAccessibleName('Frozen Throne, Aug 2017');
   await expectInRail(page, chosen(page));
-  // One stop for the keyboard, not 63.
+  // One stop for the keyboard, not one for each version.
   await expect(rail(page).locator('button:not([tabindex="-1"])')).toHaveCount(1);
   await chosen(page).focus();
   for (const [key, name, version] of [
@@ -27,8 +32,8 @@ test('keys_move_the_choice', async ({ page }) => {
     ['ArrowLeft', 'Frozen Throne, Aug 2017', '2017-08-10'],
     ['Home', 'Classic, Mar 2014', '2014-03-11'],
     ['ArrowLeft', 'Classic, Mar 2014', '2014-03-11'],
-    ['End', 'Black Empire, Oct 2026', '2026-10-20'],
-  ]) {
+    ['End', new RegExp(`, ${newestMonth}$`), newest],
+  ] as const) {
     await page.keyboard.press(key);
     await expect(chosen(page)).toHaveCount(1);
     await expect(chosen(page)).toHaveAccessibleName(name);

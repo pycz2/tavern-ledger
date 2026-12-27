@@ -124,6 +124,7 @@ test('keyboard_works', async ({ page, browserName }) => {
     const kind = await focused.evaluate((el: HTMLInputElement) => {
       if (!el.closest('main')) return 'outside';
       if (el.getAttribute('aria-disabled') === 'true') return 'disabled';
+      if (el.matches('.pack')) return 'pack';
       return el.tagName === 'INPUT' ? el.type : el.tagName.toLowerCase();
     });
     const isRing = await focused.evaluate((el) => {
@@ -135,7 +136,7 @@ test('keyboard_works', async ({ page, browserName }) => {
 
     const before = await state();
     switch (kind) {
-      case 'checkbox': case 'button': case 'summary': case 'disabled': await page.keyboard.press('Space'); break;
+      case 'checkbox': case 'button': case 'summary': case 'disabled': case 'pack': await page.keyboard.press('Space'); break;
       case 'radio': case 'range': await page.keyboard.press('ArrowRight'); break;
       case 'number': await page.keyboard.press('ArrowUp'); break;
       // Safari opens the list with an arrow, and a letter chooses at once.
@@ -143,6 +144,7 @@ test('keyboard_works', async ({ page, browserName }) => {
       default: throw new Error(`no such control: ${kind}`);
     }
     if (kind === 'disabled') expect(await state()).toBe(before);
+    else if (kind === 'pack') await expect(focused).toHaveClass(/pack-opening/);
     else await expect.poll(state, `stop ${stop}, ${kind}`).not.toBe(before);
   }
 });

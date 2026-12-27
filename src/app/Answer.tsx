@@ -7,7 +7,7 @@ import { summarize } from '../model/summary.ts';
 import type { Data } from '../model/types.ts';
 import { Note } from './Note.tsx';
 import type { AnsweredSide, Side } from './sides.ts';
-import { confidence, stale } from './state/settings.ts';
+import { calculatedSettings, confidence, stale } from './state/settings.ts';
 import { Trouble } from './Trouble.tsx';
 
 /** While `aria-busy` is true, the answer belongs to earlier settings. */
@@ -35,13 +35,15 @@ function Numbers({ state: { built, batches, trials } }: { state: AnsweredSide['s
   const { answer, enough, packsWord, trials: basedOn } = t.value;
   // Not even the unluckiest player has to buy a pack.
   const isFree = mean === 0;
+  // With packs of the player's own nobody can tell what was enough.
+  const hasNoPacks = calculatedSettings.value!.extraPacks.length === 0;
   return (
     <>
       <strong class="number">
         <Figure text={formatNumber(packs)} />{' '}<span class="number-unit">{packsWord(packs)}</span>
       </strong>
       <p>{isFree ? answer.nothingToBuy : enough(formatPercent(confidence.value))}</p>
-      {isFree && built.fixed.length > 0 && <p class="hint">{answer.wholeSetsAreEnough}</p>}
+      {isFree && built.fixed.length > 0 && hasNoPacks && <p class="hint">{answer.wholeSetsAreEnough}</p>}
       {!isFree && <p class="hint">{answer.average(formatTenths(mean))}</p>}
       {!isFree && (
         <p class="hint">{low === high ? answer.smallError : answer.error(formatNumber(low), formatNumber(high))}</p>

@@ -30,6 +30,22 @@ test.describe('phone', () => {
     await expect(page).toHaveURL(/#v=2017-08-10&sets=ICECROWN$/);
   });
 
+  test('pack_stays_inside_the_window', async ({ page }) => {
+    await openCalculator(page, frozenThrone);
+    await page.getByRole('button', { name: 'Open a pack' }).click();
+    const widths = await page.evaluate(() => {
+      const moving = document.getAnimations();
+      return Array.from({ length: 26 }, (_, i) => {
+        for (const animation of moving) {
+          animation.pause();
+          animation.currentTime = i * 50;
+        }
+        return document.documentElement.scrollWidth;
+      });
+    });
+    expect(new Set(widths)).toEqual(new Set([390]));
+  });
+
   test('wide_screen_has_no_bar', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openCalculator(page, frozenThrone);
@@ -44,7 +60,6 @@ test('long_texts_fit', async ({ page }) => {
   // As if the player had chosen letters of twice the size in the browser.
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
 
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   const cut = await page.evaluate(() => [...document.querySelectorAll('body *')].filter((element) => {
     const { right, left, width, height } = element.getBoundingClientRect();
     // Texts only for who hears the page are one pixel wide, and the timeline scrolls on purpose.
@@ -52,6 +67,7 @@ test('long_texts_fit', async ({ page }) => {
     return right > innerWidth + 1 || left < -1;
   }).map((element) => element.outerHTML.slice(0, 120)));
   expect(cut).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 
 test('pack_opens', async ({ page }) => {

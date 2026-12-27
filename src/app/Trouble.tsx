@@ -15,7 +15,7 @@ import { Note } from './Note.tsx';
 import { packName } from './packName.ts';
 import { SettingsButton } from './SettingsButton.tsx';
 import { type Locale, locale } from './state/preferences.ts';
-import { calculatedSettings } from './state/settings.ts';
+import { calculatedSettings, settings as presentSettings } from './state/settings.ts';
 import { Button } from './ui/Button.tsx';
 import { Disclosure } from './ui/Disclosure.tsx';
 
@@ -24,13 +24,15 @@ type When = 'then' | 'now';
 /** So many cards are named at once. */
 const FIRST_CARDS = 8;
 
+// The reasons belong to the settings of the calculation. The buttons change the present ones, which can already be newer.
+
 /** The goal has no cards on both sides. */
 export function EmptyGoal({ data }: { data: Data }) {
   const settings = calculatedSettings.value!;
   const { emptyGoal, trouble } = t.value;
   const filters = filtersToWiden(data, settings);
   const goalWith = (names: Filter[]) =>
-    ({ goal: { ...settings.goal, ...Object.fromEntries(names.map((name) => [name, WHOLE_GOAL[name]])) } });
+    ({ goal: { ...presentSettings.value.goal, ...Object.fromEntries(names.map((name) => [name, WHOLE_GOAL[name]])) } });
   return (
     <TroubleText
       text={emptyGoal}
@@ -88,7 +90,7 @@ function MissingPacks({ data, when }: { data: Data; when: When }) {
             </SettingsButton>
           )}
           {extra.length > 0 && (
-            <SettingsButton change={{ extraPacks: settings.extraPacks.filter(({ id }) => !extra.includes(id)) }} isMain={main === null}>
+            <SettingsButton change={{ extraPacks: presentSettings.value.extraPacks.filter(({ id }) => !extra.includes(id)) }} isMain={main === null}>
               {trouble.removePacks}
             </SettingsButton>
           )}
@@ -116,7 +118,7 @@ function OutOfReach({ side: { missingCopies, cards, ways } }: { side: Extract<Si
   }
   if (ways?.percentInReach) {
     const { percentInReach: percent } = ways;
-    fixes.push([{ goal: { ...goal, percent } }, trouble.collectLess(formatPercent(percent))]);
+    fixes.push([{ goal: { ...presentSettings.value.goal, percent } }, trouble.collectLess(formatPercent(percent))]);
   }
   const others = (ways?.packsForGoal.length === 0 && ways.packsForMissing) || [];
   return (

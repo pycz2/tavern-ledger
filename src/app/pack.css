@@ -106,8 +106,9 @@
     animation-timing-function: ease-out;
   }
 
+  /* Up and not to the side: on a phone the edge of the window is near, and the page would become wider for a moment. */
   38% {
-    transform: translate(34%, -10%) rotate(64deg);
+    transform: translate(-12%, -26%) rotate(42deg);
     opacity: 0;
   }
 

@@ -62,6 +62,8 @@ if (import.meta.main) {
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `build=${build}\n`);
     const { text, problems } = await addBuild(dir, build, new Date().toISOString().slice(0, 10));
     writeFileSync(news, text);
+    // The owner has to hear of it even if there is no draft to propose.
+    if (problems.length > 0 && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, 'problems=true\n');
     console.log(problems.length > 0
       ? `The files with the cards are not written:\n${problems.join('\n')}`
       : 'The files in data/ are up to date.');

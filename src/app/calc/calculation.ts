@@ -35,8 +35,8 @@ export interface Calculation {
   /** No card fits the goal. Both sides are `waiting` then, and nothing more comes. */
   emptyGoal: boolean;
   /**
-   * Both sides ask for the same, prices included. This is so for the newest version, and for an older one if nothing
-   * has changed for its goal since. Then `now` is the same object as `then`.
+   * Both sides ask for the same, prices included: nothing has changed for the goal since the version. Then `now` is the
+   * same object as `then`.
    */
   same: boolean;
   /** With the rules and prices on the day of the version. */

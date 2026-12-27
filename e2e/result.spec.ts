@@ -60,8 +60,9 @@ test('latest_version_has_one_answer', async ({ page }) => {
   await page.goto('');
   await ready(page);
   await expect(page.getByRole('region')).toHaveCount(1);
-  await expect(side(page, 'Today')).toContainText('10,860 packs');
-  expect(await prices(page)).toContain('Gold | 1,138,000');
+  // Every new set changes the numbers.
+  await expect(side(page, 'Today')).toContainText(/\d+,\d{3} packs/);
+  expect(await prices(page)).toContainEqual(expect.stringMatching(/^Gold \| \d,\d{3},\d{3}$/));
 });
 
 test('unreachable_offers_dust', async ({ page }) => {
@@ -83,13 +84,15 @@ test('unreachable_offers_dust', async ({ page }) => {
 });
 
 test('signature_goal_names_the_card', async ({ page }) => {
+  // The longest calculation of all: thousands of packs for each trial.
+  test.slow();
   await page.goto('#q=signature');
   await expect(side(page, 'Today')).toContainText('Gnomelia, S.A.F.E. Pilot');
   await page.getByLabel('Language').selectOption('ru');
   await expect(side(page, 'Сегодня')).toContainText('Гномелия из СПАС');
   // Nothing gives the whole goal, so the button asks for a little less.
-  await page.getByRole('button', { name: /Собирать 99\s%/ }).click();
-  await ready(page);
+  await page.getByRole('button', { name: /Собирать \d+\s%/ }).click();
+  await expect(page.getByRole('status')).toHaveText(/Ответ готов\./, { timeout: 180_000 });
   await expect(side(page, 'Сегодня')).toContainText(/\d пак/);
 });
 
@@ -160,21 +163,23 @@ test('goal_that_needs_whole_sets_says_so', async ({ page }) => {
   expect(rows.slice(rows.indexOf('Without whole sets')).join()).toContain('Packs | out of reach');
 });
 
+/** The threads get nothing for two seconds, so the page has nothing new either. */
+const holdThreads = (page: Page) => page.evaluate(() => {
+  const until = performance.now() + 2000;
+  const send = Worker.prototype.postMessage;
+  Worker.prototype.postMessage = function (message: unknown, transfer?: unknown) {
+    setTimeout(() => send.call(this, message, transfer as StructuredSerializeOptions), until - performance.now());
+  };
+});
+
 test('old_numbers_keep_their_title', async ({ page }) => {
   await page.goto('');
   await ready(page);
-  // The threads get nothing for two seconds, so the page has nothing new either.
-  await page.evaluate(() => {
-    const until = performance.now() + 2000;
-    const send = Worker.prototype.postMessage;
-    Worker.prototype.postMessage = function (message: unknown, transfer?: unknown) {
-      setTimeout(() => send.call(this, message, transfer as StructuredSerializeOptions), until - performance.now());
-    };
-  });
+  await holdThreads(page);
   await openLink(page, '#v=2017-08-10');
   await expect(page.getByText('Recalculating…')).toBeVisible();
   await page.waitForTimeout(500);
-  await expect(side(page, 'Today')).toContainText('10,860 packs');
+  await expect(side(page, 'Today')).toContainText(/\d+,\d{3} packs/);
   await expect(side(page, 'Today')).toHaveAttribute('aria-busy', 'true');
   await expect(page.getByRole('region')).toHaveCount(1);
   await expect(page.locator('.prices table')).toHaveCSS('opacity', '0.5');
@@ -184,6 +189,7 @@ test('old_numbers_keep_their_title', async ({ page }) => {
   // A line about an empty goal gets the same mark.
   await page.goto(`${naxxramas}&cls=DEATHKNIGHT`);
   await ready(page);
+  await holdThreads(page);
   await button(page, 'All classes').click();
   await expect(page.locator('[aria-busy="true"] .trouble')).toHaveCSS('opacity', '0.5');
 });

@@ -28,7 +28,8 @@ export function sidesOf(data: Data): Side[] {
   const { today, thenAndNow, rulesOfThen, rulesOfNow, rulesOfBoth, ...titles } = t.value;
   const [dayOfThen, dayOfNow] = (['then', 'now'] as const).map((when) => momentOf(data, version, when)!.date);
   if (version === data.versions.at(-1)!.id) {
-    return [{ which: 'now', when: 'now', date: dayOfNow, title: today, state: then }];
+    // A price can change after the newest version, and then both sides differ here too.
+    return [{ which: 'now', when: 'now', date: dayOfNow, title: today, state: now }];
   }
   if (same) return [{ which: 'both', when: 'now', date: dayOfNow, title: thenAndNow, rules: rulesOfBoth, state: then }];
   return [

@@ -45,7 +45,8 @@ test('answers_match_the_command_line', async ({ page }) => {
 
 test('newest_version_has_one_answer', async ({ page }) => {
   await page.goto('');
-  await expect(side(page, 'Today')).toContainText('10,860 packs');
+  // Every new set changes the number.
+  await expect(side(page, 'Today')).toContainText(/\d+,\d{3} packs/);
   await expect(page.getByRole('region')).toHaveCount(1);
 });
 
