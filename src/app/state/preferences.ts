@@ -33,7 +33,8 @@ function codeOf(tag: string): string {
 export function preferredLocale<Code extends string = Locale>(
   languages: readonly string[], known: readonly Code[] = LOCALE_CODES as readonly string[] as Code[],
 ): Code | 'en' {
-  return languages.map(codeOf).map((code) => known.find((locale) => locale === code)).find((locale) => locale !== undefined) ?? 'en';
+  const found = languages.map(codeOf).map((code) => known.find((locale) => locale === code));
+  return found.find((locale) => locale !== undefined) ?? 'en';
 }
 
 /**

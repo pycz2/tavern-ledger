@@ -98,9 +98,11 @@ export async function buildFiles(written: Written, { patches, raw }: History, fr
     if (locale === null) continue;
     const strings = await fetchStrings(locale, fresh);
     const onUse = (id: string) => (untranslated[language] ??= []).push(id);
-    const game = gameNames(strings, sets.map(({ id }) => id), classes, codes, english.strings && { english: english.strings, onUse });
+    const game = gameNames(
+      strings, sets.map(({ id }) => id), classes, codes, english.strings && { english: english.strings, onUse });
     const names = await cardNames(
-      locale, cardIds, patches.map(({ build }) => build), raw, undefined, english.cards && { english: english.cards, onUse });
+      locale, cardIds, patches.map(({ build }) => build), raw, undefined,
+      english.cards && { english: english.cards, onUse });
     english.strings ??= strings;
     english.cards ??= names;
     files[`names/${language}.json`] = `${JSON.stringify(game, null, 2)}\n`;
