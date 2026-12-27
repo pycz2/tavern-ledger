@@ -1,6 +1,6 @@
 // What has just happened to the collection, with the way back after a large change.
 
-import { t } from '../../i18n/index.ts';
+import { sentences, t } from '../../i18n/index.ts';
 import { before, type News, news, takeBack } from '../state/collection.ts';
 import { Button } from '../ui/Button.tsx';
 
@@ -27,7 +27,7 @@ export function NewsLine() {
 function textOf(what: News): string {
   const { news: texts } = t.value.collection;
   switch (what.kind) {
-    case 'loaded': return what.ignored > 0 ? `${texts.loaded} ${texts.ignored(what.ignored)}` : texts.loaded;
+    case 'loaded': return what.ignored > 0 ? sentences(texts.loaded, texts.ignored(what.ignored)) : texts.loaded;
     case 'all': case 'none': return texts[what.kind](what.cards);
     case 'nothing-inside': return texts.nothingInside;
     case 'other-tab': return texts.otherTab;

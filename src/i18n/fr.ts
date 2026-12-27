@@ -29,6 +29,7 @@ export const fr: Messages = {
   retry: 'Réessayer',
   languageFailed: (language) => `Cette langue n’a pas pu être chargée : ${language}. Vérifiez votre connexion et réessayez.`,
   comma: ', ',
+  colon: '\u00a0: ',
   linkFlaws: 'Certains réglages de ce lien sont illisibles. Ils sont remplacés par les réglages habituels.',
 
   skipToAnswer: 'Aller au résultat',
@@ -183,7 +184,7 @@ export const fr: Messages = {
       `Les paquets choisis ne suffisent pas pour cet objectif : il manque ${count(copies, 'exemplaire', 'exemplaires')}.`,
     neitherPacksNorDust: (copies) => (copies === 1
       ? 'Il n’est pas dans ces paquets et ne peut pas être créé.' : 'Ils ne sont pas dans ces paquets et ne peuvent pas être créés.'),
-    dustIsOff: (copies) => `${copies === 1 ? 'Il n’est' : 'Ils ne sont'} pas dans ces paquets, et la poussière est désactivée.`,
+    dustIsOff: (copies) => `${copies === 1 ? 'Il n’est' : 'Ils ne sont'} pas dans ces paquets, et vous avez choisi de ne rien désenchanter.`,
     signature: (copies) => `${copies === 1 ? 'Il n’est' : 'Ils ne sont'} pas dans ces paquets, et les exemplaires signature ne peuvent pas être créés.`,
     cards: 'Hors de portée :',
     moreCards: (number) => count(number, 'autre carte', 'autres cartes'),

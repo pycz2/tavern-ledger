@@ -62,6 +62,11 @@ export function listOf(parts: string[]): string {
   return parts.join(t.value.comma);
 }
 
+/** One sentence after another. Chinese and Japanese have no space there. */
+export function sentences(...parts: string[]): string {
+  return parts.reduce((text, next) => `${text}${/[。！？]$/.test(text) ? '' : ' '}${next}`);
+}
+
 /** By the alphabet of the language. */
 export function compareTexts(a: string, b: string): number {
   return a.localeCompare(b, tag.value);

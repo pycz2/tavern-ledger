@@ -35,6 +35,7 @@ export const it: Messages = {
   retry: 'Riprova',
   languageFailed: (language) => `Questa lingua non si è caricata: ${language}. Controlla la connessione e riprova.`,
   comma: ', ',
+  colon: ': ',
   linkFlaws: 'Alcune impostazioni di questo link non sono leggibili. Al loro posto valgono quelle abituali.',
 
   skipToAnswer: 'Vai al risultato',
@@ -190,7 +191,7 @@ export const it: Messages = {
       `Con le buste scelte questo obiettivo non si può completare: ${form(copies, 'manca # copia', 'mancano # copie')}.`,
     neitherPacksNorDust: (copies) => (copies === 1
       ? 'In queste buste non c’è e non si può creare.' : 'In queste buste non ci sono e non si possono creare.'),
-    dustIsOff: (copies) => `In queste buste non ${copies === 1 ? 'c’è' : 'ci sono'}, e la polvere è disattivata.`,
+    dustIsOff: (copies) => `In queste buste non ${copies === 1 ? 'c’è' : 'ci sono'}, e hai scelto di non disincantare nulla.`,
     signature: (copies) => `In queste buste non ${copies === 1 ? 'c’è' : 'ci sono'}, e le copie pregiate non si possono creare.`,
     cards: 'Fuori portata:',
     moreCards: (number) => count(number, 'altra carta', 'altre carte'),

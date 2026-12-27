@@ -70,7 +70,7 @@ function Year({ year, sets, available, chosen, onChange }: Choice & { year: numb
       </div>
       {missing.map((set) => (
         <p key={set.id} class="hint">
-          {names[set.id].short}:{' '}
+          {names[set.id].short}{t.value.colon}
           <span id={`${id}-${set.id}`}>
             {set.released > settings.value.version ? t.value.notYet : t.value.nothingToCollect}
           </span>

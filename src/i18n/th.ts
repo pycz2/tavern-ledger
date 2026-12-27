@@ -19,6 +19,7 @@ export const th: Messages = {
   retry: 'ลองอีกครั้ง',
   languageFailed: (language) => `โหลดภาษานี้ไม่สำเร็จ: ${language} ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง`,
   comma: ', ',
+  colon: ': ',
   linkFlaws: 'อ่านการตั้งค่าบางส่วนในลิงก์ไม่ได้ จึงใช้ค่าเริ่มต้นแทน',
 
   skipToAnswer: 'ข้ามไปที่ผลลัพธ์',

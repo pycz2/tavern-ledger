@@ -19,6 +19,7 @@ export const zhCN: Messages = {
   retry: '重试',
   languageFailed: (language) => `无法加载这种语言：${language}。请检查网络连接，然后重试。`,
   comma: '、',
+  colon: '：',
   linkFlaws: '链接里有些设置无法识别，已改用默认设置。',
 
   skipToAnswer: '跳到结果',

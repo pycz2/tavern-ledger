@@ -19,6 +19,7 @@ export const zhTW: Messages = {
   retry: '再試一次',
   languageFailed: (language) => `無法載入這個語言：${language}。請檢查網路連線，再試一次。`,
   comma: '、',
+  colon: '：',
   linkFlaws: '連結中有些設定無法讀取，已改用預設值。',
 
   skipToAnswer: '跳到結果',

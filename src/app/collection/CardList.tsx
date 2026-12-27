@@ -4,7 +4,7 @@ import { useComputed } from '@preact/signals';
 import type { TargetedFocusEvent, TargetedKeyboardEvent } from 'preact';
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 
-import { formatNumber, gameNames, t } from '../../i18n/index.ts';
+import { formatNumber, gameNames, listOf, t } from '../../i18n/index.ts';
 import { type Collection, playset } from '../../model/buildRequest.ts';
 import { type Kind, withCount } from '../../model/collection.ts';
 import type { CardSpan, Data } from '../../model/types.ts';
@@ -79,13 +79,13 @@ function CardRow({ card, hasSignature, isMixed }: { card: CardSpan; hasSignature
   const { kinds } = t.value.collection;
   const about = card.classes.map((name) => classNames[name]);
   if (isMixed) about.unshift(sets[card.set].short);
-  if (diamond > 0) about.push(`${kinds.diamond}: ${formatNumber(diamond)}`);
+  if (diamond > 0) about.push(`${kinds.diamond}${t.value.colon}${formatNumber(diamond)}`);
   const name = names?.[card.id] ?? '…';
   return (
     <li class="card-row">
       <div>
         <CardName id={card.id} tabIndex={-1} />
-        <span class="hint">{about.join(', ')}</span>
+        <span class="hint">{listOf(about)}</span>
       </div>
       {/* The normal copies of a few cards are gifts for everybody. */}
       {card.gift === 'normal' ? <span /> : <Mark card={card} name={name} kind="normal" count={normal} />}

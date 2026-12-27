@@ -35,6 +35,7 @@ export const ar: Messages = {
   retry: 'إعادة المحاولة',
   languageFailed: (language) => `تعذّر تحميل هذه اللغة: ${isolate(language)}. يُرجى التحقق من الإنترنت والمحاولة مرة أخرى.`,
   comma: '، ',
+  colon: ': ',
   linkFlaws: 'تعذّرت قراءة بعض الإعدادات في هذا الرابط، فحلّت محلها الإعدادات المعتادة.',
 
   skipToAnswer: 'الانتقال إلى النتيجة',
@@ -189,7 +190,7 @@ export const ar: Messages = {
     unreachable: (copies) => `لا يكتمل هذا الهدف بالحزم المختارة: تنقصه ${count(copies, COPIES)}.`,
     neitherPacksNorDust: (copies) => pair(copies,
       'لا توجدان في هذه الحزم ولا يمكن صنعهما.', 'لا توجد في هذه الحزم ولا يمكن صنعها.'),
-    dustIsOff: (copies) => `${pair(copies, 'لا توجدان', 'لا توجد')} في هذه الحزم، والغبار متوقف.`,
+    dustIsOff: (copies) => `${pair(copies, 'لا توجدان', 'لا توجد')} في هذه الحزم، ولا شيء يُفكَّك.`,
     signature: (copies) => `${pair(copies, 'لا توجدان', 'لا توجد')} في هذه الحزم، والنسخ المميّزة لا يمكن صنعها.`,
     cards: 'لا يمكن الحصول عليها:',
     moreCards: (number) => count(number, ['بطاقة أخرى', 'بطاقتان أخريان', 'بطاقات أخرى', 'بطاقة أخرى']),

@@ -24,6 +24,7 @@ export const esMX: Messages = {
   retry: 'Reintentar',
   languageFailed: (language) => `No se cargó este idioma: ${language}. Revisa tu conexión a internet e intenta de nuevo.`,
   comma: ', ',
+  colon: ': ',
   linkFlaws: 'No se pudieron leer algunas opciones de este enlace. En su lugar se usan las de siempre.',
 
   skipToAnswer: 'Ir a la respuesta',

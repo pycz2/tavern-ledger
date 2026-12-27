@@ -189,6 +189,28 @@
   padding-inline-start: 0.75rem;
 }
 
+/* On a phone each column gets what its longest word needs. With very large letters no column has that much room. */
+@container page (16rem <= width < 26rem) {
+  .ledger:not(.table-scroll *) {
+    table-layout: auto;
+    overflow-wrap: break-word;
+  }
+
+  .ledger:not(.table-scroll *) :is(th, td):first-child {
+    inline-size: auto;
+  }
+}
+
+@container page (16rem <= width < 21rem) {
+  .ledger:not(.table-scroll *) {
+    font-size: var(--text-small);
+  }
+
+  .ledger:not(.table-scroll *) :is(th, td) + :is(th, td) {
+    padding-inline-start: 0.5rem;
+  }
+}
+
 .prices tbody tr:first-child {
   font-weight: 700;
 }

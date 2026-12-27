@@ -25,6 +25,7 @@ export const pl: Messages = {
   retry: 'Spróbuj ponownie',
   languageFailed: (language) => `Nie udało się wczytać tego języka: ${language}. Sprawdź połączenie z internetem i spróbuj jeszcze raz.`,
   comma: ', ',
+  colon: ': ',
   linkFlaws: 'Części ustawień z tego linku nie da się odczytać. Zamiast nich działają te zwykłe.',
 
   skipToAnswer: 'Przejdź do wyniku',
@@ -178,7 +179,7 @@ export const pl: Messages = {
     unreachable: (copies) =>
       `Z wybranych pakietów nie da się osiągnąć tego celu: brakuje ${count(copies, 'kopii', 'kopii', 'kopii')}.`,
     neitherPacksNorDust: (copies) => `W tych pakietach ${copies === 1 ? 'jej' : 'ich'} nie ma i nie można ${copies === 1 ? 'jej' : 'ich'} stworzyć.`,
-    dustIsOff: (copies) => `W tych pakietach ${copies === 1 ? 'jej' : 'ich'} nie ma, a pył jest wyłączony.`,
+    dustIsOff: (copies) => `W tych pakietach ${copies === 1 ? 'jej' : 'ich'} nie ma, a niczego nie odczarowujesz.`,
     signature: (copies) => `W tych pakietach ${copies === 1 ? 'jej' : 'ich'} nie ma, a specjalnych kopii nie można tworzyć.`,
     cards: 'Poza zasięgiem:',
     moreCards: (number) => `jeszcze ${count(number, 'karta', 'karty', 'kart')}`,

@@ -19,6 +19,7 @@ export const ja: Messages = {
   retry: 'もう一度試す',
   languageFailed: (language) => `この言語を読み込めませんでした：${language}。インターネット接続を確認して、もう一度試してください。`,
   comma: '、',
+  colon: '：',
   linkFlaws: 'リンクの設定の一部を読み取れませんでした。その部分は標準の設定になっています。',
 
   skipToAnswer: '結果へ移動',

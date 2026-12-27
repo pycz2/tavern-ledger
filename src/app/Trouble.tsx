@@ -2,7 +2,7 @@
 
 import type { ComponentChildren } from 'preact';
 
-import { formatPercent, gameNames, inSentence, listOf, t } from '../i18n/index.ts';
+import { formatPercent, gameNames, inSentence, listOf, sentences, t } from '../i18n/index.ts';
 import { filtersToWiden, filtersToWidenTogether, type Filter } from '../model/alternatives.ts';
 import { packsNotThere, WHOLE_GOAL } from '../model/availability.ts';
 import type { Settings } from '../model/buildRequest.ts';
@@ -128,7 +128,7 @@ function OutOfReach({ side: { missingCopies, cards, ways } }: { side: Extract<Si
   const others = (ways?.packsForGoal.length === 0 && ways.packsForMissing) || [];
   return (
     <TroubleText
-      text={`${trouble.unreachable(missingCopies)} ${reason(missingCopies)}`}
+      text={sentences(trouble.unreachable(missingCopies), reason(missingCopies))}
       buttons={fixes.map(([change, text], i) => <SettingsButton key={text} change={change} isMain={i === 0}>{text}</SettingsButton>)}
     >
       {cards.length > 0 && <Cards ids={cards} />}

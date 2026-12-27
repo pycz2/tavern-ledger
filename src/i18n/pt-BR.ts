@@ -25,6 +25,7 @@ export const ptBR: Messages = {
   retry: 'Tentar de novo',
   languageFailed: (language) => `Este idioma não carregou: ${language}. Confira sua conexão com a internet e tente de novo.`,
   comma: ', ',
+  colon: ': ',
   linkFlaws: 'Não deu para ler algumas opções deste link. No lugar delas, usamos as de sempre.',
 
   skipToAnswer: 'Ir para a resposta',

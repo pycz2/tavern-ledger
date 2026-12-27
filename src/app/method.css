@@ -83,8 +83,20 @@
 /* Tables: the first row of a group is a sum, and the others are its parts. */
 
 .method .ledger :is(th, td):first-child {
-  inline-size: 50%;
   hyphens: auto;
+}
+
+@container page not (16rem <= width < 26rem) {
+  .method .ledger :is(th, td):first-child {
+    inline-size: 50%;
+  }
+}
+
+/* The names give way to the numbers and to the words over them. */
+@container page (width < 21rem) {
+  .method .ledger :is(th, td):first-child {
+    overflow-wrap: anywhere;
+  }
 }
 
 .method .ledger tbody th {

@@ -19,6 +19,7 @@ export const ko: Messages = {
   retry: '다시 시도',
   languageFailed: (language) => `이 언어를 불러오지 못했어요: ${language}. 인터넷 연결을 확인하고 다시 시도해 주세요.`,
   comma: ', ',
+  colon: ': ',
   linkFlaws: '링크의 일부 설정을 읽지 못해서 기본 설정을 적용했어요.',
 
   skipToAnswer: '결과로 바로 가기',

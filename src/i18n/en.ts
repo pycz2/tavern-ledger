@@ -26,6 +26,8 @@ export const en = {
   languageFailed: (language: string) => `This language did not load: ${language}. Check your internet connection and try again.`,
   /** Between the names of a list. */
   comma: ', ',
+  /** Between a name and what is said about it. */
+  colon: ': ',
   linkFlaws: 'Some settings in this link could not be read. The usual ones are used in their place.',
 
   skipToAnswer: 'Skip to the answer',
@@ -196,7 +198,7 @@ export const en = {
     // These four go on about the missing copies.
     neitherPacksNorDust: (copies: number) =>
       `These packs do not have ${copies === 1 ? 'it, and it' : 'them, and they'} cannot be crafted.`,
-    dustIsOff: (copies: number) => `These packs do not have ${copies === 1 ? 'it' : 'them'}, and dust is off.`,
+    dustIsOff: (copies: number) => `These packs do not have ${copies === 1 ? 'it' : 'them'}, and you chose to disenchant nothing.`,
     signature: (copies: number) => `These packs do not have ${copies === 1 ? 'it' : 'them'}, and signature copies cannot be crafted.`,
     cards: 'Out of reach:',
     moreCards: (number: number) => `${count(number, 'more card', 'more cards')}`,

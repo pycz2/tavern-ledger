@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useId } from 'preact/hooks';
 
-import { t } from '../../i18n/index.ts';
+import { listOf, t } from '../../i18n/index.ts';
 import { Chip } from './Chip.tsx';
 import { classes, type RootProps } from './root.ts';
 import { useRefusal } from './useRefusal.ts';
@@ -63,7 +63,7 @@ export function ChipGroup<Value extends string>({ label, options, selected, onCh
         ))}
       </div>
       {[...reasons].map(([reason, labels]) => (
-        <p key={reason} class="hint">{labels.join(', ')}: <span id={reasonIds.get(reason)}>{reason}</span></p>
+        <p key={reason} class="hint">{listOf(labels)}{t.value.colon}<span id={reasonIds.get(reason)}>{reason}</span></p>
       ))}
       <p class="hint" aria-live="polite">{isRefused && t.value.keepOne}</p>
     </fieldset>

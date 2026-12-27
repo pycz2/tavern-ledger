@@ -3,7 +3,7 @@
 import { useComputed } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 
-import { t } from '../i18n/index.ts';
+import { listOf, sentences, t } from '../i18n/index.ts';
 import { summarize } from '../model/summary.ts';
 import type { Data } from '../model/types.ts';
 import { Answer } from './Answer.tsx';
@@ -62,7 +62,7 @@ function CollectionNote({ data }: { data: Data }) {
   };
   // What the site does not know at all was not there in an older version either.
   const [then, now] = [skipped('then') - skipped('now'), skipped('now')];
-  return <p class="hint collection-note">{[counted, then > 0 && notThere(then), now > 0 && unknown(now)].filter(Boolean).join(' ')}</p>;
+  return <p class="hint collection-note">{sentences(counted, ...(then > 0 ? [notThere(then)] : []), ...(now > 0 ? [unknown(now)] : []))}</p>;
 }
 
 function Progress({ data }: { data: Data }) {
@@ -86,14 +86,14 @@ function useReadyText(data: Data) {
   return useComputed(() => {
     const { status, emptyGoal } = calculation.value;
     if (stale.value || status !== 'done') return '';
-    const { answer, noNumber, packs } = t.value;
+    const { answer, colon, noNumber, packs } = t.value;
     if (emptyGoal) return answer.ready(answer.emptyGoal);
     const answered = answeredSides(data);
     const texts = sidesOf(data).map((side) => {
       const { batches } = answered.find(({ which }) => which === side.which)?.state ?? {};
       const number = batches && summarize(batches, confidence.peek() / 100).packs;
-      return `${side.title}: ${number === undefined ? noNumber : packs(number)}.`;
+      return `${side.title}${colon}${number === undefined ? noNumber : packs(number)}`;
     });
-    return answer.ready(texts.join(' '));
+    return answer.ready(listOf(texts));
   });
 }

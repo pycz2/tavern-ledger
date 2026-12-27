@@ -24,6 +24,7 @@ export const de: Messages = {
   retry: 'Noch einmal versuchen',
   languageFailed: (language) => `Diese Sprache wurde nicht geladen: ${language}. Prüfe deine Internetverbindung und versuche es noch einmal.`,
   comma: ', ',
+  colon: ': ',
   linkFlaws: 'Einige Einstellungen aus diesem Link waren nicht lesbar. Dafür gelten jetzt die üblichen.',
 
   skipToAnswer: 'Zum Ergebnis springen',
@@ -179,7 +180,7 @@ export const de: Messages = {
     neitherPacksNorDust: (copies) => (copies === 1
       ? 'Sie steckt nicht in diesen Packungen und lässt sich auch nicht herstellen.'
       : 'Sie stecken nicht in diesen Packungen und lassen sich auch nicht herstellen.'),
-    dustIsOff: (copies) => `Sie ${copies === 1 ? 'steckt' : 'stecken'} nicht in diesen Packungen, und Staub ist ausgeschaltet.`,
+    dustIsOff: (copies) => `Sie ${copies === 1 ? 'steckt' : 'stecken'} nicht in diesen Packungen, und entzaubert wird nichts.`,
     signature: (copies) => `Sie ${copies === 1 ? 'steckt' : 'stecken'} nicht in diesen Packungen, und markante Kopien lassen sich nicht herstellen.`,
     cards: 'Nicht zu bekommen:',
     moreCards: (number) => count(number, 'weitere Karte', 'weitere Karten'),

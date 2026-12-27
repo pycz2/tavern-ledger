@@ -24,6 +24,7 @@ export const esES: Messages = {
   retry: 'Reintentar',
   languageFailed: (language) => `No se ha cargado este idioma: ${language}. Comprueba tu conexión a internet e inténtalo otra vez.`,
   comma: ', ',
+  colon: ': ',
   linkFlaws: 'Algunos ajustes de este enlace no se han podido leer. En su lugar se usan los habituales.',
 
   skipToAnswer: 'Ir a la respuesta',

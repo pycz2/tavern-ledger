@@ -21,6 +21,7 @@ export const id: Messages = {
   retry: 'Coba lagi',
   languageFailed: (language) => `Bahasa ini gagal dimuat: ${language}. Periksa koneksi internetmu, lalu coba lagi.`,
   comma: ', ',
+  colon: ': ',
   linkFlaws: 'Beberapa pengaturan di tautan ini tidak bisa dibaca. Sebagai gantinya dipakai pengaturan biasa.',
 
   skipToAnswer: 'Langsung ke jawaban',

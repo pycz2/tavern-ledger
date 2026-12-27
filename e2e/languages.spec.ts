@@ -6,7 +6,7 @@ import { expect, type Page, test } from '@playwright/test';
 
 import { pseudo } from '../playwright.config.ts';
 import { LANGUAGES, type Locale, LOCALE_CODES, LOCALES } from '../src/i18n/locales.ts';
-import { cutTexts, textsOffTheLines } from './layout.ts';
+import { cutTexts, textsOffTheLines, tornWords } from './layout.ts';
 
 const WIDTHS = [320, 768, 1100, 1440];
 
@@ -60,6 +60,8 @@ async function expectGoodWidths(page: Page, what: string) {
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     expect.soft(await page.evaluate(cutTexts), `${what}, ${width}`).toEqual([]);
     expect.soft(await page.evaluate(textsOffTheLines), `${what}, ${width}`).toEqual([]);
+    // The invented words are longer than any real ones, so the narrowest columns have to tear them.
+    if (!page.url().includes('?pseudo=')) expect.soft(await page.evaluate(tornWords), `${what}, ${width}`).toEqual([]);
   }
 }
 

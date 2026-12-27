@@ -57,3 +57,28 @@ export function cutTexts(): string[] {
   const { scrollWidth } = document.documentElement;
   return scrollWidth > innerWidth ? [`the page is ${scrollWidth} wide`, ...cut] : cut;
 }
+
+/**
+ * The words that go on in the next line without a hyphen, because their column is too narrow. Some languages have no
+ * spaces and break a line anywhere.
+ */
+export function tornWords(): string[] {
+  const torn = new Set<string>();
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) {
+    const text = texts.currentNode as Text;
+    const parent = text.parentElement!;
+    if (!text.data.trim() || !parent.checkVisibility() || parent.offsetWidth <= 1) continue;
+    if (parent.closest('.visually-hidden, option, code, script, style, a') || getComputedStyle(parent).hyphens === 'auto') continue;
+    // The second half of a word with a soft hyphen begins with the hyphen of the line before.
+    for (const { 0: word, index } of text.data.matchAll(/(?<!\u00ad)[\p{L}\p{M}\p{N}.,$€£%’']{2,}/gu)) {
+      if (/[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}]/u.test(word)) continue;
+      const range = document.createRange();
+      range.setStart(text, index);
+      range.setEnd(text, index + word.length);
+      const tops = [...range.getClientRects()].filter(({ width }) => width > 0).map(({ top }) => top);
+      if (Math.max(...tops) - Math.min(...tops) > 8) torn.add(`${parent.closest('[class]')!.className}: ${word}`);
+    }
+  }
+  return [...torn];
+}

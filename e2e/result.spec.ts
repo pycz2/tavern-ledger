@@ -68,7 +68,7 @@ test('latest_version_has_one_answer', async ({ page }) => {
 test('unreachable_offers_dust', async ({ page }) => {
   await page.goto('#v=2018-12-04&sets=HOF&dust=off');
   const then = side(page, 'Then');
-  await expect(then).toContainText('The chosen packs cannot complete this goal: 21 copies are missing. These packs do not have them, and dust is off.');
+  await expect(then).toContainText('The chosen packs cannot complete this goal: 21 copies are missing. These packs do not have them, and you chose to disenchant nothing.');
   await expect(then.getByRole('listitem').filter({ visible: true })).toHaveCount(8);
   await then.getByText('5 more cards').click();
   await expect(then.getByRole('listitem').filter({ visible: true })).toHaveCount(13);
@@ -223,7 +223,7 @@ test('answer_is_read_aloud_once', async ({ page }) => {
   await page.goto(naxxramas);
   await ready(page);
   const status = page.getByRole('status');
-  await expect(status).toHaveText('The answer is ready. Then: 856 packs. Now: 705 packs.');
+  await expect(status).toHaveText('The answer is ready. Then: 856 packs, Now: 705 packs');
   const heard = await status.evaluateHandle((status) => {
     const heard: string[] = [];
     new MutationObserver(() => heard.push(status.textContent)).observe(status, { subtree: true, childList: true, characterData: true });
@@ -231,7 +231,7 @@ test('answer_is_read_aloud_once', async ({ page }) => {
   });
   await page.getByRole('slider', { name: 'Probability' }).fill('75');
   await openLink(page, '#v=2014-03-11&c=75');
-  await expect(status).toHaveText(/Then: \d+ packs. Now: \d+ packs\./);
+  await expect(status).toHaveText(/Then: \d+ packs, Now: \d+ packs$/);
   await page.waitForTimeout(300);
   expect((await heard.jsonValue()).filter(Boolean)).toHaveLength(1);
 });

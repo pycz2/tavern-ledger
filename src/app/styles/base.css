@@ -26,6 +26,12 @@ body {
   word-break: keep-all;
 }
 
+/* The spaces come from a Latin font, and between Arabic letters they are too narrow to part the words. */
+:lang(ar),
+:lang(ur) {
+  word-spacing: 0.12em;
+}
+
 /* Japanese has none. A line ends between phrases where the browser knows them, and never before a long sound mark. */
 :lang(ja) {
   line-break: strict;

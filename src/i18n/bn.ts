@@ -19,6 +19,7 @@ export const bn: Messages = {
   retry: 'আবার চেষ্টা করুন',
   languageFailed: (language) => `এই ভাষা লোড হয়নি: ${language}। ইন্টারনেট দেখে আবার চেষ্টা করুন।`,
   comma: ', ',
+  colon: ': ',
   linkFlaws: 'এই লিংকের কিছু সেটিং পড়া যায়নি। সেগুলোর জায়গায় সাধারণ সেটিং নেওয়া হয়েছে।',
 
   skipToAnswer: 'সরাসরি উত্তরে যান',
@@ -171,7 +172,7 @@ export const bn: Messages = {
     openPacks: (packs) => `${packs} খুলুন`,
     unreachable: (copies) => `বাছা প্যাক দিয়ে এই লক্ষ্য পূরণ হবে না: ${count(copies, 'কপি')} কম পড়ছে।`,
     neitherPacksNorDust: (copies) => `${itOrThem(copies)} এই প্যাকে নেই, ক্রাফটও করা যায় না।`,
-    dustIsOff: (copies) => `${itOrThem(copies)} এই প্যাকে নেই, আর ডাস্ট বন্ধ আছে।`,
+    dustIsOff: (copies) => `${itOrThem(copies)} এই প্যাকে নেই, আর কোনো কার্ড ডাস্ট করা হয় না।`,
     signature: (copies) => `${itOrThem(copies)} এই প্যাকে নেই, আর সিগনেচার কপি ক্রাফট করা যায় না।`,
     cards: 'এগুলো পাওয়া যাবে না:',
     moreCards: (number) => `আরও ${count(number, 'কার্ড')}`,
