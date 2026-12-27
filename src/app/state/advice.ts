@@ -22,36 +22,38 @@ export const advice = signal<{ settings: Settings; scope: Scope; advised: Advise
 /** `Pack.id` of the last pack that the player recorded. Among packs that are equally good, more of the same is easier. */
 export const lastRecorded = signal<string | null>(null);
 
-let running: { settings: Settings; scope: Scope; controller: AbortController } | null = null;
+/** What the last question was about. It can still wait for its turn. */
+let last: { settings: Settings; scope: Scope } | null = null;
 let again = () => {};
 
 /** The page calls it once, after `start` of the settings. */
 export function startAdvice(data: Data, runner: Pick<EngineRunner, 'advise'>) {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let controller: AbortController | undefined;
 
-  const run = (current: Settings, of: Scope) => {
-    const controller = new AbortController();
-    running = { settings: current, scope: of, controller };
+  const run = () => {
+    const { settings, scope } = last!;
+    const { signal } = controller = new AbortController();
     const show = (advised: Advised | null) => {
-      if (!controller.signal.aborted) advice.value = { settings: current, scope: of, advised };
+      if (!signal.aborted) advice.value = { settings, scope, advised };
     };
-    adviseOn(data, runner, current, of, controller.signal).then(show, (error) => {
-      if (!controller.signal.aborted) console.error(error);
+    adviseOn(data, runner, settings, scope, signal).then(show, (error) => {
+      if (!signal.aborted) console.error(error);
       show(null);
     });
   };
-  again = () => {
-    if (running) run(running.settings, running.scope);
-  };
+  again = run;
   effect(() => {
     // On the page the large numbers come first, and this follows them.
     const current = isHelperOpen.value ? settings.value : calculatedSettings.value;
     const of = scope.value;
-    if (current === null || (running?.settings === current && running.scope === of)) return;
-    running?.controller.abort();
-    running = null;
+    // After the window has closed, the last question is newer than the large numbers. They will follow.
+    const isAsked = last?.scope === of && (last.settings === current || last.settings === settings.peek());
+    if (current === null || isAsked) return;
+    controller?.abort();
     clearTimeout(timer);
-    timer = setTimeout(() => run(current, of), isHelperOpen.peek() ? PAUSE : 0);
+    last = { settings: current, scope: of };
+    timer = setTimeout(run, isHelperOpen.peek() ? PAUSE : 0);
   });
 }
 

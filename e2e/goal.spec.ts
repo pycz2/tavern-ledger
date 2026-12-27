@@ -69,6 +69,13 @@ test('cards_of_a_deck', async ({ page }) => {
   await expect(page.getByText('The goal has no sets and no single cards.')).toBeVisible();
 });
 
+test('cards_can_come_later_than_the_version', async ({ page }) => {
+  // The Lich King came three years after the game.
+  await page.goto('#v=2014-07-22&sets=none&cards=1:42818');
+  await expect(block(page)).toContainText('The cards that you chose are not in this version');
+  await expect(page.locator('.trouble')).toContainText('The cards that you chose are not in this version');
+});
+
 test('cards_are_left_out_of_a_set', async ({ page }) => {
   await page.goto(frozenThrone);
   await expectReady(page);
@@ -92,7 +99,7 @@ test('cards_are_left_out_of_a_set', async ({ page }) => {
   await expect(dialog(page).locator('.set-name')).toContainText('111 of 135 cards');
   await page.keyboard.press('Escape');
 
-  await expect(block(page)).toContainText('25 cards left out one by one.');
+  await expect(block(page)).toContainText('24 cards left out one by one. Fewer copies of 1 card.');
   await expectReady(page);
   await expect(page.locator('.number-figure').first()).not.toHaveText('342');
   // The goal differs from full playsets, and the explanation says so.

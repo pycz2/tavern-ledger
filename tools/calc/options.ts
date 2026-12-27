@@ -7,6 +7,7 @@ import { parseArgs } from 'node:util';
 import { fromLink } from '../../src/app/state/link.ts';
 import { type Collection, MOST_EXTRA_PACKS, playset, type Settings } from '../../src/model/buildRequest.ts';
 import { readCollection } from '../../src/model/collection.ts';
+import { withWanted } from '../../src/model/goal.ts';
 import type { Data, PackType } from '../../src/model/types.ts';
 import {
   classNames, currencyNames, dustNames, packName, packTypeNames, qualityNames, rarityNames, setNames,
@@ -71,17 +72,22 @@ export function parseOptions(args: string[], data: Data): Options | null {
   }
   const { NEUTRAL: _, ...playable } = classNames;
 
+  const chosen = {
+    version: version(text('version', data.versions.at(-1)!.id), data),
+    goal: {
+      sets: sets(text('sets', 'all'), data),
+      rarities: listOf('--rarities', text('rarities', Object.keys(rarityNames).join()), rarityNames),
+      classes: text('classes', 'all').toLowerCase() === 'all' ? 'all' as const : listOf('--classes', values.classes!, classNames),
+      quality: oneOf('--quality', text('quality', 'any'), qualityNames),
+      percent: Number(whole('percent', '100', 1n, 100n)),
+      cards: {},
+    },
+  };
+
   return {
     settings: {
-      version: version(text('version', data.versions.at(-1)!.id), data),
-      goal: {
-        sets: sets(text('sets', 'all'), data),
-        rarities: listOf('--rarities', text('rarities', Object.keys(rarityNames).join()), rarityNames),
-        classes: text('classes', 'all').toLowerCase() === 'all' ? 'all' : listOf('--classes', values.classes!, classNames),
-        quality: oneOf('--quality', text('quality', 'any'), qualityNames),
-        percent: Number(whole('percent', '100', 1n, 100n)),
-        cards: values.cards === undefined ? {} : singleCards(values.cards, data),
-      },
+      ...chosen,
+      goal: values.cards === undefined ? chosen.goal : withWanted(data, chosen, singleCards(values.cards, data)),
       mainPack,
       packClass: values.class === undefined ? null : oneOf('--class', values.class, playable),
       extraPacks: values.extra === undefined ? [] : extraPacks(values.extra, data),
@@ -171,16 +177,16 @@ function goalSets({ sets }: Data): Record<string, string> {
     .map(({ id }) => [id, setNames[id]]));
 }
 
-function singleCards(text: string, { cards }: Data): Settings['goal']['cards'] {
-  return Object.fromEntries(text.split(',').map((part) => {
+function singleCards(text: string, { cards }: Data): [number, number][] {
+  return text.split(',').map((part) => {
     const [id, copies, ...rest] = part.trim().split('=');
     const card = cards.find((card) => String(card.id) === id);
     if (copies === undefined || rest.length > 0) {
       throw new OptionError(`--cards: нужно писать «номер карты=копии», например 1014=2, а не «${part}».`);
     }
     if (!card) throw new OptionError(`--cards: нет карты с номером «${id}». Подходит dbfId, он есть на странице карты в HSReplay.`);
-    return [id, Number(wholeNumber('--cards', copies, 0n, BigInt(playset(card))))];
-  }));
+    return [card.id, Number(wholeNumber('--cards', copies, 0n, BigInt(playset(card))))];
+  });
 }
 
 function extraPacks(text: string, data: Data): Settings['extraPacks'] {

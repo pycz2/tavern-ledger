@@ -12,6 +12,10 @@ use crate::types::{EngineError, Quality, Rarity, Request, invalid};
 /// luck makes them look better or worse than they are.
 const STOPS: [u32; 3] = [5, 10, 20];
 
+/// The next pack alone is opened so many times more in every trial: a single card of
+/// the goal can come once in a thousand packs.
+const TRIES: u32 = 8;
+
 /// A trial for a kind of packs that gives no legendary cards has to end too.
 const MOST_PACKS: u32 = 40;
 
@@ -44,8 +48,9 @@ pub struct Prospect {
     /// of them end earlier if the goal is reached. The best way to go on has the
     /// highest gain per pack.
     pub stops: Vec<Stop>,
-    /// The next pack alone: how many trials got a copy for the goal, and the copies
-    /// and the dust of all trials.
+    /// The next pack alone: how many times it was opened, how many of these packs had a
+    /// copy for the goal, and the copies and the dust of all of them.
+    pub tries: u32,
     pub helpful: u32,
     pub copies: u64,
     pub dust: u64,
@@ -97,6 +102,19 @@ pub fn advise(req: &Request, trials: u32, seed: u64) -> Result<Advice, EngineErr
             );
             c.undo(&start, &observer.cards);
             observer.cards.clear();
+            // A finished goal has nothing to wait for.
+            for _ in 0..if start.is_done() { 0 } else { TRIES } {
+                opener.reset();
+                opener.guess_start(&mut rng);
+                opener.open(&mut c, &req.rules, &mut rng, &mut observer);
+                let copies = start.missing_copies() - c.missing_copies();
+                prospect.tries += 1;
+                prospect.helpful += u32::from(copies > 0);
+                prospect.copies += u64::from(copies);
+                prospect.dust += c.dust() - start.dust();
+                c.undo(&start, &observer.cards);
+                observer.cards.clear();
+            }
         }
         prospects.push(prospect);
     }
@@ -128,12 +146,6 @@ fn go_on(
         observer.has_legendary = false;
         opener.open(c, &observer.req.rules, rng, observer);
         packs += 1;
-        if packs == 1 {
-            let copies = start.missing_copies() - c.missing_copies();
-            prospect.helpful += u32::from(copies > 0);
-            prospect.copies += u64::from(copies);
-            prospect.dust += c.dust() - start.dust();
-        }
         let is_last = c.is_done() || packs == MOST_PACKS;
         let (to_legendary, fixed) = prospect.stops.split_first_mut().unwrap();
         if !had_legendary && (observer.has_legendary || is_last) {
@@ -272,6 +284,7 @@ mod tests {
             [(60, 5), (20, 5), (40, 25)].map(|(trials, seed)| advise(&req, trials, seed).unwrap());
         for (i, prospect) in whole.prospects.iter().enumerate() {
             let [first, second] = [&first.prospects[i], &second.prospects[i]];
+            assert_eq!(prospect.tries, first.tries + second.tries);
             assert_eq!(prospect.helpful, first.helpful + second.helpful);
             assert_eq!(prospect.copies, first.copies + second.copies);
             assert_eq!(prospect.dust, first.dust + second.dust);
@@ -297,10 +310,8 @@ mod tests {
             assert_eq!(advice.craft_cost, Some(800));
             assert!(!advice.is_reached);
             let prospect = &advice.prospects[0];
-            assert_eq!(
-                (prospect.helpful, prospect.copies, prospect.dust),
-                (10, 50, 0)
-            );
+            assert_eq!((prospect.tries, prospect.helpful), (10 * TRIES, 10 * TRIES));
+            assert_eq!((prospect.copies, prospect.dust), (50 * u64::from(TRIES), 0));
             // The goal is reached after four packs, so all ways to go on end there.
             let stop = Stop {
                 gain: gain * 10,
@@ -322,7 +333,7 @@ mod tests {
         let advice = advise(&req, 10, 1).unwrap();
         assert_eq!((advice.missing_copies, advice.is_reached), (20, true));
         assert_eq!(advice.prospects[0].stops, [Stop::default(); 4]);
-        assert_eq!(advice.prospects[0].copies, 0);
+        assert_eq!(advice.prospects[0].tries, 0);
     }
 
     #[test]

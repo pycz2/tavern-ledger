@@ -1,14 +1,14 @@
 // All packs of the comparison with a bar for each: how much closer it brings the goal.
 
 import { formatMoney, formatPercent, gameNames, t } from '../../i18n/index.ts';
-import type { Offer, Scope } from '../../model/advice.ts';
+import { currenciesOfShop, type Offer, type Scope } from '../../model/advice.ts';
 import type { Data } from '../../model/types.ts';
 import { packName } from '../packName.ts';
 import { advice, scope } from '../state/advice.ts';
 import { Disclosure } from '../ui/Disclosure.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Select } from '../ui/Select.tsx';
-import { currenciesOfShop, scopeText } from './Advice.tsx';
+import { scopeText } from './Advice.tsx';
 
 /** So many packs are shown at once. */
 const FIRST_ROWS = 8;

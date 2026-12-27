@@ -118,7 +118,11 @@ export interface Advice {
 export interface Prospect {
   /** Ways to go on with these packs. The best one has the highest gain per pack. */
   stops: { gain: number; packs: number }[];
-  /** The next pack alone: the trials with a copy for the goal, and the copies and the dust of all trials. */
+  /**
+   * The next pack alone: how many times it was opened, how many of these packs had a copy for the goal, and the copies
+   * and the dust of all of them.
+   */
+  tries: number;
   helpful: number;
   copies: number;
   dust: number;

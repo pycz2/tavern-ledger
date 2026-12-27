@@ -88,6 +88,45 @@ test('five_cards_fill_a_pack', async ({ page }) => {
   await expect(dialog(page)).toContainText('This pack has no such card.');
 });
 
+test('form_stays_at_the_pack_of_the_player', async ({ page }) => {
+  await openHelper(page, '#v=2017-08-10&sets=ICECROWN,UNGORO');
+  const pack = dialog(page).getByRole('combobox', { name: 'Pack', exact: true });
+  await expect(dialog(page).locator('.advice-pack')).toHaveText('Journey to Un\'Goro');
+  await expect(pack).toHaveValue('ungoro');
+  // After the certain legendary card the other set is better. The form must not change under the hands of the player.
+  await field(page).fill('elise');
+  await field(page).press('Enter');
+  await button(page, 'Add to the collection').click();
+  await field(page).fill('dino');
+  await expect(dialog(page).locator('.advice-pack')).toHaveText('Knights of the Frozen Throne');
+  await expect(pack).toHaveValue('ungoro');
+  await expect(field(page)).toHaveValue('dino');
+  await expect(field(page)).toBeFocused();
+  await button(page, 'Switch to: Knights of the Frozen Throne').click();
+  await expect(pack).toHaveValue('icecrown');
+  await expect(field(page)).toBeFocused();
+  await expect(dialog(page).locator('.record-switch')).toHaveCount(0);
+});
+
+test('timer_can_be_corrected', async ({ page }) => {
+  await openHelper(page, frozenThrone);
+  for (let i = 0; i < 3; i++) await button(page, 'Record without cards').click();
+  await expect(dialog(page).locator('.advice')).toContainText('A legendary card is at most 7 packs away.');
+  await dialog(page).getByRole('spinbutton', { name: 'Packs since the last legendary card' }).fill('4');
+  await expect(dialog(page).locator('.advice')).toContainText('A legendary card is at most 6 packs away.');
+});
+
+test('advice_agrees_with_the_answer', async ({ page }) => {
+  // The packs give only dust, and only after many of them.
+  await page.goto(`${frozenThrone}&packs=standard`);
+  await expect(section(page)).toContainText('They only give dust.');
+  // Prices in pounds are not known, so there is nothing to compare.
+  await button(page, 'Record an opened pack').click();
+  const currencies = dialog(page).getByRole('combobox', { name: 'Which packs to compare' }).locator('option');
+  await expect(currencies.filter({ hasText: 'in US dollars' })).toHaveCount(1);
+  await expect(currencies.filter({ hasText: 'in pounds' })).toHaveCount(0);
+});
+
 test('packs_of_the_player_are_used_up', async ({ page }) => {
   await openHelper(page, `${frozenThrone}&extra=icecrown:2`);
   await expect(dialog(page).locator('.advice')).toContainText('You already have 2 such packs.');
@@ -124,6 +163,12 @@ test('dust_can_be_enough', async ({ page }) => {
   await load(page, { collection, dust: 1600 });
   await expect(section(page)).toContainText('You need no more packs');
   await expect(section(page).locator('.card-names')).toHaveText('The Lich King');
+});
+
+test('whole_sets_can_be_all_that_is_left', async ({ page }) => {
+  await page.goto('#sets=NAXX');
+  await expect(section(page)).toContainText('You need no more packs. Buy these whole sets:');
+  await expect(section(page).locator('.card-names')).toHaveText('Naxxramas');
 });
 
 for (const [width, colorScheme] of [[320, 'dark'], [1440, 'light']] as const) {

@@ -2,7 +2,7 @@
 // are those of today, because nobody can open any others.
 
 import { type Collection, type PackRecord, setsOf, timerKey } from './buildRequest.ts';
-import { withCount } from './collection.ts';
+import { copiesOf, withCount } from './collection.ts';
 import { cardsAt, type Moment, momentOf, packsAt, rulesAt } from './data.ts';
 import type { Waited } from './engine.ts';
 import type { CardSpan, Data, EngineDrop, Pack, Quality } from './types.ts';
@@ -66,14 +66,20 @@ export function packsToLegendary(data: Data, collection: Collection | null, pack
   }));
 }
 
+/** The cards that show whether the player has opened such packs. A guest from another set shows nothing. */
+function ownCards(data: Data, pack: Pack): CardSpan[] {
+  const { version, date } = today(data);
+  const sets = new Set(setsOf(data, pack, date));
+  return cardsAt(data, version).filter(({ set, classes, noPack }) =>
+    sets.has(set) && !noPack && (pack.class === null || classes.includes(pack.class)));
+}
+
 /** Whether such a pack still has to give the legendary card of the first ten. */
 function isNew(data: Data, collection: Collection | null, pack: Pack): boolean {
   const record = collection?.packs?.[pack.id];
   if (record) return record.isNew;
-  const sets = new Set(setsOf(data, pack, today(data).date));
   // The same question as `isOpened` in `buildRequest.ts`: did a card come from such a pack?
-  return !cardsAt(data, today(data).version).some(({ id, set, classes, noPack, gift }) => {
-    if (!sets.has(set) || noPack || (pack.class !== null && !classes.includes(pack.class))) return false;
+  return !ownCards(data, pack).some(({ id, gift }) => {
     const [normal, golden, diamond, signature] = collection?.cards[id] ?? [0, 0, 0, 0];
     const bought = (gift === 'normal' || gift === 'both' ? 0 : normal) + (gift === 'golden' || gift === 'both' ? 0 : golden);
     return bought + diamond + signature > 0;
@@ -94,6 +100,25 @@ export function withPack(data: Data, collection: Collection, pack: Pack, drawn: 
     const kind = { normal: 0, golden: 1, signature: 3 }[quality];
     return withCount(next, id, quality, (next.cards[id]?.[kind] ?? 0) + 1);
   }, { ...collection, packs });
+}
+
+/**
+ * The collection after the player marked cards by hand. Marks can show that the first ten packs of a kind are long gone:
+ * a new legendary card, or more copies than these packs have. Then the record of such packs is worth nothing.
+ */
+export function withMarks(data: Data, before: Collection, after: Collection): Collection {
+  const records = Object.entries(after.packs ?? {});
+  const isGone = ([id, { isNew }]: [string, PackRecord]) => {
+    const pack = data.packs.find((pack) => pack.id === id);
+    const firstWithin = pack ? Math.max(...legendaryRows(data, pack).map((row) => row.firstWithin ?? 0)) : 0;
+    if (!isNew || !pack || firstWithin === 0) return false;
+    const cards = ownCards(data, pack);
+    const marked = cards.filter(({ id }) => copiesOf(after, id) > copiesOf(before, id));
+    return marked.some(({ rarity }) => rarity === 'legendary')
+      || (marked.length > 0 && cards.reduce((sum, { id }) => sum + copiesOf(after, id), 0) > firstWithin * mostCards(pack));
+  };
+  const left = records.filter((record) => !isGone(record));
+  return left.length === records.length ? after : { ...after, packs: Object.fromEntries(left) };
 }
 
 function nextRecord(data: Data, collection: Collection, pack: Pack, drawn: Drawn[]): PackRecord {
@@ -128,17 +153,25 @@ function nextRecord(data: Data, collection: Collection, pack: Pack, drawn: Drawn
  */
 export function sinceLegendary(data: Data, collection: Collection | null, pack: Pack): { count: number | null; most: number } | null {
   if (pack.type === 'catch-up') return null;
-  const [row] = legendaryRows(data, pack);
-  const { count, isExact } = collection?.packs?.[pack.id]?.waited[timerKey(row)] ?? { count: 0, isExact: false };
-  return { count: isExact ? count : null, most: row.maxGap - 1 };
+  const rows = legendaryRows(data, pack);
+  const waited = collection?.packs?.[pack.id]?.waited;
+  const timers = rows.map((row) => waited?.[timerKey(row)] ?? { count: 0, isExact: false });
+  // The last legendary card of any kind counts. A number that is not exact is the least that it can be.
+  const last = Math.min(...timers.filter(({ isExact }) => isExact).map(({ count }) => count));
+  const isKnown = last < Infinity && timers.every(({ count }) => count >= last);
+  return { count: isKnown ? last : null, most: Math.min(...rows.map(({ maxGap }) => maxGap)) - 1 };
 }
 
 /** The collection of a player who knows how many packs have gone by since the last legendary card. */
 export function withLegendaryTimer(data: Data, collection: Collection, pack: Pack, count: number): Collection {
-  const { waited } = collection.packs?.[pack.id] ?? { waited: {} };
+  const rows = legendaryRows(data, pack);
   // The last one was most likely a usual one. The others came even earlier.
-  const timers = legendaryRows(data, pack).map((row, i): [string, Waited] =>
+  const timers = rows.map((row, i): [string, Waited] =>
     [timerKey(row), { count: Math.min(count, row.maxGap - 1), isExact: i === 0 }]);
-  const record: PackRecord = { isNew: false, waited: { ...waited, ...Object.fromEntries(timers) } };
+  const record: PackRecord = {
+    // Another number does not take away the legendary card of the first ten packs, as long as there is still time for it.
+    isNew: isNew(data, collection, pack) && rows.some(({ firstWithin }) => firstWithin !== null && count < firstWithin),
+    waited: { ...collection.packs?.[pack.id]?.waited, ...Object.fromEntries(timers) },
+  };
   return { ...collection, packs: { ...collection.packs, [pack.id]: record } };
 }

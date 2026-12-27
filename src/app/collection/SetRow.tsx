@@ -7,6 +7,7 @@ import { formatNumber, gameNames, t } from '../../i18n/index.ts';
 import type { Collection } from '../../model/buildRequest.ts';
 import { isEmpty, leastCopies, NO_COLLECTION, type Total, withCopies, without } from '../../model/collection.ts';
 import { RARITIES } from '../../model/data.ts';
+import { withMarks } from '../../model/packRecord.ts';
 import type { CardSpan, Data, Rarity } from '../../model/types.ts';
 import { edit, editMany } from '../state/collection.ts';
 import { settings } from '../state/settings.ts';
@@ -18,8 +19,8 @@ import { ShelfSet, type ShelfParts } from './ShelfSet.tsx';
 
 const PARTS: ShelfParts = {
   Cards: CollectionCards,
-  onMany: (_data, cards, isAll, name) => editMany(
-    (collection) => (isAll ? withCopies(collection, cards, Infinity) : without(collection, cards)),
+  onMany: (data, cards, isAll, name) => editMany(
+    (collection) => (isAll ? withMarks(data, collection, withCopies(collection, cards, Infinity)) : without(collection, cards)),
     { kind: isAll ? 'all' : 'none', cards: name },
   ),
   legend: () => (
@@ -49,7 +50,7 @@ export function SetRow({ data, set, cards, totals }: {
       <div class="set-copies">
         {RARITIES.map((rarity) => (totals[rarity].most === 0 ? <span key={rarity} /> : (
           <CopiesField
-            key={rarity} rarity={rarity} label={`${name}, ${rarityNames[rarity]}`} total={totals[rarity]}
+            key={rarity} data={data} rarity={rarity} label={`${name}, ${rarityNames[rarity]}`} total={totals[rarity]}
             cards={cards.filter((card) => card.rarity === rarity)}
           />
         )))}
@@ -58,7 +59,8 @@ export function SetRow({ data, set, cards, totals }: {
   );
 }
 
-function CopiesField({ rarity, label, total: { copies, most }, cards }: {
+function CopiesField({ data, rarity, label, total: { copies, most }, cards }: {
+  data: Data;
   rarity: Rarity;
   label: string;
   total: Total;
@@ -78,7 +80,7 @@ function CopiesField({ rarity, label, total: { copies, most }, cards }: {
       if (start.cards[id]) cards[id] = start.cards[id];
       else delete cards[id];
     }
-    const mine = withCopies({ ...now, cards }, ofGoal, next);
+    const mine = withMarks(data, start, withCopies({ ...now, cards }, ofGoal, next));
     if (typing.current) typing.current = { start, mine: isEmpty(mine) ? NO_COLLECTION : mine };
     return mine;
   });

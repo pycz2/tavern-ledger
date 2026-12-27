@@ -11,8 +11,9 @@ export function withWanted(data: Data, { version, goal }: Pick<Settings, 'versio
   const usual = goalCards(data, { ...goal, cards: {} }, momentOf(data, version, 'then')!);
   const cards = { ...goal.cards };
   for (const [id, copies] of wanted) {
-    if (copies === (usual.get(id) ?? 0)) delete cards[id];
-    else cards[id] = copies;
+    const most = usual.get(id) ?? 0;
+    if (copies === most) delete cards[id];
+    else cards[id] = copies === 0 || copies > most ? copies : copies - most;
   }
   return { ...goal, cards };
 }
@@ -20,21 +21,24 @@ export function withWanted(data: Data, { version, goal }: Pick<Settings, 'versio
 export interface GoalSummary {
   cards: number;
   copies: number;
-  /** Cards that the goal has only because the player chose them one by one, or more copies of them. */
+  /** Cards that the goal has only because the player chose them one by one. */
   added: number;
-  /** Cards that the player left out in the same way, or fewer copies of them. */
+  /** Cards that the player left out in the same way. */
   leftOut: number;
+  /** Cards that are still in the goal, but with fewer copies. */
+  fewer: number;
 }
 
 export function summaryOfGoal(data: Data, { version, goal }: Pick<Settings, 'version' | 'goal'>): GoalSummary {
   const moment = momentOf(data, version, 'then')!;
   const [now, usual] = [goal, { ...goal, cards: {} }].map((goal) => goalCards(data, goal, moment));
-  const changes = Object.keys(goal.cards).map(Number).map((id) => (now.get(id) ?? 0) - (usual.get(id) ?? 0));
+  const changed = Object.keys(goal.cards).map(Number);
   return {
     cards: now.size,
     copies: [...now.values()].reduce((sum, copies) => sum + copies, 0),
-    added: changes.filter((change) => change > 0).length,
-    leftOut: changes.filter((change) => change < 0).length,
+    added: changed.filter((id) => now.has(id) && !usual.has(id)).length,
+    leftOut: changed.filter((id) => !now.has(id) && usual.has(id)).length,
+    fewer: changed.filter((id) => now.has(id) && now.get(id)! < (usual.get(id) ?? 0)).length,
   };
 }
 

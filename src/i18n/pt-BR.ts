@@ -86,9 +86,11 @@ export const ptBR: Messages = {
     choose: 'Escolher os cards',
     change: 'Adicionar ou remover cards avulsos',
     noneYet: 'Escolha os cards um por um ou cole o código de um deck.',
+    noneThere: 'Os cards que você escolheu não estão nesta versão ou não existem neste tipo de cópia.',
     chosen: (cards, copies) => `${count(cards, 'card', 'cards')}, ${count(copies, 'cópia', 'cópias')}`,
     added: (cards) => `Você adicionou ${count(cards, 'card avulso', 'cards avulsos')}.`,
     leftOut: (cards) => `Você removeu ${count(cards, 'card avulso', 'cards avulsos')}.`,
+    fewer: (cards) => `Menos cópias de ${count(cards, 'card', 'cards')}.`,
     undo: 'Desfazer estas mudanças',
     deck: 'Código do deck',
     deckHint: 'Copie um deck no jogo ou em outro site e cole aqui.',
@@ -457,6 +459,9 @@ export const ptBR: Messages = {
     // "1,4 cópia" is right and "5,0 cópias" too, so the number of copies stands after the word.
     nextPack: (chance, copies, dust) =>
       `Este pacote tem ${chance} de chance de trazer um card que falta para você. Em média, ele dá ${dust} de pó e este número de cópias para o objetivo: ${copies}.`,
+    noCopies: 'Ele não traz cópias para o objetivo.',
+    upgrade: 'Mas, com as cópias normais dele, fica mais barato criar as douradas.',
+    averageDust: (dust) => `Em média, ele dá ${dust} de pó.`,
     own: (packs) => `Você já tem ${count(packs, 'pacote', 'pacotes')} deste tipo.`,
     equal: (kinds) => form(
       kinds, 'Outro tipo de pacote é igualmente bom.', 'Outros # tipos de pacote são igualmente bons.',
@@ -465,6 +470,7 @@ export const ptBR: Messages = {
       packs, 'O próximo pacote traz um card lendário garantido.', 'Faltam no máximo # pacotes para vir um card lendário.',
       'Faltam no máximo # de pacotes para vir um card lendário.'),
     reached: 'Você não precisa de mais pacotes: seus cards e seu pó já bastam para o objetivo.',
+    buySets: 'Você não precisa de mais pacotes. Compre estes conjuntos completos:',
     craft: 'Crie estes cards:',
     useless: 'Nenhum destes pacotes aproxima você do objetivo.',
     notThere: 'Agora não dá para comprar estes pacotes.',
@@ -479,6 +485,7 @@ export const ptBR: Messages = {
     price: (price) => `${price} por pacote`,
 
     record: 'O que veio no pacote',
+    switchTo: (pack) => `Mudar para: ${pack}`,
     card: 'Card do pacote',
     cardHint: 'Escreva um pedaço do nome. Enter adiciona o primeiro card.',
     notInPack: 'Nenhum card assim pode vir neste pacote.',
@@ -486,7 +493,7 @@ export const ptBR: Messages = {
     needed: 'faltava',
     save: 'Adicionar à coleção',
     saveEmpty: 'Registrar sem cards',
-    hint: 'Você pode deixar de fora os cards de que não precisa, mas aí o pó deles não é contado.',
+    hint: 'Adicione sempre os cards épicos e lendários, senão a recomendação sai errada. Você pode deixar de fora os comuns e raros de que não precisa, mas aí o pó deles não é contado.',
     recorded: (pack) => `Registrado: ${pack}.`,
     copies: (copies) => `${count(copies, 'cópia', 'cópias')} para o objetivo.`,
     sinceLegendary: 'Pacotes desde o último lendário',

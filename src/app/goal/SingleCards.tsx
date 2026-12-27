@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from 'preact/hooks';
 import { sentences, t } from '../../i18n/index.ts';
 import { summaryOfGoal } from '../../model/goal.ts';
 import type { Data } from '../../model/types.ts';
-import { isOnlyCards, undoCards } from '../state/goal.ts';
+import { hasWanted, isOnlyCards, undoCards } from '../state/goal.ts';
 import { settings } from '../state/settings.ts';
 import { Button } from '../ui/Button.tsx';
 import { DeckField } from './DeckField.tsx';
@@ -16,14 +16,18 @@ export function SingleCards({ data }: { data: Data }) {
   const [isOpen, setOpen] = useState(false);
   const block = useRef<HTMLDivElement>(null);
   const { version, goal } = settings.value;
-  const { cards, copies, added, leftOut } = useMemo(() => summaryOfGoal(data, { version, goal }), [data, version, goal]);
+  const { cards, copies, added, leftOut, fewer } = useMemo(() => summaryOfGoal(data, { version, goal }), [data, version, goal]);
   const { goalCards: texts, collection } = t.value;
   const isOnly = isOnlyCards(goal);
   const toStart = () => block.current!.querySelector<HTMLElement>('[data-home]')!.focus();
-  const changes = [...(added > 0 ? [texts.added(added)] : []), ...(leftOut > 0 ? [texts.leftOut(leftOut)] : [])];
+  const changes = [
+    ...(added > 0 ? [texts.added(added)] : []),
+    ...(leftOut > 0 ? [texts.leftOut(leftOut)] : []),
+    ...(fewer > 0 ? [texts.fewer(fewer)] : []),
+  ];
   return (
     <div ref={block} class="field home single-cards">
-      {isOnly && <p>{cards > 0 ? <strong>{texts.chosen(cards, copies)}</strong> : texts.noneYet}</p>}
+      {isOnly && <p>{cards > 0 ? <strong>{texts.chosen(cards, copies)}</strong> : hasWanted(goal) ? texts.noneThere : texts.noneYet}</p>}
       {!isOnly && changes.length > 0 && <p>{sentences(...changes)}</p>}
       <div class="single-cards-buttons">
         <Button kind={isOnly ? 'solid' : 'quiet'} data-home onClick={() => setOpen(true)}>{isOnly ? texts.choose : texts.change}</Button>

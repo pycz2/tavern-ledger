@@ -114,9 +114,10 @@ export function formatShare(share: number): string {
 
 /**
  * A chance from trials, from 0 to 1. Tenths of a percent mean something only for small ones, and nothing but certainty
- * is 100%.
+ * is 100%. The rarest cards of all did not come in any trial, but they can.
  */
 export function formatChance(chance: number): string {
+  if (chance < 0.0005) return `<${formatShare(0.001)}`;
   if (chance < 0.1) return formatShare(chance);
   return formatPercent(chance < 1 ? Math.min(Math.round(chance * 100), 99) : 100);
 }

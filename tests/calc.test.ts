@@ -343,7 +343,7 @@ test('calc_takes_all_settings', () => {
       version: '2023-08-01',
       goal: {
         sets: ['TITANS', 'BATTLE_OF_THE_BANDS'], rarities: ['epic', 'legendary'], classes: ['MAGE', 'NEUTRAL'],
-        quality: 'golden', percent: 50, cards: { 559: 1, 140: 0 },
+        quality: 'golden', percent: 50, cards: { 559: 1 },
       },
       mainPack: 'class', packClass: 'MAGE', extraPacks: [{ id: 'golden-titans', count: 5 }, { id: 'titans', count: 3 }],
       dust: 'off', buyAdventures: false, buyMiniSets: false, countCore: true, collection: null, currencies: ['EUR', 'gold'],
@@ -354,6 +354,9 @@ test('calc_takes_all_settings', () => {
   assert.equal(settings.version, data.versions.at(-1)!.id);
   assert.equal(settings.dust, 'extras');
   assert.deepEqual([settings.buyAdventures, settings.buyMiniSets], [true, true]);
+  // The number is what the goal needs, whatever its sets say.
+  const cardsOf = (words: string) => parseOptions(words.split(' '), data)!.settings.goal.cards;
+  assert.deepEqual(cardsOf('--sets icecrown --cards 42328=1,42338=2,42818=0,1014=1'), { 1014: 1, 42328: -1, 42818: 0 });
   // Each switch has its own option and its own line in the answer.
   const switches = (option: string) => {
     const { settings } = parseOptions([option], data)!;

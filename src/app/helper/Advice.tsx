@@ -1,9 +1,11 @@
 // The advice in words: the pack to open next and what to expect of it, or why there is none.
 
+import { Fragment } from 'preact';
+
 import { formatAverage, formatChance, formatNumber, gameNames, sentences, t } from '../../i18n/index.ts';
-import { bestOffers, missingCards, type Offer, type Scope } from '../../model/advice.ts';
-import { currenciesOf, isCurrencyUsed } from '../../model/data.ts';
-import { packsToLegendary, today } from '../../model/packRecord.ts';
+import { bestOffers, currenciesOfShop, missingCards, type Offer, type Scope } from '../../model/advice.ts';
+import type { Built } from '../../model/buildRequest.ts';
+import { packsToLegendary } from '../../model/packRecord.ts';
 import type { Data } from '../../model/types.ts';
 import { CardName } from '../CardName.tsx';
 import { Failure } from '../Note.tsx';
@@ -23,13 +25,8 @@ export function nextOffer(): Offer | null {
   return best.find(({ id }) => id === lastRecorded.value) ?? best[0] ?? null;
 }
 
-/** The currencies that the shop takes today. */
-export function currenciesOfShop(data: Data): string[] {
-  return currenciesOf(data).filter((currency) => isCurrencyUsed(data, currency, today(data).date));
-}
-
 export function Advice({ data }: { data: Data }) {
-  const { helper: texts, calculating } = t.value;
+  const { helper: texts, answer, calculating } = t.value;
   if (advice.value === null) return <p class="advice">{calculating}</p>;
   const { advised, scope: of } = advice.value;
   if (advised === null) return <Failure text={texts.failed} onRetry={retryAdvice} />;
@@ -39,22 +36,41 @@ export function Advice({ data }: { data: Data }) {
     const toCraft = missingCopies > 0 && built.request.goal.percent === 100 ? missingCards(built) : [];
     return (
       <div class="advice">
-        <p><strong>{texts.reached}</strong></p>
+        <p><strong>{built.fixed.length > 0 ? texts.buySets : texts.reached}</strong></p>
+        <WholeSets fixed={built.fixed} />
         {toCraft.length > 0 && toCraft.length <= MOST_LISTED && <><p>{texts.craft}</p><CardList cards={toCraft} /></>}
       </div>
     );
   }
   const offer = nextOffer();
   if (offer && advised.kind === 'open') return <Next data={data} offer={offer} others={bestOffers(advised.offers).length - 1} />;
+  let reason = texts.useless;
+  if (advised.kind === 'pack-not-available') reason = texts.notThere;
+  // Many packs from now there will be enough extra copies.
+  if (advised.kind === 'open' && advised.onlyDust) reason = answer.onlyDust;
   return (
     <div class="advice">
-      <p>{advised.kind === 'pack-not-available' ? texts.notThere : texts.useless}</p>
+      <p>{reason}</p>
       <CompareShop data={data} scope={of} />
     </div>
   );
 }
 
-function Next({ data, offer: { id, own, chance, copies, dust }, others }: {
+/** What the player still has to buy whole. */
+function WholeSets({ fixed }: Pick<Built, 'fixed'>) {
+  const { kinds } = t.value.wholeSets;
+  return (['adventure', 'mini-set'] as const).map((kind) => {
+    const sets = fixed.filter(({ what }) => what === kind);
+    return sets.length > 0 && (
+      <Fragment key={kind}>
+        <p>{kinds[kind]}</p>
+        <ul class="card-names">{sets.map(({ set }) => <li key={set}>{gameNames.value.sets[set].name}</li>)}</ul>
+      </Fragment>
+    );
+  });
+}
+
+function Next({ data, offer: { id, own, chance, copies, dust, hasCopies, hasUpgrades }, others }: {
   data: Data;
   offer: Offer;
   /** So many other packs are as good. */
@@ -73,7 +89,11 @@ function Next({ data, offer: { id, own, chance, copies, dust }, others }: {
       <p>
         {sentences(
           ...(own > 0 ? [texts.own(own)] : []),
-          texts.nextPack(formatChance(chance), formatAverage(copies), formatNumber(dust)),
+          ...(hasCopies ? [texts.nextPack(formatChance(chance), formatAverage(copies), formatNumber(dust))] : [
+            texts.noCopies,
+            ...(hasUpgrades ? [texts.upgrade] : []),
+            ...(dust >= 0.5 ? [texts.averageDust(formatNumber(dust))] : []),
+          ]),
         )}
       </p>
       {hints.length > 0 && <p class="hint">{sentences(...hints)}</p>}

@@ -7,6 +7,7 @@ import { useMemo } from 'preact/hooks';
 import { formatNumber, t } from '../../i18n/index.ts';
 import { type Collection, playset } from '../../model/buildRequest.ts';
 import { type Kind, withCount } from '../../model/collection.ts';
+import { withMarks } from '../../model/packRecord.ts';
 import type { CardSpan, Data } from '../../model/types.ts';
 import { edit, editMany } from '../state/collection.ts';
 import { settings } from '../state/settings.ts';
@@ -23,16 +24,16 @@ export function CollectionCards({ data, cards, label, isMixed }: { data: Data; c
     return (
       <>
         {/* The normal copies of a few cards are gifts for everybody. */}
-        {card.gift === 'normal' ? <span /> : <Mark card={card} name={name} kind="normal" count={normal} />}
-        <Mark card={card} name={name} kind="golden" count={golden} />
-        {signatures.has(card.id) || signature > 0 ? <Mark card={card} name={name} kind="signature" count={signature} /> : null}
+        {card.gift === 'normal' ? <span /> : <Mark data={data} card={card} name={name} kind="normal" count={normal} />}
+        <Mark data={data} card={card} name={name} kind="golden" count={golden} />
+        {signatures.has(card.id) || signature > 0 ? <Mark data={data} card={card} name={name} kind="signature" count={signature} /> : null}
       </>
     );
-  }, [signatures]);
+  }, [data, signatures]);
   return (
     <CardList
       cards={cards} label={label} isMixed={isMixed} columns={hasSignatures ? 3 : 2} Marks={Marks} noteOf={diamondsOf}
-      onDigit={(card, kind, digit) => edit((collection) => withCount(collection, card, kind, digit))}
+      onDigit={(card, kind, digit) => edit((collection) => withMarks(data, collection, withCount(collection, card, kind, digit)))}
     />
   );
 }
@@ -42,10 +43,16 @@ function diamondsOf({ id }: CardSpan): string | null {
   return diamonds > 0 ? `${t.value.collection.kinds.diamond}${t.value.colon}${formatNumber(diamonds)}` : null;
 }
 
-function Mark({ card, name, kind, count }: { card: CardSpan; name: string; kind: Exclude<Kind, 'diamond'>; count: number }) {
+function Mark({ data, card, name, kind, count }: {
+  data: Data;
+  card: CardSpan;
+  name: string;
+  kind: Exclude<Kind, 'diamond'>;
+  count: number;
+}) {
   const label = t.value.collection.kinds[kind];
   const change = (next: number) => {
-    const mark = (collection: Collection) => withCount(collection, card.id, kind, next);
+    const mark = (collection: Collection) => withMarks(data, collection, withCount(collection, card.id, kind, next));
     // More copies than a deck holds come from a file, and clicks cannot bring them back.
     if (count > playset(card)) editMany(mark, { kind: 'none', cards: name });
     else edit(mark);

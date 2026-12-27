@@ -95,9 +95,12 @@ export const en = {
     choose: 'Choose the cards',
     change: 'Add or leave out single cards',
     noneYet: 'Choose the cards one by one or paste the code of a deck.',
+    noneThere: 'The cards that you chose are not in this version, or not as such copies.',
     chosen: (cards: number, copies: number) => `${count(cards, 'card', 'cards')}, ${count(copies, 'copy', 'copies')}`,
     added: (cards: number) => `${count(cards, 'card', 'cards')} added one by one.`,
     leftOut: (cards: number) => `${count(cards, 'card', 'cards')} left out one by one.`,
+    /** Still in the goal, but with fewer copies than the rest of the settings say. */
+    fewer: (cards: number) => `Fewer copies of ${count(cards, 'card', 'cards')}.`,
     undo: 'Undo these changes',
     deck: 'Deck code',
     deckHint: 'Copy a deck in the game or on another site and paste it here.',
@@ -487,12 +490,17 @@ export const en = {
     /** About the next pack. `copies` and `dust` are averages. */
     nextPack: (chance: string, copies: string, dust: string) =>
       `It has a card that you need with ${chance} probability. On average it gives ${copies} copies for the goal and ${dust} dust.`,
+    /** In place of `nextPack`. One of the next two follows it, or both. */
+    noCopies: 'It has no copies for the goal.',
+    upgrade: 'Its regular copies make golden ones cheaper to craft.',
+    averageDust: (dust: string) => `On average it gives ${dust} dust.`,
     own: (packs: number) => `You already have ${count(packs, 'such pack', 'such packs')}.`,
     equal: (kinds: number) => `${count(kinds, 'other kind of packs is', 'other kinds of packs are')} just as good.`,
     /** The pack at this limit has the card for certain. */
     legendary: (packs: number) =>
       (packs === 1 ? 'The next pack has a legendary card for certain.' : `A legendary card is at most ${count(packs, 'pack', 'packs')} away.`),
     reached: 'You need no more packs: your cards and dust are enough for the goal.',
+    buySets: 'You need no more packs. Buy these whole sets:',
     craft: 'Craft these cards:',
     useless: 'None of these packs brings the goal closer.',
     notThere: 'You cannot buy these packs now.',
@@ -508,6 +516,8 @@ export const en = {
     price: (price: string) => `${price} per pack`,
 
     record: 'What was in the pack',
+    /** The form can stay at another pack than the advice. */
+    switchTo: (pack: string) => `Switch to: ${pack}`,
     card: 'Card from the pack',
     cardHint: 'Type a part of the name. Enter adds the first card.',
     notInPack: 'This pack has no such card.',
@@ -515,7 +525,7 @@ export const en = {
     needed: 'needed',
     save: 'Add to the collection',
     saveEmpty: 'Record without cards',
-    hint: 'You can leave out cards that you do not need, but then their dust is not counted.',
+    hint: 'Always add epic and legendary cards, or the advice will be wrong. You can leave out common and rare cards that you do not need, but then their dust is not counted.',
     recorded: (pack: string) => `Recorded: ${pack}.`,
     /** After `recorded`. */
     copies: (copies: number) => `${count(copies, 'copy', 'copies')} for the goal.`,

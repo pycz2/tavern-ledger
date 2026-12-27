@@ -47,8 +47,9 @@ export interface Settings {
     /** From 1 to 100. The engine checks it. */
     percent: number;
     /**
-     * Single cards whose copies differ from what the filters above say: how many the goal needs, 0 to leave the card
-     * out. By the number of the card.
+     * Single cards that differ from what the filters above say, by the number of the card. 1 or 2: the goal needs at
+     * least so many copies. 0: it leaves the card out. -1: one copy fewer than the filters say. So a card does not
+     * come into the goal just because the player wanted fewer copies of it.
      */
     cards: Record<number, number>;
   };
@@ -288,11 +289,16 @@ export function goalCards(data: Data, goal: Settings['goal'], chosen: Moment): M
   const isChosen = (set: SetInfo) =>
     sets === 'all' || (sets === 'standard' ? isInStandard(set, chosen.date) : sets.includes(set.id));
   const chosenSets = new Set(data.sets.filter(isChosen).map(({ id }) => id));
-  const usual = (card: CardSpan) => (chosenSets.has(card.set)
-    && rarities.includes(card.rarity)
-    && (classes === 'all' || card.classes.some((name) => classes.includes(name))) ? playset(card) : 0);
+  const wanted = (card: CardSpan) => {
+    const isUsual = chosenSets.has(card.set) && rarities.includes(card.rarity)
+      && (classes === 'all' || card.classes.some((name) => classes.includes(name)));
+    const usual = isUsual ? playset(card) : 0;
+    const change = goal.cards[card.id];
+    if (change === undefined) return usual;
+    return change > 0 ? Math.min(Math.max(change, usual), playset(card)) : change === 0 ? 0 : usual + change;
+  };
   return new Map(cardsForGoals(data, goal.quality, chosen)
-    .map((card): [number, number] => [card.id, Math.min(goal.cards[card.id] ?? usual(card), playset(card))])
+    .map((card): [number, number] => [card.id, wanted(card)])
     .filter(([, copies]) => copies > 0));
 }
 

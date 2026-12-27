@@ -87,6 +87,9 @@ async function expectGoodLayout(page: Page, address: (hash: string) => string) {
   await expectGoodWidths(page, 'helper');
   await page.locator('dialog .record-save .button').click();
   await expect(page.locator('dialog .news')).not.toBeEmpty();
+  // The advice is another pack now, and the form offers it.
+  await page.locator('dialog .record select').first().selectOption({ index: 2 });
+  await expect(page.locator('dialog .record-switch')).toBeVisible();
   await expectGoodWidths(page, 'helper after a pack');
 }
 

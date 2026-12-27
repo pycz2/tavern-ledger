@@ -32,11 +32,15 @@ const MOST_FOUND = 6;
 export function RecordForm({ data }: { data: Data }) {
   const packs = useMemo(() => packsAt(data, today(data).date), [data]);
   const options = packOptions(data, packs);
-  /** The pack that the player chose. Without it the form follows the advice, but not while cards are written down. */
-  const [choice, setChoice] = useState<{ id: string; isByHand: boolean } | null>(null);
+  /**
+   * The form follows the advice only until the player begins. A pack that changes by itself between two packs, while the
+   * next card is being typed, would get cards of another one.
+   */
+  const [choice, setChoice] = useState<string | null>(null);
   const [drawn, setDrawn] = useState<Drawn[]>([]);
   const [text, setText] = useState('');
-  const id = choice?.id ?? nextOffer()?.id ?? lastRecorded.value ?? options[0].value;
+  const advisedId = nextOffer()?.id;
+  const id = choice ?? advisedId ?? lastRecorded.value ?? options[0].value;
   const pack = packs.find((pack) => pack.id === id)!;
 
   const field = useRef<HTMLInputElement>(null);
@@ -52,7 +56,7 @@ export function RecordForm({ data }: { data: Data }) {
   const needed = useMemo(() => (built ? neededOf(built, drawn) : []), [built, drawn]);
 
   const add = (card: Drawn) => {
-    setChoice(choice ?? { id, isByHand: false });
+    setChoice(id);
     setDrawn([...drawn, card]);
     setText('');
     field.current?.focus();
@@ -65,7 +69,7 @@ export function RecordForm({ data }: { data: Data }) {
   const save = () => {
     recordPack(data, pack, drawn, { pack: packName(pack, gameNames.value, t.value), copies: needed.filter(Boolean).length });
     lastRecorded.value = pack.id;
-    if (!choice?.isByHand) setChoice(null);
+    setChoice(id);
     setDrawn([]);
     setText('');
     setTimeout(() => field.current?.focus());
@@ -77,12 +81,33 @@ export function RecordForm({ data }: { data: Data }) {
       <Select
         label={t.value.pack} options={options} value={id}
         onChange={(id) => {
-          setChoice({ id, isByHand: true });
+          setChoice(id);
           // The cards of one pack are not in another.
           if (id !== pack.id) setDrawn([]);
         }}
       />
-      {!isFull && <CardSearch key={`cards-${id}`} data={data} pack={pack} text={text} field={field} onText={setText} onAdd={add} />}
+      {advisedId !== undefined && advisedId !== id && drawn.length === 0 && (
+        <Button
+          class="record-switch"
+          onClick={() => {
+            setChoice(advisedId);
+            setText('');
+            // This button is gone now.
+            setTimeout(() => field.current?.focus());
+          }}
+        >
+          {texts.switchTo(packName(packs.find((pack) => pack.id === advisedId)!, gameNames.value, t.value))}
+        </Button>
+      )}
+      {!isFull && (
+        <CardSearch
+          key={`cards-${id}`} data={data} pack={pack} text={text} field={field} onAdd={add}
+          onText={(next) => {
+            setChoice(id);
+            setText(next);
+          }}
+        />
+      )}
       <DrawnCards drawn={drawn} needed={needed} onRemove={remove} />
       <div ref={saving} class="record-save">
         <Button kind={drawn.length > 0 ? 'solid' : 'quiet'} onClick={save}>{drawn.length > 0 ? texts.save : texts.saveEmpty}</Button>

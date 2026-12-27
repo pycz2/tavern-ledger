@@ -155,16 +155,24 @@ const NAMED_OFFERS = 5;
 /** Which pack to open next, with the rules of today. */
 export function describeAdvice(data: Data, advised: Advised): string {
   const lines = ['Какой пак открыть следующим:'];
-  if (advised.kind === 'reached') lines.push('паки больше не нужны');
+  if (advised.kind === 'reached') {
+    const { fixed } = advised.state.built;
+    lines.push(`паки больше не нужны${fixed.length > 0 ? ', осталось купить целые наборы, они перечислены выше' : ''}`);
+  }
   if (advised.kind !== 'open') return lines.map((line) => `  ${line}`).join('\n');
   const { state, offers } = advised;
-  if (offers.every(({ worth }) => worth === 0)) lines.push('ни один из выбранных паков не приближает к цели');
-  else {
+  if (offers.every(({ worth }) => worth === 0)) {
+    lines.push(advised.onlyDust
+      ? 'недостающих карт в этих паках нет, они дают только пыль, и то лишь когда накопятся лишние копии'
+      : 'ни один из выбранных паков не приближает к цели');
+  } else {
     const name = (id: string) => packName(data.packs.find((pack) => pack.id === id)!);
-    for (const { id, own, worth, chance, copies, dust } of offers.slice(0, NAMED_OFFERS)) {
+    for (const { id, own, worth, chance, copies, dust, hasCopies } of offers.slice(0, NAMED_OFFERS)) {
       const free = own > 0 ? `, у вас таких ${whole(own)}` : '';
-      lines.push(`  ${percent(worth).padStart(5)}  ${name(id)}${free}: нужная карта с вероятностью ${percent(chance)}, `
-        + `в среднем ${tenths(copies)} нужной копии и ${tenths(dust)} пыли`);
+      const useful = hasCopies
+        ? `нужная карта с вероятностью ${chance < 0.005 ? 'меньше 1%' : percent(chance)}, в среднем ${tenths(copies)} нужной копии`
+        : 'нужных копий в нём нет, в среднем';
+      lines.push(`  ${percent(worth).padStart(5)}  ${name(id)}${free}: ${useful}${hasCopies ? ' и' : ''} ${tenths(dust)} пыли`);
     }
     if (offers.length > NAMED_OFFERS) lines.push(`  и ещё ${count(offers.length - NAMED_OFFERS, 'вид', 'вида', 'видов')} паков`);
     lines.push(`Первое число - польза пака, лучший вид паков взят за 100%. Разница до ${percent(1 - NEARLY)} ничего не значит.`);

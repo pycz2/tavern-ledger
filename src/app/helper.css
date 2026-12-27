@@ -87,6 +87,12 @@
   color: var(--brass);
 }
 
+/* It belongs to the field above it. */
+.record-switch {
+  position: relative;
+  inset-block-start: calc(-1 * var(--line));
+}
+
 .record-save {
   margin-block-end: var(--line);
 }

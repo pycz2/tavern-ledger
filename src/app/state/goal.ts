@@ -26,6 +26,11 @@ export function isOnlyCards({ sets }: Goal): boolean {
   return typeof sets !== 'string' && sets.length === 0;
 }
 
+/** The player chose single cards. This version of the game does not have to have them. */
+export function hasWanted({ cards }: Goal): boolean {
+  return Object.values(cards).some((copies) => copies > 0);
+}
+
 function change(goal: Goal, news: GoalNews) {
   batch(() => {
     const before = settings.value.goal;

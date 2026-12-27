@@ -5,7 +5,7 @@
 // |---------|--------------------------------------------|----------------------------------------------------------|
 // | `v`     | version                                    | `Version.id`                                             |
 // | `sets`  | sets of the goal                           | `all`, `standard` or a list of `SetInfo.id`              |
-// | `cards` | single cards that differ from the filters  | a list of `copies:id.id.id`, `2:138.1014,0:559`          |
+// | `cards` | single cards that differ from the filters  | a list of `copies:id.id.id`, `2:138.1014,-1:61,0:559`    |
 // | `rar`   | rarities of the goal                       | a list                                                   |
 // | `cls`   | classes of the goal                        | `all` or a list                                          |
 // | `q`     | copies                                     | `any`, `golden`, `signature`                             |
@@ -20,6 +20,8 @@
 // | `c`     | confidence in percent                      | a whole number from 50 to 99                             |
 //
 // Without any `=` it is no link of this kind but the name of a place on the page, like `#answer`.
+//
+// In `cards`, 1 and 2 are the least that the goal needs, 0 leaves the cards out, and -1 is one copy fewer than usual.
 //
 // A list has commas between its parts, and `none` is a list without parts. A link has only the fields that differ from
 // the usual settings. Without `v` it means the newest version of the day when somebody opens it.
@@ -210,7 +212,7 @@ function extraPacks(data: Data, text: string, skip: () => void): Settings['extra
 function cardGroups(cards: Settings['goal']['cards']): string[] {
   // The keys of an object that look like numbers are always in order.
   const ids = Object.keys(cards).map(Number);
-  return [2, 1, 0].map((copies) => ({ copies, group: ids.filter((id) => cards[id] === copies) }))
+  return [2, 1, -1, 0].map((copies) => ({ copies, group: ids.filter((id) => cards[id] === copies) }))
     .filter(({ group }) => group.length > 0)
     .map(({ copies, group }) => `${copies}:${group.join('.')}`);
 }
@@ -221,14 +223,15 @@ function singleCards(data: Data, text: string, skip: () => void): Settings['goal
   const cards = new Map<number, number>();
   for (const part of text.split(',')) {
     const [number, ids = '', ...rest] = part.split(':');
-    const copies = wholeNumber(number, 0, 2);
+    const copies = number === '-1' ? -1 : wholeNumber(number, 0, 2);
     if (copies === null || rest.length > 0) {
       skip();
       continue;
     }
     for (const id of ids.split('.')) {
       const card = wholeNumber(id, 1, 1e9) ?? 0;
-      if (!most.has(card) || cards.has(card) || copies > most.get(card)!) skip();
+      // Of a legendary card there is no copy fewer than one.
+      if (!most.has(card) || cards.has(card) || Math.abs(copies) > most.get(card)! || (copies < 0 && most.get(card) === 1)) skip();
       else cards.set(card, copies);
     }
   }

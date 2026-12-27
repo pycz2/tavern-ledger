@@ -1,11 +1,11 @@
 // Which pack to open next: what the engine says about each kind, put in order and in the words of the page.
 
 import { type Built, type BuildError, buildRequest, countedCopies, type Settings } from './buildRequest.ts';
-import { packsToBuy, packTypesOf, priceAt } from './data.ts';
-import type { Advice, EngineCard } from './engine.ts';
+import { currenciesOf, isCurrencyUsed, packsToBuy, packTypesOf, priceAt } from './data.ts';
+import type { Advice, EngineCard, EngineRequest } from './engine.ts';
 import { type Drawn, today } from './packRecord.ts';
 import type { EngineRunner } from './runner.ts';
-import type { Data, Quality } from './types.ts';
+import type { Data, PackType, Quality } from './types.ts';
 
 /** With so many trials the chances differ from the exact ones by about one percent. */
 const TRIALS = 2000;
@@ -39,6 +39,10 @@ export interface Offer {
   chance: number;
   copies: number;
   dust: number;
+  /** Whether such a pack can have a copy for the goal at all. */
+  hasCopies: boolean;
+  /** Its regular copies do not count for a golden goal, but golden ones are cheaper to make from them. */
+  hasUpgrades: boolean;
 }
 
 export interface GoalState {
@@ -54,8 +58,11 @@ export type Advised =
   | { kind: BuildError['kind'] }
   /** Nothing has to be opened any more. */
   | { kind: 'reached'; state: GoalState }
-  /** The best offer is the first one. */
-  | { kind: 'open'; state: GoalState; offers: Offer[] };
+  /**
+   * The best offer is the first one. `onlyDust` says that none of these packs has a missing card, but their dust brings
+   * the goal closer, if only after many packs.
+   */
+  | { kind: 'open'; state: GoalState; offers: Offer[]; onlyDust: boolean };
 
 export async function adviseOn(
   data: Data, runner: Pick<EngineRunner, 'advise'>, settings: Settings, scope: Scope, signal?: AbortSignal,
@@ -79,6 +86,7 @@ export async function adviseOn(
   return {
     kind: 'open',
     state,
+    onlyDust: settings.dust !== 'off' && builts.every(({ onlyDust }) => onlyDust),
     offers: offers.map((offer) => ({ ...offer, worth: best > 0 ? Math.max(offer.worth, 0) / best : 0 }))
       .sort((a, b) => Number(isFree(b)) - Number(isFree(a)) || b.worth - a.worth),
   };
@@ -98,17 +106,28 @@ export function bestOffers(offers: Offer[]): Offer[] {
   return offers.filter((offer) => isFree(offer) === isFree(best) && offer.worth >= NEARLY * best.worth);
 }
 
-/** The settings for each type of packs that the shop sells for the currency today. */
-function shopOf(data: Data, settings: Settings, currency: string): Settings[] {
+/** The currencies that the shop takes today, if the price of any pack is known. */
+export function currenciesOfShop(data: Data): string[] {
+  return currenciesOf(data).filter((currency) =>
+    isCurrencyUsed(data, currency, today(data).date) && packsWithPrice(data, currency).length > 0);
+}
+
+/** The types of packs that the shop sells for the currency today. */
+function packsWithPrice(data: Data, currency: string): PackType[] {
   const { date } = today(data);
-  return packTypesOf(data)
-    .filter((mainPack) => priceAt(data, { packType: mainPack }, currency, date)?.bundles && packsToBuy(data, mainPack, date).length > 0)
+  return packTypesOf(data).filter((type) =>
+    priceAt(data, { packType: type }, currency, date)?.bundles && packsToBuy(data, type, date).length > 0);
+}
+
+/** The settings for each of these types. */
+function shopOf(data: Data, settings: Settings, currency: string): Settings[] {
+  return packsWithPrice(data, currency)
     .map((mainPack) => ({ ...settings, mainPack, packClass: null, extraPacks: [], currencies: [currency] }));
 }
 
 /** `worth` is still in dust or copies, for a pack or for a unit of the currency. */
-function offersOf({ request, packIds }: Built, { trials, prospects }: Advice, isByPrice: boolean): Offer[] {
-  return prospects.flatMap(({ stops, helpful, copies, dust }, i) => {
+function offersOf({ request, packIds }: Built, { prospects }: Advice, isByPrice: boolean): Offer[] {
+  return prospects.flatMap(({ stops, tries, helpful, copies, dust }, i) => {
     const bundles = isByPrice ? request.prices[0].bundles[i] : null;
     const price = bundles && Math.min(...bundles.map(({ price, packs }) => price / packs));
     // For this currency the shop does not sell the pack, or nobody knows the price.
@@ -116,21 +135,41 @@ function offersOf({ request, packIds }: Built, { trials, prospects }: Advice, is
     const perPack = Math.max(...stops.map(({ gain, packs }) => (packs === 0 ? 0 : gain / packs)));
     return [{
       id: packIds[i], own: request.packs[i].gift, worth: perPack / (price || 1), price,
-      chance: helpful / trials, copies: copies / trials, dust: dust / trials,
+      chance: helpful / tries, copies: copies / tries, dust: dust / tries, ...usesOf(request, i),
     }];
   });
 }
 
+/** What the copies in a pack are good for. */
+function usesOf(request: EngineRequest, i: number): Pick<Offer, 'hasCopies' | 'hasUpgrades'> {
+  const { packs, cards, goal, rules } = request;
+  const { content } = packs[i];
+  const inPack = content.kind === 'fixed' ? content.cards : content.slots.flat();
+  const given = new Set<Quality>([content.kind === 'fixed' ? content.filler : 'normal', ...content.drops.map(({ quality }) => quality)]);
+  const hasCopies = inPack.some((card) => QUALITIES.some((quality, q) =>
+    given.has(quality) && cards[card].packQualities[q] && isNeeded(request, cards[card], quality)));
+  return { hasCopies, hasUpgrades: !hasCopies && goal.quality === 'golden' && rules.goldenUpgrade && given.has('normal') };
+}
+
+/** Whether one more such copy of a card counts for the goal. */
+function isNeeded({ goal, dust, rules }: EngineRequest, card: EngineCard, quality: Quality): boolean {
+  const count = (more: number) => {
+    const owned = card.owned.map((copies, q) => (QUALITIES[q] === quality ? copies + more : copies)) as EngineCard['owned'];
+    return Math.min(countedCopies({ ...card, owned }, goal.quality, dust, rules), card.wanted);
+  };
+  return count(1) > count(0);
+}
+
 /** For each card of a pack whether the goal still needs it, one card after another. */
-export function neededOf({ request: { cards, goal, dust, rules }, cardIds }: Built, drawn: Drawn[]): boolean[] {
-  const owned = new Map(cardIds.map((id, i) => [id, { ...cards[i], owned: cards[i].owned.slice() as EngineCard['owned'] }]));
+export function neededOf({ request, cardIds }: Built, drawn: Drawn[]): boolean[] {
+  const owned = new Map(cardIds.map((id, i) =>
+    [id, { ...request.cards[i], owned: request.cards[i].owned.slice() as EngineCard['owned'] }]));
   return drawn.map(({ id, quality }) => {
     const card = owned.get(id);
     if (!card) return false;
-    const count = () => Math.min(countedCopies(card, goal.quality, dust, rules), card.wanted);
-    const before = count();
+    const isGood = isNeeded(request, card, quality);
     card.owned[QUALITIES.indexOf(quality)] += 1;
-    return count() > before;
+    return isGood;
   });
 }
 

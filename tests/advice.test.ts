@@ -5,7 +5,9 @@ import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { defaultSettings } from '../src/app/state/link.ts';
-import { type Advised, adviseOn, bestOffers, missingCards, neededOf, type Offer, type Scope } from '../src/model/advice.ts';
+import {
+  type Advised, adviseOn, bestOffers, currenciesOfShop, missingCards, neededOf, type Offer, type Scope,
+} from '../src/model/advice.ts';
 import { cardsForGoals, type Collection, playset, type Settings } from '../src/model/buildRequest.ts';
 import { NO_COLLECTION, withCopies } from '../src/model/collection.ts';
 import { today, withPack } from '../src/model/packRecord.ts';
@@ -117,11 +119,49 @@ test('goal_can_be_reached_or_out_of_reach', async () => {
 
   const useless = await open(settings({ sets: ['ICECROWN'] }, { mainPack: 'standard', dust: 'off' }));
   assert.deepEqual(bestOffers(useless.offers), []);
+  assert.equal(useless.onlyDust, false);
+  // The first packs give no extra copies, but the whole way goes over dust.
+  const dusty = await open(settings({ sets: ['ICECROWN'] }, { mainPack: 'standard', dust: 'extras' }));
+  assert.deepEqual([bestOffers(dusty.offers), dusty.onlyDust], [[], true]);
   // The first packs of the shop that do not help say nothing about the others.
   assert.equal((await open(settings({ sets: ['ICECROWN'] }, { dust: 'off' }), { currency: 'gold' })).offers[0].id, 'icecrown');
   const kinds = async (goal: Partial<Settings['goal']>) =>
     (await adviseOn(data, engine, settings(goal), 'settings') as Advised).kind;
   assert.equal(await kinds({ sets: [] }), 'empty-goal');
+});
+
+test('whole_sets_can_be_all_that_is_left', async () => {
+  const { sets } = data;
+  const mini = new Set(cardsForGoals(data, 'any', now).filter(({ mini }) => mini).map(({ id }) => id));
+  const fromPacks = cardsForGoals(data, 'any', now).filter(({ set, id }) =>
+    sets.find((info) => info.id === set)!.kind !== 'adventure' && !mini.has(id));
+  const collection = withCopies(NO_COLLECTION, fromPacks, Infinity);
+  const reached = await adviseOn(data, engine, { ...usual, collection }, 'settings');
+  if (reached.kind !== 'reached') assert.fail(JSON.stringify(reached).slice(0, 300));
+  assert.ok(reached.state.built.fixed.length > 10);
+  assert.equal(reached.state.missingCopies, 0);
+});
+
+test('one_rare_card_has_a_small_chance', async () => {
+  const [legend] = cardsOf('SPACE').filter(({ rarity }) => rarity === 'legendary');
+  const { offers: [offer] } = await open(settings({ sets: [], cards: { [legend.id]: 1 } }));
+  assert.equal(offer.hasCopies, true);
+  assert.ok(offer.chance > 0.0005 && offer.chance < 0.01, `${offer.chance}`);
+  assert.ok(Math.abs(offer.copies - offer.chance) < 1e-9);
+});
+
+test('regular_copies_help_with_golden_ones', async () => {
+  const { offers: [golden] } = await open(settings({ sets: ['EMERALD_DREAM'], quality: 'golden' }, { mainPack: 'catch-up' }));
+  assert.ok(golden.worth > 0);
+  assert.deepEqual([golden.chance, golden.hasCopies, golden.hasUpgrades], [0, false, true]);
+  const { offers: [usualGoal] } = await open(settings({ sets: ['EMERALD_DREAM'] }, { mainPack: 'catch-up' }));
+  assert.deepEqual([usualGoal.hasCopies, usualGoal.hasUpgrades], [true, false]);
+});
+
+test('currencies_have_a_price', () => {
+  const currencies = currenciesOfShop(data);
+  assert.ok(currencies.includes('gold') && currencies.includes('USD'));
+  assert.ok(!currencies.includes('GBP'));
 });
 
 test('needed_cards_of_a_pack', async () => {

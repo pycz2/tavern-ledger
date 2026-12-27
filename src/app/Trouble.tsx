@@ -13,6 +13,7 @@ import { useCardNames } from './cardNames.ts';
 import { Note } from './Note.tsx';
 import { packName } from './packName.ts';
 import { SettingsButton } from './SettingsButton.tsx';
+import { hasWanted, isOnlyCards } from './state/goal.ts';
 import { calculatedSettings, settings as presentSettings } from './state/settings.ts';
 import { Button } from './ui/Button.tsx';
 import { Disclosure } from './ui/Disclosure.tsx';
@@ -52,7 +53,8 @@ export function EmptyGoal({ data }: { data: Data }) {
   );
 }
 
-function reasonOf(filter: Filter, { sets, classes, rarities, quality }: Settings['goal']): string | null {
+function reasonOf(filter: Filter, goal: Settings['goal']): string | null {
+  const { sets, classes, rarities, quality } = goal;
   const { filters } = t.value.trouble;
   const list = (codes: string | string[], names: (code: string) => string, { reason, none }: typeof filters.sets) => {
     // One word for many of them, for example `standard`.
@@ -62,7 +64,7 @@ function reasonOf(filter: Filter, { sets, classes, rarities, quality }: Settings
   const { sets: setNames, classes: classNames } = gameNames.value;
   switch (filter) {
     case 'cards': return filters.cards.reason;
-    case 'sets': return list(sets, (code) => setNames[code].name, filters.sets);
+    case 'sets': return isOnlyCards(goal) && hasWanted(goal) ? t.value.goalCards.noneThere : list(sets, (code) => setNames[code].name, filters.sets);
     case 'classes': return list(classes, (code) => classNames[code], filters.classes);
     case 'rarities': return rarities.length === 0 ? filters.rarities.none : filters.rarities.reason;
     case 'quality': return filters.quality[quality === 'golden' ? 'golden' : 'signature'];

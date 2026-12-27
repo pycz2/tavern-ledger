@@ -200,7 +200,7 @@ for (const width of [390, 1440]) {
     for (const open of [openCalculator, openForms, openCollection, openGallery]) {
       await open(page);
       await page.evaluate(() => document.fonts.ready);
-      expect(await page.locator('.page-ruled').count()).toBeGreaterThan(1);
+      expect(await page.locator('.page-body').count()).toBeGreaterThan(1);
       expect(await page.evaluate(textsOffTheLines)).toEqual([]);
     }
   });

@@ -124,6 +124,19 @@ test('advice_follows_the_settings', async () => {
   assert.equal(advice.value?.advised?.kind, 'reached');
   assert.equal(advice.value?.settings, settings.value);
 
+  // The large numbers are older than the last answer, and the page keeps the new one after the window has closed.
+  isHelperOpen.value = false;
+  await settle();
+  assert.equal(asked.length, 1);
+  assert.equal(advice.value?.settings, settings.value);
+  update({ percentage: 1 } as object);
+  isHelperOpen.value = true;
+  isHelperOpen.value = false;
+  await settle();
+  assert.equal(asked.length, 2);
+  asked.pop();
+  isHelperOpen.value = true;
+
   // Two quick changes ask once, and a new change ends the question before.
   update({ dust: 'extras' });
   update({ dust: 'outside-goal' });

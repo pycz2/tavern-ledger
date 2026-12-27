@@ -54,9 +54,10 @@ export function joinAdvice(answers: string[]): Advice {
     ...sum,
     trials: sum.trials + part.trials,
     prospects: sum.prospects.map((prospect, kind) => {
-      const { stops, helpful, copies, dust } = part.prospects[kind];
+      const { stops, tries, helpful, copies, dust } = part.prospects[kind];
       return {
         stops: prospect.stops.map(({ gain, packs }, i) => ({ gain: gain + stops[i].gain, packs: packs + stops[i].packs })),
+        tries: prospect.tries + tries,
         helpful: prospect.helpful + helpful,
         copies: prospect.copies + copies,
         dust: prospect.dust + dust,

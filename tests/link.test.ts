@@ -86,11 +86,11 @@ test('defaults_give_an_empty_link', () => {
 test('link_has_the_documented_form', () => {
   const settings: Settings = {
     version: '2017-08-10',
-    goal: { sets: ['UNGORO', 'ICECROWN'], rarities: ['common', 'epic'], classes: ['MAGE'], quality: 'golden', percent: 80, cards: { 138: 0, 1014: 2, 140: 2, 559: 1 } },
+    goal: { sets: ['UNGORO', 'ICECROWN'], rarities: ['common', 'epic'], classes: ['MAGE'], quality: 'golden', percent: 80, cards: { 138: 0, 1014: 2, 140: 2, 559: 1, 61: -1 } },
     mainPack: 'class', packClass: 'MAGE', extraPacks: [{ id: 'be', count: 10 }, { id: 'wild', count: 5 }],
     dust: 'off', buyAdventures: false, buyMiniSets: false, countCore: true, collection: null, currencies: ['gold', 'USD'],
   };
-  const link = '#v=2017-08-10&sets=UNGORO,ICECROWN&cards=2:140.1014,1:559,0:138&rar=common,epic&cls=MAGE&q=golden&p=80&packs=class:MAGE'
+  const link = '#v=2017-08-10&sets=UNGORO,ICECROWN&cards=2:140.1014,1:559,-1:61,0:138&rar=common,epic&cls=MAGE&q=golden&p=80&packs=class:MAGE'
     + '&extra=be:10,wild:5&dust=off&adv=0&mini=0&core=1&cur=gold,USD&c=95';
   assert.equal(toLink(data, settings, 95), link);
   assert.deepEqual(fromLink(data, link), { settings, confidence: 95, ignored: [] });
@@ -163,6 +163,8 @@ test('link_keeps_what_it_can_read', () => {
     ['#sets=none', { sets: [], ignored: [] }],
     ['#cards=none', { ignored: [] }],
     ['#cards=2:140', { cards: { 140: 2 }, ignored: [] }],
+    ['#cards=-1:140.559', { cards: { 140: -1 }, ignored: ['cards'] }],
+    ['#cards=-2:140', { ignored: ['cards'] }],
     // One legendary card is all that a deck holds, nobody knows the last number, and a card has only one place.
     ['#cards=2:559.140,1:140.7777777', { cards: { 140: 2 }, ignored: ['cards'] }],
     ['#cards=3:140', { ignored: ['cards'] }],
