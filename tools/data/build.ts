@@ -1,15 +1,16 @@
-// Builds `data/cards.json`, `data/core.json`, `data/signature.json` and `data/builds.json` from the card
-// data of all builds and from the wiki. Run it with `npm run data`. People write the other files.
+// Builds `data/cards.json`, `data/core.json`, `data/signature.json`, `data/builds.json` and `data/names/`
+// from the card data of all builds and from the wiki. Run it with `npm run data`. People write the other files.
 
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { cardSpans, factsKey, readHistory } from './cards.ts';
 import { coreSpans } from './core.ts';
 import { EXTRA_BUILDS } from './corrections.ts';
-import { fetchBuilds, fetchGifts, fetchNoPack, fetchPatches, fetchSignatures, type Patch } from './fetch.ts';
+import { fetchBuilds, fetchGifts, fetchNoPack, fetchPatches, fetchSignatures, fetchStrings, type Patch } from './fetch.ts';
 import { loadWritten } from './load.ts';
+import { cardNames, gameNames } from './names.ts';
 import { signatureCards } from './signature.ts';
 import { correctedChanges } from './timeline.ts';
 import { mismatchedVersions, unexplainedChanges, validate } from './validate.ts';
@@ -42,10 +43,26 @@ if (problems.length > 0) {
   console.error(`${problems.join('\n')}\n\nNothing is written. Add the missing versions or sets, or a correction.`);
   process.exit(1);
 }
+// All names are here before the first file is written.
+const cardIds = [...new Set(cards.map(({ id }) => id))];
+const classes = [...new Set(cards.flatMap((card) => card.classes))].sort();
+const names = await Promise.all([['en', 'enUS'], ['ru', 'ruRU']].map(async ([language, locale]) => ({
+  language,
+  game: gameNames(await fetchStrings(locale), sets.map(({ id }) => id), classes),
+  cards: await cardNames(locale, cardIds, live.map(({ build }) => build), raw),
+})));
+
 write('builds.json', builds);
 write('cards.json', cards);
 write('core.json', core);
 write('signature.json', signature);
+mkdirSync(join(dir, 'names'), { recursive: true });
+for (const { language, game, cards } of names) {
+  writeFileSync(join(dir, `names/${language}.json`), `${JSON.stringify(game, null, 2)}\n`);
+  // Number keys come in ascending order.
+  const lines = Object.entries(cards).map(([id, name]) => `${JSON.stringify(id)}:${JSON.stringify(name)}`);
+  writeFileSync(join(dir, `names/cards-${language}.json`), `{\n${lines.join(',\n')}\n}\n`);
+}
 console.log(`${versions.length} versions, ${sets.length} sets, ${cards.length} card spans, ${core.length} Core spans ` +
   `and ${signature.length} signature cards from ${builds.length} builds`);
 console.log(`${withoutOriginal.length} Core cards have no original in cards.json: ${withoutOriginal.join(', ')}`);

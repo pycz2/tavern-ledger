@@ -1,0 +1,210 @@
+{
+  "sets": {
+    "EXPERT1": {
+      "name": "Classic",
+      "short": "Classic"
+    },
+    "REWARD": {
+      "name": "Rewards",
+      "short": "Rewards"
+    },
+    "PROMO": {
+      "name": "Promo",
+      "short": "Promo"
+    },
+    "NAXX": {
+      "name": "Naxxramas",
+      "short": "Naxxramas"
+    },
+    "GVG": {
+      "name": "Goblins vs Gnomes",
+      "short": "Goblins vs Gnomes"
+    },
+    "BRM": {
+      "name": "Blackrock Mountain",
+      "short": "Blackrock Mountain"
+    },
+    "TGT": {
+      "name": "The Grand Tournament",
+      "short": "Grand Tournament"
+    },
+    "LOE": {
+      "name": "The League of Explorers",
+      "short": "League of Explorers"
+    },
+    "OG": {
+      "name": "Whispers of the Old Gods",
+      "short": "Old Gods"
+    },
+    "KARA": {
+      "name": "One Night in Karazhan",
+      "short": "Karazhan"
+    },
+    "GANGS": {
+      "name": "Mean Streets of Gadgetzan",
+      "short": "Gadgetzan"
+    },
+    "UNGORO": {
+      "name": "Journey to Un'Goro",
+      "short": "Un'Goro"
+    },
+    "HOF": {
+      "name": "Hall of Fame",
+      "short": "Hall of Fame"
+    },
+    "ICECROWN": {
+      "name": "Knights of the Frozen Throne",
+      "short": "Frozen Throne"
+    },
+    "LOOTAPALOOZA": {
+      "name": "Kobolds & Catacombs",
+      "short": "Kobolds"
+    },
+    "GILNEAS": {
+      "name": "The Witchwood",
+      "short": "Witchwood"
+    },
+    "BOOMSDAY": {
+      "name": "The Boomsday Project",
+      "short": "Boomsday"
+    },
+    "TROLL": {
+      "name": "Rastakhan's Rumble",
+      "short": "Rumble"
+    },
+    "DALARAN": {
+      "name": "Rise of Shadows",
+      "short": "Rise of Shadows"
+    },
+    "ULDUM": {
+      "name": "Saviors of Uldum",
+      "short": "Uldum"
+    },
+    "DRAGONS": {
+      "name": "Descent of Dragons",
+      "short": "Dragons"
+    },
+    "YEAR_OF_THE_DRAGON": {
+      "name": "Galakrond's Awakening",
+      "short": "Galakrond's Awakening"
+    },
+    "BLACK_TEMPLE": {
+      "name": "Ashes of Outland",
+      "short": "Outland"
+    },
+    "DEMON_HUNTER_INITIATE": {
+      "name": "Demon Hunter Initiate",
+      "short": "Initiate"
+    },
+    "SCHOLOMANCE": {
+      "name": "Scholomance Academy",
+      "short": "Scholomance"
+    },
+    "DARKMOON_FAIRE": {
+      "name": "Madness at the Darkmoon Faire",
+      "short": "Darkmoon"
+    },
+    "LEGACY": {
+      "name": "Legacy",
+      "short": "Legacy"
+    },
+    "THE_BARRENS": {
+      "name": "Forged in the Barrens",
+      "short": "Barrens"
+    },
+    "STORMWIND": {
+      "name": "United in Stormwind",
+      "short": "Stormwind"
+    },
+    "ALTERAC_VALLEY": {
+      "name": "Fractured in Alterac Valley",
+      "short": "Alterac Valley"
+    },
+    "THE_SUNKEN_CITY": {
+      "name": "Voyage to the Sunken City",
+      "short": "Sunken City"
+    },
+    "REVENDRETH": {
+      "name": "Murder at Castle Nathria",
+      "short": "Castle Nathria"
+    },
+    "RETURN_OF_THE_LICH_KING": {
+      "name": "March of the Lich King",
+      "short": "Lich King"
+    },
+    "PATH_OF_ARTHAS": {
+      "name": "Path of Arthas",
+      "short": "Path of Arthas"
+    },
+    "BATTLE_OF_THE_BANDS": {
+      "name": "Festival of Legends",
+      "short": "Festival"
+    },
+    "TITANS": {
+      "name": "TITANS",
+      "short": "Titans"
+    },
+    "WONDERS": {
+      "name": "Caverns of Time",
+      "short": "Caverns"
+    },
+    "WILD_WEST": {
+      "name": "Showdown in the Badlands",
+      "short": "Badlands"
+    },
+    "EVENT": {
+      "name": "Event",
+      "short": "Event"
+    },
+    "WHIZBANGS_WORKSHOP": {
+      "name": "Whizbang's Workshop",
+      "short": "Whizbang's Workshop"
+    },
+    "ISLAND_VACATION": {
+      "name": "Perils in Paradise",
+      "short": "Paradise"
+    },
+    "SPACE": {
+      "name": "The Great Dark Beyond",
+      "short": "Dark Beyond"
+    },
+    "EMERALD_DREAM": {
+      "name": "Into the Emerald Dream",
+      "short": "Emerald Dream"
+    },
+    "THE_LOST_CITY": {
+      "name": "The Lost City of Un'Goro",
+      "short": "Lost City"
+    },
+    "TIME_TRAVEL": {
+      "name": "Across the Timeways",
+      "short": "Timeways"
+    },
+    "CATACLYSM": {
+      "name": "CATACLYSM",
+      "short": "Cataclysm"
+    },
+    "ESCAPEFROM_VIOLET_HOLD": {
+      "name": "Escape from Violet Hold",
+      "short": "Violet Hold"
+    },
+    "BE": {
+      "name": "Reign of the Black Empire",
+      "short": "Black Empire"
+    }
+  },
+  "classes": {
+    "DEATHKNIGHT": "Death Knight",
+    "DEMONHUNTER": "Demon Hunter",
+    "DRUID": "Druid",
+    "HUNTER": "Hunter",
+    "MAGE": "Mage",
+    "NEUTRAL": "Neutral",
+    "PALADIN": "Paladin",
+    "PRIEST": "Priest",
+    "ROGUE": "Rogue",
+    "SHAMAN": "Shaman",
+    "WARLOCK": "Warlock",
+    "WARRIOR": "Warrior"
+  }
+}

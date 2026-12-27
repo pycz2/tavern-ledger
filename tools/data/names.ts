@@ -1,0 +1,112 @@
+// Takes the names of sets, classes and cards from the files of the game, for `data/names/`.
+
+import type { CardNames, GameNames } from '../../src/model/names.ts';
+import { fetchCardNames, type RawCard } from './fetch.ts';
+
+/** The strings of the game use their own codes for the sets. These are the codes of our `SetInfo.id`. */
+const SET_CODES: Record<string, string> = {
+  ALTERAC_VALLEY: 'AV',
+  BATTLE_OF_THE_BANDS: 'ETC',
+  BE: 'BE',
+  BLACK_TEMPLE: 'BT',
+  BOOMSDAY: 'BOOMSDAY',
+  BRM: 'BRM',
+  CATACLYSM: 'CATA',
+  DALARAN: 'DALARAN',
+  DARKMOON_FAIRE: 'DMF',
+  DEMON_HUNTER_INITIATE: 'DHI',
+  DRAGONS: 'DRG',
+  EMERALD_DREAM: 'EDR',
+  ESCAPEFROM_VIOLET_HOLD: 'JAIL',
+  EVENT: 'EVE',
+  EXPERT1: 'EXPERT1',
+  GANGS: 'GANGS',
+  GILNEAS: 'GILNEAS',
+  GVG: 'GVG',
+  HOF: 'HOF',
+  ICECROWN: 'ICECROWN',
+  ISLAND_VACATION: 'VAC',
+  KARA: 'KARA',
+  LEGACY: 'LEGACY',
+  LOE: 'LOE',
+  LOOTAPALOOZA: 'LOOTAPALOOZA',
+  NAXX: 'NAXX',
+  OG: 'OG',
+  PATH_OF_ARTHAS: 'PA',
+  PROMO: 'PROMO',
+  RETURN_OF_THE_LICH_KING: 'RLK',
+  REVENDRETH: 'REV',
+  SCHOLOMANCE: 'SCH',
+  SPACE: 'GDB',
+  STORMWIND: 'SW',
+  TGT: 'TGT',
+  THE_BARRENS: 'BAR',
+  THE_LOST_CITY: 'TLC',
+  THE_SUNKEN_CITY: 'TSC',
+  TIME_TRAVEL: 'TIME',
+  TITANS: 'TTN',
+  TROLL: 'TROLL',
+  ULDUM: 'ULDUM',
+  UNGORO: 'UNGORO',
+  WHIZBANGS_WORKSHOP: 'TOY',
+  WILD_WEST: 'WST',
+  WONDERS: 'WON',
+  YEAR_OF_THE_DRAGON: 'YOD',
+};
+
+/** Sets that have no name of their own in the game, with the string that says the same. */
+const OTHER_KEYS: Record<string, string> = {
+  REWARD: 'GLOBAL_PROGRESSION_RANKED_REWARDS_TOOLTIP_TITLE',
+};
+
+/** Some strings have tags, the mark [x] or line breaks, which the game writes as `\n` too. */
+export function cleanName(text: string): string {
+  return text.replace(/<[^>]*>|\[x\]/g, '').replace(/\\n/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/** Throws if the game has no name for a set or a class, for example for a new set without a code. */
+export function gameNames(strings: Record<string, string>, sets: string[], classes: string[]): GameNames {
+  const find = (key: string) => cleanName(strings[key] ?? '');
+  const required = (key: string, id: string) => {
+    const name = find(key);
+    if (!name) throw new Error(`The game has no name for ${id}, looked for ${key}`);
+    return name;
+  };
+  return {
+    sets: Object.fromEntries(sets.map((id) => {
+      const key = OTHER_KEYS[id] ?? `GLOBAL_CARD_SET_${SET_CODES[id]}`;
+      const name = required(key, id);
+      return [id, { name, short: find(`${key}_SHORT`) || name }];
+    })),
+    classes: Object.fromEntries(classes.map((id) => [id, required(`GLOBAL_CLASS_${id}`, id)])),
+  };
+}
+
+/**
+ * Names of the cards `ids` from the latest build. A card that is not there gets its name from the
+ * last build that had it. `history` has the cards of each build of `builds`, the oldest first.
+ */
+export async function cardNames(
+  locale: string,
+  ids: number[],
+  builds: number[],
+  history: RawCard[][],
+  load = fetchCardNames,
+): Promise<CardNames> {
+  const names: CardNames = {};
+  const missing = new Set(ids);
+  const take = (found: Map<number, string>) => {
+    for (const id of missing) {
+      const name = cleanName(found.get(id) ?? '');
+      if (!name) continue;
+      names[id] = name;
+      missing.delete(id);
+    }
+  };
+  take(await load(locale));
+  for (let index = history.length - 1; index >= 0 && missing.size > 0; index--) {
+    if (history[index].some(({ id }) => id !== null && missing.has(id))) take(await load(locale, builds[index]));
+  }
+  if (missing.size > 0) throw new Error(`No ${locale} name for the cards ${[...missing].join(', ')}`);
+  return names;
+}

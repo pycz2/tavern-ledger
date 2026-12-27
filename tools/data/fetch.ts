@@ -143,6 +143,20 @@ function fetchBuild(build: number): Promise<RawCard[]> {
   });
 }
 
+/** The texts of the game in one language, by their keys. */
+export function fetchStrings(locale: string): Promise<Record<string, string>> {
+  return cached(`strings/${locale}.json.gz`, () => download(`${CARDS}/strings/${locale}/GLOBAL.json`));
+}
+
+/** Names of the collectible cards of a build in one language, by dbfId. */
+export async function fetchCardNames(locale: string, build: number | 'latest' = 'latest'): Promise<Map<number, string>> {
+  const names = await cached(`names/${build}-${locale}.json.gz`, async () => {
+    const cards = await download(`${CARDS}/${build}/${locale}/cards.collectible.json`);
+    return cards.map((card: any): [number, string] => [card.dbfId, card.name]);
+  });
+  return new Map(names);
+}
+
 /** Rows of the wiki tables. The wiki limits the number of requests, so they go one by one. */
 async function wikiTable(select: Record<string, string>): Promise<Record<string, string>[]> {
   const rows: Record<string, string>[] = [];

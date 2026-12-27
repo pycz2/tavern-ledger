@@ -1,0 +1,97 @@
+// The names that the game itself uses, in `data/names/`. Needs no network and no `.cache/`.
+
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import type { CardNames, GameNames } from '../src/model/names.ts';
+import type { RawCard } from '../tools/data/fetch.ts';
+import { loadData } from '../tools/data/load.ts';
+import { cardNames, cleanName, gameNames } from '../tools/data/names.ts';
+
+const dir = fileURLToPath(new URL('../data/', import.meta.url));
+const data = loadData(dir);
+const LANGUAGES = ['en', 'ru'] as const;
+
+function read<T>(name: string): T {
+  return JSON.parse(readFileSync(`${dir}names/${name}.json`, 'utf8'));
+}
+
+test('every_set_has_a_name', () => {
+  for (const language of LANGUAGES) {
+    const { sets } = read<GameNames>(language);
+    for (const { id } of data.sets) {
+      assert.ok(sets[id]?.name.trim(), `${language} ${id} name`);
+      assert.ok(sets[id]?.short.trim(), `${language} ${id} short`);
+    }
+  }
+});
+
+test('every_class_has_a_name', () => {
+  for (const language of LANGUAGES) {
+    const { classes } = read<GameNames>(language);
+    for (const id of new Set(data.cards.flatMap((card) => card.classes))) {
+      assert.ok(classes[id]?.trim(), `${language} ${id}`);
+    }
+  }
+});
+
+test('known_names', () => {
+  const [en, ru] = [read<GameNames>('en'), read<GameNames>('ru')];
+  assert.equal(en.sets.ICECROWN.name, 'Knights of the Frozen Throne');
+  assert.equal(ru.sets.ICECROWN.name, 'Рыцари Ледяного Трона');
+  assert.equal(en.sets.BE.name, 'Reign of the Black Empire');
+  assert.equal(ru.sets.BE.name, 'Власть Темной Империи');
+  assert.equal(en.classes.MAGE, 'Mage');
+  assert.equal(ru.classes.MAGE, 'Маг');
+});
+
+test('every_card_has_a_name', () => {
+  for (const language of LANGUAGES) {
+    const names = read<CardNames>(`cards-${language}`);
+    const missing = data.cards.filter((card) => !names[card.id]?.trim()).map((card) => card.id);
+    assert.deepEqual(missing, [], language);
+    assert.equal(Object.keys(names).length, new Set(data.cards.map((card) => card.id)).size, language);
+  }
+});
+
+test('names_have_no_markup', () => {
+  for (const language of LANGUAGES) {
+    const { sets, classes } = read<GameNames>(language);
+    const all = [
+      ...Object.values(sets).flatMap(({ name, short }) => [name, short]),
+      ...Object.values(classes),
+      ...Object.values(read<CardNames>(`cards-${language}`)),
+    ];
+    for (const name of all) assert.doesNotMatch(name, /<|\n|\\n|\[x\]| {2}/, `${language}: ${JSON.stringify(name)}`);
+  }
+});
+
+test('markup_is_removed', () => {
+  assert.equal(cleanName('[x]<b>Frozen</b> \nThrone\\nAgain '), 'Frozen Throne Again');
+});
+
+test('a_set_without_a_short_name_uses_the_full_one', () => {
+  const strings = { GLOBAL_CARD_SET_GVG: 'Goblins vs Gnomes', GLOBAL_CLASS_MAGE: 'Mage' };
+  assert.deepEqual(gameNames(strings, ['GVG'], ['MAGE']), {
+    sets: { GVG: { name: 'Goblins vs Gnomes', short: 'Goblins vs Gnomes' } },
+    classes: { MAGE: 'Mage' },
+  });
+  assert.throws(() => gameNames(strings, ['NEW_SET'], []), /NEW_SET/);
+  assert.throws(() => gameNames(strings, [], ['MONK']), /MONK/);
+});
+
+test('a_card_that_left_gets_its_name_from_its_last_build', async () => {
+  const raw = (id: number): RawCard => ({ id, code: `X_${id}`, name: '', classes: ['MAGE'], mini: false });
+  const history = [[raw(1), raw(2), raw(3)], [raw(1), raw(2)], [raw(1)]];
+  const asked: (number | 'latest')[] = [];
+  const load = async (_locale: string, build: number | 'latest' = 'latest') => {
+    asked.push(build);
+    const ids = build === 'latest' ? [1] : history[[100, 200, 300].indexOf(build)].map((card) => card.id!);
+    return new Map(ids.map((id) => [id, `${id} at ${build}`]));
+  };
+  assert.deepEqual(await cardNames('ruRU', [3, 1, 2, 1], [100, 200, 300], history, load),
+    { 1: '1 at latest', 2: '2 at 200', 3: '3 at 100' });
+  assert.deepEqual(asked, ['latest', 200, 100]);
+});
