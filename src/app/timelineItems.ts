@@ -33,7 +33,7 @@ function itemOf(data: Data, { id, date, reasons, sets }: Version, names: GameNam
   const news = [
     // A set with its own packs is more than the few cards that came beside it.
     ...released.filter(({ kind }) => kind === 'pack').map(({ id }) => short(id)),
-    ...released.filter(({ kind }) => kind !== 'pack').map(({ id }) => short(id)),
+    ...released.filter(({ kind }) => kind !== 'pack').map(({ id }) => names.sets[id].name),
     ...miniSets.map(({ id }) => t.miniSet(short(id))),
     ...(reasons.includes('rotation') ? [t.rotation] : []),
     ...(reasons.includes('rules') ? [t.newRules] : []),

@@ -40,6 +40,7 @@ test('titles', () => {
   assert.deepEqual(told('2021-03-30'),
     ['Степи', 'Старые карты, ротация, изменения: Классический набор, Ведьмин лес, Зал славы', true]);
   assert.deepEqual(told('2014-07-22'), ['Наксрамас', '', true]);
+  assert.deepEqual(told('2020-04-07'), ['Запределье', 'Иллидари-посвященный, ротация', true]);
   // Only old sets have got other cards.
   assert.deepEqual(told('2018-11-05'), ['Изменения: Классический набор', '', false]);
   assert.equal(itemOf(english, '2023-09-19').title, 'Mini-set: Titans');

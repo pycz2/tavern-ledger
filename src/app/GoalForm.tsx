@@ -1,0 +1,93 @@
+// What the player wants to collect.
+
+import { useRef } from 'preact/hooks';
+
+import { formatDate, gameNames, t } from '../i18n/index.ts';
+import type { Availability } from '../model/availability.ts';
+import { classesOf, RARITIES } from '../model/data.ts';
+import type { Data } from '../model/types.ts';
+import { SetChoice } from './SetChoice.tsx';
+import { locale } from './state/preferences.ts';
+import { settings, updateGoal } from './state/settings.ts';
+import { ChipGroup } from './ui/ChipGroup.tsx';
+import { Icon } from './ui/Icon.tsx';
+import { Radio } from './ui/Radio.tsx';
+import { Slider } from './ui/Slider.tsx';
+
+export function GoalForm({ data, available }: { data: Data; available: Availability }) {
+  const { goal } = settings.value;
+  const texts = t.value;
+  return (
+    <div class="goal-form">
+      <Sets data={data} available={available} />
+      <ChipGroup
+        label={texts.rarities} selected={goal.rarities}
+        options={RARITIES.map((value) => ({ value, label: texts.rarityNames[value], mark: <Icon name={value} /> }))}
+        onChange={(rarities) => rarities.length > 0 && updateGoal({ rarities })}
+      />
+      <Classes data={data} available={available} />
+      <Radio
+        label={texts.copies} value={goal.quality}
+        options={(['any', 'golden', 'signature'] as const).map((value) => ({
+          value,
+          label: texts.qualities[value],
+          hint: texts.qualityHints[value],
+          disabled: value === 'signature' && !available.hasSignatures
+            ? texts.signaturesSince(formatDate(data.signature.map(({ from }) => from).sort()[0]))
+            : undefined,
+        }))}
+        onChange={(quality) => updateGoal({ quality })}
+      />
+      <Slider
+        label={texts.share} min={1} max={100} value={goal.percent} valueText={texts.shareText(goal.percent)}
+        onChange={(percent) => updateGoal({ percent })}
+      />
+    </div>
+  );
+}
+
+/** Most players want all sets, so the long list opens only for the others. */
+function Sets({ data, available }: { data: Data; available: Availability }) {
+  const { sets } = settings.value.goal;
+  const texts = t.value;
+  // The single sets come back after a look at "All" or "Standard".
+  const last = useRef<string[]>([]);
+  if (typeof sets !== 'string') last.current = sets;
+
+  const choose = (choice: 'all' | 'standard' | 'chosen') => {
+    if (choice !== 'chosen') return updateGoal({ sets: choice });
+    const isThere = available.sets.some(({ id }) => last.current.includes(id));
+    updateGoal({ sets: isThere ? last.current : [available.sets.findLast(({ kind }) => kind === 'pack')!.id] });
+  };
+  return (
+    <>
+      <Radio
+        label={texts.sets} value={typeof sets === 'string' ? sets : 'chosen'}
+        options={(['all', 'standard', 'chosen'] as const).map((value) => ({ value, label: texts.setChoices[value] }))}
+        onChange={choose}
+      />
+      {typeof sets !== 'string' && (
+        <SetChoice data={data} available={available.sets} chosen={sets} onChange={(sets) => updateGoal({ sets })} />
+      )}
+    </>
+  );
+}
+
+function Classes({ data, available }: { data: Data; available: Availability }) {
+  const { classes } = settings.value.goal;
+  const names = gameNames.value.classes;
+  const chosen = classes === 'all' ? available.classes : classes;
+  const isThere = (name: string) => available.classes.includes(name);
+  // By the alphabet of the language, and the cards of no class at the end.
+  const shown = classesOf(data).filter((name) => isThere(name) || chosen.includes(name)).sort((a, b) =>
+    Number(a === 'NEUTRAL') - Number(b === 'NEUTRAL') || names[a].localeCompare(names[b], locale.value));
+  return (
+    <ChipGroup
+      label={t.value.classes} all={t.value.allClasses} selected={chosen}
+      options={shown.map((value) => ({ value, label: names[value], disabled: isThere(value) ? undefined : t.value.notYet }))}
+      onChange={(next) => {
+        if (next.some(isThere)) updateGoal({ classes: available.classes.every((name) => next.includes(name)) ? 'all' : next });
+      }}
+    />
+  );
+}

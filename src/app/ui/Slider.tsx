@@ -18,7 +18,8 @@ export function Slider({ label, min, max, step = 1, value, valueText, onChange, 
     <div class={classes('field', name)} {...rest}>
       <div class="slider-head">
         <label for={id} class="field-label">{label}</label>
-        <output for={id}>{valueText}</output>
+        {/* A screen reader gets it from the slider itself. An `output` would say it twice. */}
+        <span class="slider-value" aria-hidden="true">{valueText}</span>
       </div>
       <div class="slider-row">
         <input

@@ -19,6 +19,15 @@ async function openCalculator(page: Page, hash = frozenThrone) {
   await expect(page.getByRole('status')).toHaveText(/The answer is ready\.|Ответ готов\./);
 }
 
+/** The forms with everything open, and with choices that this version does not have. */
+async function openForms(page: Page) {
+  const choices = 'sets=EXPERT1,ULDUM,STORMWIND&cls=DEATHKNIGHT,MAGE&packs=class:DRUID&extra=dalaran:10,golden-be:5';
+  // Another hash alone does not load the page again.
+  await page.goto('about:blank');
+  await openCalculator(page, `#v=2020-04-07&${choices}`);
+  await expect(page.getByRole('button', { name: /^(Add packs|Добавить паки)$/ })).toBeVisible();
+}
+
 async function openGallery(page: Page) {
   await page.goto(GALLERY);
   await expect(page.locator('.gallery')).toBeVisible();
@@ -27,7 +36,7 @@ async function openGallery(page: Page) {
 for (const colorScheme of SCHEMES) {
   test(`both_themes_pass_axe, ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
-    for (const open of [openCalculator, openGallery]) {
+    for (const open of [openCalculator, openForms, openGallery]) {
       await open(page);
       const { violations } = await new AxeBuilder({ page }).analyze();
       expect(violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html)])).toEqual([]);
@@ -141,7 +150,7 @@ test('keyboard_works', async ({ page, browserName }) => {
 for (const width of [320, 768, 1440]) {
   test(`no_sideways_scroll, ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
-    for (const open of [openCalculator, openGallery]) {
+    for (const open of [openCalculator, openForms, openGallery]) {
       await open(page);
       for (const language of ['ru', 'en']) {
         await page.getByLabel(/^(Language|Язык)$/).selectOption(language);
@@ -153,7 +162,7 @@ for (const width of [320, 768, 1440]) {
 
 test('large_letters_fit', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
-  for (const open of [openCalculator, openGallery]) {
+  for (const open of [openCalculator, openForms, openGallery]) {
     await open(page);
     await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
     await page.getByLabel(/^(Language|Язык)$/).selectOption('ru');
@@ -207,7 +216,7 @@ function textsOffTheLines() {
 for (const width of [390, 1440]) {
   test(`text_stands_on_the_lines, ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    for (const open of [openCalculator, openGallery]) {
+    for (const open of [openCalculator, openForms, openGallery]) {
       await open(page);
       await page.evaluate(() => document.fonts.ready);
       expect(await page.locator('.page-ruled').count()).toBeGreaterThan(1);
@@ -218,7 +227,7 @@ for (const width of [390, 1440]) {
 
 test('targets_are_large_enough', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
-  for (const open of [openCalculator, openGallery]) {
+  for (const open of [openCalculator, openForms, openGallery]) {
     await open(page);
     const small = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('input, select, button, summary, a')]
       .filter((el) => el.checkVisibility() && !el.matches('.skip-link'))

@@ -1,26 +1,39 @@
 // What stands on the pages: the choice of the player on the left, the answer on the right.
 
 import type { ComponentChildren } from 'preact';
-import { useId } from 'preact/hooks';
+import { useId, useMemo } from 'preact/hooks';
 
 import { formatNumber, t } from '../i18n/index.ts';
+import { availabilityAt } from '../model/availability.ts';
 import { summarize } from '../model/summary.ts';
 import type { Data } from '../model/types.ts';
 import type { SideState } from './calc/calculation.ts';
+import { DustForm } from './DustForm.tsx';
 import { Frame } from './Frame.tsx';
+import { GoalForm } from './GoalForm.tsx';
+import { PacksForm } from './PacksForm.tsx';
 import { calculation, confidence, hasLinkFlaws, retry, settings, stale } from './state/settings.ts';
 import { Timeline } from './Timeline.tsx';
 import { Button } from './ui/Button.tsx';
 import { Icon } from './ui/Icon.tsx';
 
 export function App({ data }: { data: Data }) {
+  const { version } = settings.value;
+  const available = useMemo(() => availabilityAt(data, version), [data, version]);
   return (
     <Frame
       timeline={<Timeline data={data} />}
-      goal={hasLinkFlaws.value && <Note>{t.value.linkFlaws}</Note>}
+      goal={(
+        <>
+          {hasLinkFlaws.value && <Note>{t.value.linkFlaws}</Note>}
+          <GoalForm data={data} available={available} />
+          <PacksForm data={data} available={available} />
+          <DustForm available={available} />
+        </>
+      )}
       answer={(
         <>
-          <Answers isNewest={settings.value.version === data.versions.at(-1)!.id} />
+          <Answers isNewest={version === data.versions.at(-1)!.id} />
           <Progress />
         </>
       )}

@@ -1,0 +1,100 @@
+/* What the forms on the left page need beside the controls. */
+
+.goal-form {
+  padding-block-end: calc(2 * var(--line));
+}
+
+/* The years stand in a column, and their sets beside them. */
+.set-year {
+  --year: 8.25rem;
+}
+
+.set-year .chips {
+  display: grid;
+  grid-template-columns: var(--year) 1fr;
+}
+
+.set-year .hint {
+  margin-inline-start: calc(var(--year) + 0.5rem);
+}
+
+.sets-of-year {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap) 0.5rem;
+}
+
+.whole-year {
+  font-weight: 700;
+}
+
+/* Too narrow for two columns: the year is the first of its chips. */
+@container page (width < 30rem) {
+  .set-year .chips {
+    display: flex;
+  }
+
+  .set-year .hint {
+    margin: 0;
+  }
+
+  .whole-year,
+  .sets-of-year {
+    display: contents;
+  }
+}
+
+.packs-note {
+  margin-block: calc(-1 * var(--line)) var(--line);
+}
+
+/* The parts of one sentence: this pack, so many, add them. */
+.add-packs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  column-gap: 0.75rem;
+}
+
+.add-packs .field {
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.add-packs .button {
+  margin-inline-end: 0;
+}
+
+.pack-rows {
+  list-style: none;
+}
+
+.pack-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: start;
+  column-gap: 0.5rem;
+  min-block-size: calc(2 * var(--line));
+}
+
+.remove-packs {
+  inline-size: var(--control);
+  margin-inline-end: 0;
+  padding: 0;
+}
+
+/* So little room is left when somebody has very large letters on a small phone: the name gets lines of its own. */
+@container page (width < 16rem) {
+  .pack-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .pack-row label {
+    grid-column: 1 / -1;
+  }
+
+  .pack-row .number-input {
+    max-inline-size: 100%;
+  }
+}
