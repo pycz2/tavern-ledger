@@ -86,6 +86,7 @@ function playset({ rarity }: { rarity: string }): number {
 const CTHUN = 38857;
 const CENARIUS = 36;
 const LOATHEB = 1914;
+const LORTHEMAR = 86383;
 
 test('goal_is_the_same_then_and_now', () => {
   for (const { id: version } of data.versions) {
@@ -317,6 +318,33 @@ test('gift_copies_give_no_dust', () => {
   assert.deepEqual([cardOf(built, prize.id).owned, cardOf(built, prize.id).locked], [[1, 0, 0], 2]);
 });
 
+test('free_copies_count_only_in_a_normal_goal', () => {
+  // Cenarius had a free Core copy then and a signature copy in Caverns of Time packs. In a golden or signature
+  // goal the free copy would only turn the normal one, which pays for an upgrade, into an extra copy.
+  const version = '2023-11-14';
+  const goalCards = (quality: Settings['goal']['quality'], copies: [number, number, number, number], countCore = false) => {
+    const built = build({
+      version, countCore, goal: { sets: ['EXPERT1'], quality }, collection: collection({ [CENARIUS]: copies }),
+    });
+    return Object.fromEntries(goalOf(built).map((id) => [id, cardOf(built, id)]));
+  };
+  for (const quality of ['golden', 'signature'] as const) {
+    const plain = goalCards(quality, [1, 0, 0, 0]);
+    assert.deepEqual([plain[CENARIUS].owned, plain[CENARIUS].locked], [[1, 0, 0], 0]);
+    assert.deepEqual(goalCards(quality, [1, 0, 0, 0], true), plain, `Core, ${quality}`);
+    assert.deepEqual(goalCards(quality, [1, 0, 1, 0]), plain, `diamond, ${quality}`);
+  }
+  assert.equal(goalCards('any', [1, 0, 1, 0], true)[CENARIUS].locked, 2);
+
+  // The normal C'Thun was a gift. It gives no dust, and it is not in the way of the golden one.
+  const cthun = build({ goal: { sets: ['OG'], quality: 'golden' }, collection: collection({ [CTHUN]: [1, 0, 0, 0] }) });
+  assert.deepEqual([cardOf(cthun, CTHUN).owned, cardOf(cthun, CTHUN).locked], [[0, 0, 0], 0]);
+
+  // Outside the goal a free copy makes the other ones extra, and that brings dust.
+  const outside = build({ version, countCore: true, goal: { sets: ['TITANS'], quality: 'golden' }, mainPack: 'wild' });
+  assert.deepEqual([cardOf(outside, CENARIUS).inGoal, cardOf(outside, CENARIUS).locked], [false, 1]);
+});
+
 test('future_and_unknown_cards_are_skipped', () => {
   const coreCopy = data.core[0].core;
   const free = data.cards.find(({ set }) => set === 'DEMON_HUNTER_INITIATE')!.id;
@@ -434,6 +462,15 @@ test('first_legendary_bonus_is_used_up', () => {
   assert.ok(poolOf(cenarius, 'wonders').includes(CENARIUS));
   assert.deepEqual(['wonders', 'expert1'].map((pack) => packOf(cenarius, pack).openedBefore), [0, 10]);
 
+  // The free copies of Lor'themar come from no pack, his signature copy does.
+  const lorthemar = (...copies: [number, number, number, number]) =>
+    packOf(build({ collection: collection({ [LORTHEMAR]: copies }) }), 'return-of-the-lich-king').openedBefore;
+  assert.deepEqual([lorthemar(1, 1, 0, 0), lorthemar(1, 1, 0, 1)], [0, 10]);
+  // Only his normal copy was a gift.
+  const cthun = (...copies: [number, number, number, number]) =>
+    packOf(build({ collection: collection({ [CTHUN]: copies }) }), 'og').openedBefore;
+  assert.deepEqual([cthun(1, 0, 0, 0), cthun(1, 1, 0, 0)], [0, 10]);
+
   // A bought mini-set opens no pack.
   const bought = build({ version: '2021-01-21', buyMiniSets: true, goal: { sets: ['DARKMOON_FAIRE'] } });
   assert.equal(bought.fixed.length, 1);
@@ -504,9 +541,30 @@ test('main_packs_hold_missing_cards', () => {
   const naxxramas = build({ goal: { sets: ['NAXX'], quality: 'golden' } });
   assert.ok(poolOf(naxxramas, 'wonders').includes(LOATHEB));
   assert.ok(naxxramas.packIds.includes('troll'));
+  assert.equal(naxxramas.onlyDust, true);
 
   // No pack gives a card of the Hall of Fame, so all of them give dust.
   assert.deepEqual(packs({ goal: { sets: ['HOF'] } }), packs({ goal: { sets: 'all' } }));
+});
+
+test('packs_that_only_give_dust', () => {
+  // The sets of 2021 left Standard, so the Standard packs of today have no card of this goal.
+  const goal = { version: '2021-08-03', mainPack: 'standard', goal: { sets: 'standard' } } as const;
+  assert.equal(build(goal).onlyDust, false);
+  assert.equal(build(goal, 'now').onlyDust, true);
+  // The free pack helps, but the player cannot buy more of it.
+  const extraPacks = [{ id: 'stormwind', count: 1 }];
+  const withGift = build({ ...goal, extraPacks }, 'now');
+  assert.ok(poolOf(withGift, 'stormwind').some((id) => goalOf(withGift).includes(id)));
+  assert.equal(withGift.onlyDust, true);
+
+  assert.equal(build({ version: '2018-12-04', goal: { sets: ['HOF'] } }).onlyDust, true);
+  // One missing card is enough.
+  const cards = cardsOf('TROLL', '2018-12-04');
+  const all = (rest: number) => collection(Object.fromEntries(cards.slice(rest).map(({ id }) => [id, [2, 0, 0, 0]])));
+  const troll = (rest: number) =>
+    build({ version: '2018-12-04', goal: { sets: ['TROLL'] }, collection: all(rest) }).onlyDust;
+  assert.deepEqual([troll(1), troll(0)], [false, true]);
 });
 
 test('packs_on_sale', () => {
@@ -567,8 +625,8 @@ test('packs_leave_out_cards_that_never_drop', () => {
   // Lor'themar Theron comes only as a signature copy, so a Catch-Up pack cannot give him.
   const extraPacks = [{ id: 'return-of-the-lich-king', count: 1 }];
   const catchUp = build({ version: '2023-11-14', mainPack: 'catch-up', extraPacks });
-  assert.ok(!poolOf(catchUp, 'catch-up-wild-west').includes(86383));
-  assert.ok(poolOf(catchUp, 'return-of-the-lich-king').includes(86383));
+  assert.ok(!poolOf(catchUp, 'catch-up-wild-west').includes(LORTHEMAR));
+  assert.ok(poolOf(catchUp, 'return-of-the-lich-king').includes(LORTHEMAR));
 });
 
 test('pack_contents_come_from_the_drop_table', () => {

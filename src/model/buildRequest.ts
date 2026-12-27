@@ -52,6 +52,11 @@ export interface Built {
    */
   packIds: string[];
   /**
+   * Whether no pack for sale holds a missing card of the goal, so the player opens them only for dust. Also true
+   * if the goal has no missing cards.
+   */
+  onlyDust: boolean;
+  /**
    * What the player buys whole, apart from the packs. `prices` are by currency, as in `Bundle.price`, and
    * null if there is no price.
    */
@@ -79,7 +84,7 @@ interface Entry {
   packQualities: EngineCard['packQualities'];
   /** Another set whose own packs hold the card too, see `SignatureCard.packSet`. */
   guestOf: string | null;
-  /** Whether the player has a copy before all purchases. */
+  /** Whether the player has a copy before all purchases. Gifts do not count, they come from no pack. */
   isCollected: boolean;
   owned: EngineCard['owned'];
   locked: number;
@@ -153,9 +158,10 @@ export function buildRequest(data: Data, s: Settings, when: 'then' | 'now'): Bui
     fixed.push({ set, what, prices: Object.fromEntries(prices) });
   }
 
-  const offers = offeredPacks(data, s, date, entries, (entry) =>
+  const helps = (entry: Entry) =>
     // A card that comes only as a signature copy does not help with a golden goal.
-    isMissing(entry) && (quality === 'normal' || entry.packQualities[quality === 'golden' ? 1 : 2]));
+    isMissing(entry) && (quality === 'normal' || entry.packQualities[quality === 'golden' ? 1 : 2]);
+  const offers = offeredPacks(data, s, date, entries, helps);
   if (!offers) return { kind: 'pack-not-available' };
 
   // The mode `outside-goal` needs the cards outside the goal too.
@@ -199,6 +205,7 @@ export function buildRequest(data: Data, s: Settings, when: 'then' | 'now'): Bui
     },
     cardIds: listed.map(({ span }) => span.id),
     packIds: offers.map(({ pack }) => pack.id),
+    onlyDust: !offers.some(({ forSale, slots }) => forSale && slots.flat().some(helps)),
     fixed,
     estimates: [...estimates],
     skippedCards: countSkipped(data, s.collection, entries),
@@ -249,14 +256,18 @@ function cardEntries(data: Data, s: Settings, { version, date }: Moment, goal: S
     const giftNormal = isGift(span, 'normal') ? normal : 0;
     const giftGolden = isGift(span, 'golden') ? golden : 0;
     const free = core.has(span.id) ? playset(span) : 0;
+    const inGoal = goal.has(span.id);
+    // These copies do not count for a golden or signature goal. The engine would still take them for a part of
+    // the playset and dust the normal copies, which are worth more as a part of the golden ones.
+    const canLock = !inGoal || s.goal.quality === 'any';
     return {
       span,
-      inGoal: goal.has(span.id),
+      inGoal,
       packQualities,
       guestOf: (isGuest && signature?.packSet) || null,
-      isCollected: normal + golden + diamond + signed > 0,
+      isCollected: normal - giftNormal + golden - giftGolden + diamond + signed > 0,
       owned: [limited(normal - giftNormal), limited(golden - giftGolden), limited(signed)],
-      locked: limited(diamond + giftNormal + giftGolden + free),
+      locked: canLock ? limited(diamond + giftNormal + giftGolden + free) : 0,
     };
   });
 }

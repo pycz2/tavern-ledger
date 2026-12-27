@@ -213,8 +213,8 @@ pub struct FixedPack { pub cards: Vec<u32>, pub drops: Vec<Drop>, pub filler: Qu
 
 ```rust
 pub enum PackContent { Fixed(FixedPack), CatchUp(CatchUpPack) }
-pub struct PackKind { pub content: PackContent, pub gift: Option<u32>, pub opened_before: u32 }
-    // gift: Some(n) - n паков уже есть, они открываются первыми, None - паки покупаются
+pub struct PackKind { pub content: PackContent, pub gift: u32, pub for_sale: bool, pub opened_before: u32 }
+    // gift - сколько паков уже есть, они открываются первыми, for_sale - можно ли паки покупать
 pub struct Request { pub cards: Vec<Card>, pub packs: Vec<PackKind>, pub rules: Rules, pub goal: Goal,
                      pub dust: DustMode, pub starting_dust: u64, pub prices: Vec<PriceList> }
 pub struct Batch { pub packs: Vec<u32>, pub by_kind: Vec<u64>, pub costs: Vec<Vec<Option<u64>>> }
