@@ -45,6 +45,16 @@ export const en = {
   rulesOfNow: 'by the rules of today',
   rulesOfBoth: 'nothing has changed for this goal since',
 
+  // The timeline
+  timeline: 'Timeline',
+  earlier: 'Earlier',
+  later: 'Later',
+  /** These four can stand inside a list or, with a capital letter, alone. */
+  miniSet: (set: string) => `mini-set: ${set}`,
+  rotation: 'rotation',
+  newRules: 'new rules',
+  setChanges: (sets: string) => `changes: ${sets}`,
+
   calculating: 'Calculating…',
   recalculating: 'Recalculating…',
   refining: 'This is a first answer. Working out a more exact one…',

@@ -32,6 +32,8 @@ const PAIRS: [colour: string, grounds: string[], least: number][] = [
   ['now', ['page', 'page-raised'], 3],
   ['brass', ['page', 'page-raised'], 3],
   ['wax', ['page', 'page-raised'], 3],
+  ['engraved', ['brass-lit', 'brass-body', 'brass-shaded'], 4.5],
+  ['on-lit', ['lit'], 4.5],
 ];
 
 test('colours_can_be_read', () => {

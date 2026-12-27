@@ -3,33 +3,24 @@
 import type { ComponentChildren } from 'preact';
 import { useId } from 'preact/hooks';
 
-import { formatDate, formatNumber, t } from '../i18n/index.ts';
+import { formatNumber, t } from '../i18n/index.ts';
 import { summarize } from '../model/summary.ts';
 import type { Data } from '../model/types.ts';
 import type { SideState } from './calc/calculation.ts';
 import { Frame } from './Frame.tsx';
-import { calculation, confidence, hasLinkFlaws, retry, settings, stale, update } from './state/settings.ts';
+import { calculation, confidence, hasLinkFlaws, retry, settings, stale } from './state/settings.ts';
+import { Timeline } from './Timeline.tsx';
 import { Button } from './ui/Button.tsx';
 import { Icon } from './ui/Icon.tsx';
-import { Select } from './ui/Select.tsx';
 
 export function App({ data }: { data: Data }) {
-  const versions = data.versions.toReversed();
   return (
     <Frame
-      goal={(
-        <>
-          {hasLinkFlaws.value && <Note>{t.value.linkFlaws}</Note>}
-          <Select
-            label={t.value.version} value={settings.value.version}
-            options={versions.map(({ id, date }) => ({ value: id, label: formatDate(date) }))}
-            onChange={(version) => update({ version })}
-          />
-        </>
-      )}
+      timeline={<Timeline data={data} />}
+      goal={hasLinkFlaws.value && <Note>{t.value.linkFlaws}</Note>}
       answer={(
         <>
-          <Answers isNewest={settings.value.version === versions[0].id} />
+          <Answers isNewest={settings.value.version === data.versions.at(-1)!.id} />
           <Progress />
         </>
       )}

@@ -35,6 +35,7 @@ const formats = computed(() => {
     tenths: new Intl.NumberFormat(tag, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
     // A day has no time zone. In the zone of the player it could turn into the day before.
     date: new Intl.DateTimeFormat(tag, { dateStyle: 'long', timeZone: 'UTC' }),
+    month: new Intl.DateTimeFormat(tag, { month: 'short', timeZone: 'UTC' }),
   };
 });
 
@@ -58,4 +59,9 @@ export function formatMoney(price: number, currency: string): string {
 /** `day` is YYYY-MM-DD. */
 export function formatDate(day: string): string {
   return formats.value.date.format(new Date(day));
+}
+
+/** Only the month, as short as it can be. `day` is YYYY-MM-DD. */
+export function formatMonth(day: string): string {
+  return formats.value.month.format(new Date(day)).replace('.', '');
 }

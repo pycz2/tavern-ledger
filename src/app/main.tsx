@@ -4,9 +4,10 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './ui/ui.css';
 import './frame.css';
+import './timeline.css';
 
 import { effect } from '@preact/signals';
-import { render } from 'preact';
+import { type ComponentChildren, render } from 'preact';
 
 import { setGameNames, t } from '../i18n/index.ts';
 import { App, Failure } from './App.tsx';
@@ -15,6 +16,7 @@ import { loadData, loadGameNames } from './data.ts';
 import { Frame } from './Frame.tsx';
 import { locale, theme } from './state/preferences.ts';
 import { start } from './state/settings.ts';
+import { EmptyTimeline } from './Timeline.tsx';
 
 /** More threads than this give little and take a lot of memory. */
 const MOST_THREADS = 8;
@@ -30,7 +32,8 @@ effect(() => {
 });
 
 async function openPage(pool: WorkerPool) {
-  render(<Frame goal={null} answer={<p role="status">{t.value.loading}</p>} />, root);
+  const show = (answer: ComponentChildren) => render(<Frame timeline={<EmptyTimeline />} goal={null} answer={answer} />, root);
+  show(<p role="status">{t.value.loading}</p>);
   try {
     const [data, names] = await Promise.all([loadData(), loadGameNames()]);
     setGameNames(names);
@@ -38,7 +41,7 @@ async function openPage(pool: WorkerPool) {
     render(<App data={data} />, root);
   } catch (error) {
     console.error(error);
-    render(<Frame goal={null} answer={<Failure text={t.value.loadingFailed} onRetry={() => openPage(pool)} />} />, root);
+    show(<Failure text={t.value.loadingFailed} onRetry={() => openPage(pool)} />);
   }
 }
 

@@ -46,6 +46,15 @@ export const ru: Messages = {
   rulesOfNow: 'по нынешним правилам',
   rulesOfBoth: 'с тех пор для этой цели ничего не изменилось',
 
+  // Лента версий
+  timeline: 'Лента версий',
+  earlier: 'Раньше',
+  later: 'Позже',
+  miniSet: (set) => `мини-набор: ${set}`,
+  rotation: 'ротация',
+  newRules: 'новые правила',
+  setChanges: (sets) => `изменения: ${sets}`,
+
   calculating: 'Считаем…',
   recalculating: 'Пересчитываем…',
   refining: 'Это первый ответ. Считаем точнее…',

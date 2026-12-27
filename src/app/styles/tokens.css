@@ -78,6 +78,14 @@
   --fold: light-dark(#93a386, #0a100e);
   --shade: light-dark(rgb(58 34 8 / 0.42), rgb(0 0 0 / 0.6));
 
+  /* A thing of brass: its body from the lit edge to the shaded one, letters cut into it, and a mark that is lit. */
+  --brass-lit: light-dark(#ecd190, #6a4f26);
+  --brass-body: light-dark(#d6ab57, #4d3a1c);
+  --brass-shaded: light-dark(#bd9040, #33260f);
+  --engraved: light-dark(#33230a, #f0d9a6);
+  --lit: light-dark(#fff8e1, #ffe3a3);
+  --on-lit: light-dark(#33230a, #2b1d08);
+
   --serif: 'Vollkorn', Georgia, 'Times New Roman', serif;
   --sans: 'Alegreya Sans', 'Gill Sans', 'Trebuchet MS', sans-serif;
 
