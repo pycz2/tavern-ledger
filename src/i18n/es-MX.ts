@@ -60,7 +60,7 @@ export const esMX: Messages = {
 
   // The left page
   sets: 'Kits',
-  setChoices: { all: 'Todos', standard: 'Estándar', chosen: 'Elegir' },
+  setChoices: { all: 'Todos', standard: 'Estándar', chosen: 'Elegir', cards: 'Cartas sueltas' },
   standardSince: (date) => `Llegó el ${date}`,
   wholeYear: (year) => `Todo ${year}`,
   rarities: 'Rarezas',
@@ -80,6 +80,35 @@ export const esMX: Messages = {
   share: 'Qué parte',
   shareText: (percent) => `${percent} de todas las copias`,
   keepOne: 'Tiene que quedar al menos una opción.',
+
+  goalCards: {
+    choose: 'Elegir las cartas',
+    change: 'Agregar o quitar cartas sueltas',
+    noneYet: 'Elige las cartas una por una o pega el código de un mazo.',
+    chosen: (cards, copies) => `${count(cards, 'carta', 'cartas')}, ${count(copies, 'copia', 'copias')}`,
+    added: (cards) => `Agregaste ${count(cards, 'carta suelta', 'cartas sueltas')}.`,
+    leftOut: (cards) => `Quitaste ${count(cards, 'carta suelta', 'cartas sueltas')}.`,
+    undo: 'Deshacer estos cambios',
+    deck: 'Código del mazo',
+    deckHint: 'Copia un mazo en el juego o en otra página y pégalo aquí.',
+    news: {
+      deck: (cards) => `Ahora el objetivo tiene ${count(cards, 'carta', 'cartas')} de este mazo.`,
+      free: (cards) => `${count(cards, 'carta viene', 'cartas vienen')} gratis con el kit Esencial.`,
+      others: (cards) => form(
+        cards, '# carta no existe en esta versión o no tiene este tipo de copia.',
+        '# cartas no existen en esta versión o no tienen este tipo de copia.',
+        '# de cartas no existen en esta versión o no tienen este tipo de copia.'),
+      notDeck: 'Ahí no hay ningún código de mazo.',
+      all: (cards) => `Se agregó al objetivo: ${cards}.`,
+      none: (cards) => `Se quitó del objetivo: ${cards}.`,
+      undone: 'Ya no hay cambios en cartas sueltas.',
+    },
+    // The window
+    title: 'Cartas del objetivo',
+    howTo: 'Marca cuántas copias quieres de cada carta. Abre un kit para ver sus cartas.',
+    onlyGoal: 'Solo cartas del objetivo',
+    cardsOf: (cards, most) => `${cards} de ${most} cartas`,
+  },
 
   packsTitle: 'Qué paquetes abrir',
   mainPack: 'Tipo principal',
@@ -150,7 +179,8 @@ export const esMX: Messages = {
   },
   trouble: {
     filters: {
-      sets: { reason: (names) => `El objetivo solo tiene cartas de estos kits: ${names}.`, none: 'El objetivo no tiene ningún kit.', fix: 'Todos los kits' },
+      sets: { reason: (names) => `El objetivo solo tiene cartas de estos kits: ${names}.`, none: 'El objetivo no tiene kits ni cartas sueltas.', fix: 'Todos los kits' },
+      cards: { reason: 'Quitaste todas las cartas que cumplen con el resto del objetivo.', fix: 'Recuperar las cartas' },
       classes: { reason: (names) => `El objetivo solo tiene cartas de estas clases: ${names}.`, none: 'El objetivo no tiene ninguna clase.', fix: 'Todas las clases' },
       rarities: { reason: 'No hay cartas así de las rarezas que elegiste.', none: 'El objetivo no tiene ninguna rareza.', fix: 'Todas las rarezas' },
       quality: {
@@ -280,6 +310,8 @@ export const esMX: Messages = {
       title: 'Qué falta por encontrar',
       text: (cards, copies) =>
         `El objetivo tiene ${count(cards, 'carta', 'cartas')}. En un mazo cabe una copia de cada legendaria y dos de cualquier otra carta, así que el total es de ${count(copies, 'copia', 'copias')}.`,
+      textOfChosen: (cards, copies) =>
+        `El objetivo tiene ${count(cards, 'carta', 'cartas')}. Con la cantidad de copias que elegiste, el total es de ${count(copies, 'copia', 'copias')}.`,
       copies: 'Copias del objetivo',
       owned: 'ya las tienes',
       fromSets: 'en kits completos',
@@ -415,6 +447,60 @@ export const esMX: Messages = {
       engine: 'El código del cálculo',
       checks: 'Comparación con datos conocidos',
     },
+  },
+
+  helper: {
+    title: 'Qué paquete abrir ahora',
+    open: 'Anotar paquete abierto',
+    explanation: 'Con cada paquete que anotes, la recomendación se vuelve a calcular.',
+    nextPack: (chance, copies, dust) =>
+      `Este paquete tiene ${chance} de probabilidad de traer alguna carta que te falte. En promedio da ${copies} copias para el objetivo y ${dust} de polvo.`,
+    own: (packs) => `Ya tienes ${count(packs, 'paquete', 'paquetes')} de este tipo.`,
+    equal: (kinds) => form(
+      kinds, 'Otro tipo de paquete es igual de bueno.', 'Otros # tipos de paquete son igual de buenos.',
+      'Otros # de tipos de paquete son igual de buenos.'),
+    legendary: (packs) => form(
+      packs, 'El próximo paquete trae una legendaria garantizada.', 'Te va a salir una legendaria en # paquetes como máximo.',
+      'Te va a salir una legendaria en # de paquetes como máximo.'),
+    reached: 'Ya no necesitas más paquetes: tus cartas y tu polvo alcanzan para el objetivo.',
+    craft: 'Crea estas cartas:',
+    useless: 'Ninguno de estos paquetes te acerca al objetivo.',
+    notThere: 'Ahora no se pueden comprar estos paquetes.',
+    failed: 'No se pudo calcular la recomendación.',
+
+    compare: 'Qué paquetes comparar',
+    ofSettings: 'Los elegidos en las opciones',
+    ofShop: (inCurrency) => `Toda la tienda, por precio ${inCurrency}`,
+    comparison: 'Comparación',
+    perPack: 'Cuánto te acerca un paquete al objetivo. El mejor es el 100%.',
+    perPrice: 'Cuánto te acerca al objetivo el mismo gasto. El mejor paquete es el 100%.',
+    price: (price) => `${price} por paquete`,
+
+    record: 'Qué salió en el paquete',
+    card: 'Carta del paquete',
+    cardHint: 'Escribe una parte del nombre. Con Enter se agrega la primera carta.',
+    notInPack: 'En este paquete no puede salir ninguna carta con ese nombre.',
+    adds: (card, kind) => `Agregar: ${card}, ${kind}`,
+    needed: 'te falta',
+    save: 'Agregar a la colección',
+    saveEmpty: 'Anotar sin cartas',
+    hint: 'Puedes omitir las cartas que no necesitas, pero entonces no se cuenta su polvo.',
+    recorded: (pack) => `Anotado: ${pack}.`,
+    copies: (copies) => `${count(copies, 'copia', 'copias')} para el objetivo.`,
+    sinceLegendary: 'Paquetes desde la última legendaria',
+    sinceLegendaryHint: 'Si sabes el número, la recomendación será más exacta.',
+
+    state: 'Cuánto falta para el objetivo',
+    missing: 'Copias que faltan',
+    dust: 'Polvo que tienes',
+    cost: 'Polvo para crear todo lo que falta',
+    missingCards: (cards) => form(cards, '# carta que falta', '# cartas que faltan', '# de cartas que faltan'),
+
+    how: 'Cómo se calcula la recomendación',
+    howText: 'El programa parte de tu objetivo, tu colección y tus opciones de polvo. Abre hasta 40 paquetes seguidos de cada tipo, miles de veces, y compara cuánto te acercan al objetivo.',
+    howTimers: 'Cuenta los paquetes que llevas sin una épica o una legendaria y no olvida la legendaria garantizada en los primeros diez paquetes de un kit.',
+    howSets: 'Los minikits y las aventuras que elegiste comprar cuentan como comprados.',
+    howReload: 'Si abriste muchos paquetes, vuelve a cargar tu colección: es más rápido que anotar carta por carta.',
   },
 
   collection: {

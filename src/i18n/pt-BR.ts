@@ -61,7 +61,7 @@ export const ptBR: Messages = {
 
   // The left page
   sets: 'Conjuntos',
-  setChoices: { all: 'Todos', standard: 'Padrão', chosen: 'Escolher' },
+  setChoices: { all: 'Todos', standard: 'Padrão', chosen: 'Escolher', cards: 'Cards avulsos' },
   standardSince: (date) => `Chegou em ${date}`,
   wholeYear: (year) => `${year} inteiro`,
   rarities: 'Raridades',
@@ -81,6 +81,35 @@ export const ptBR: Messages = {
   share: 'Que parte',
   shareText: (percent) => `${percent} de todas as cópias`,
   keepOne: 'Pelo menos uma opção precisa ficar marcada.',
+
+  goalCards: {
+    choose: 'Escolher os cards',
+    change: 'Adicionar ou remover cards avulsos',
+    noneYet: 'Escolha os cards um por um ou cole o código de um deck.',
+    chosen: (cards, copies) => `${count(cards, 'card', 'cards')}, ${count(copies, 'cópia', 'cópias')}`,
+    added: (cards) => `Você adicionou ${count(cards, 'card avulso', 'cards avulsos')}.`,
+    leftOut: (cards) => `Você removeu ${count(cards, 'card avulso', 'cards avulsos')}.`,
+    undo: 'Desfazer estas mudanças',
+    deck: 'Código do deck',
+    deckHint: 'Copie um deck no jogo ou em outro site e cole aqui.',
+    news: {
+      deck: (cards) => `Agora o objetivo tem ${count(cards, 'card', 'cards')} deste deck.`,
+      free: (cards) => `${count(cards, 'card vem', 'cards vêm')} de graça com o Conjunto Essencial.`,
+      others: (cards) => form(
+        cards, '# card não existe nesta versão ou não tem este tipo de cópia.',
+        '# cards não existem nesta versão ou não têm este tipo de cópia.',
+        '# de cards não existem nesta versão ou não têm este tipo de cópia.'),
+      notDeck: 'Não há nenhum código de deck aí.',
+      all: (cards) => `Adicionado ao objetivo: ${cards}.`,
+      none: (cards) => `Removido do objetivo: ${cards}.`,
+      undone: 'Não há mais mudanças em cards avulsos.',
+    },
+    // The window
+    title: 'Cards do objetivo',
+    howTo: 'Marque quantas cópias de cada card você quer. Abra um conjunto para ver os cards dele.',
+    onlyGoal: 'Só cards do objetivo',
+    cardsOf: (cards, most) => `${cards} de ${most} cards`,
+  },
 
   packsTitle: 'Quais pacotes abrir',
   mainPack: 'Tipo principal',
@@ -151,7 +180,8 @@ export const ptBR: Messages = {
   },
   trouble: {
     filters: {
-      sets: { reason: (names) => `O objetivo só tem cards destes conjuntos: ${names}.`, none: 'O objetivo não tem nenhum conjunto.', fix: 'Todos os conjuntos' },
+      sets: { reason: (names) => `O objetivo só tem cards destes conjuntos: ${names}.`, none: 'O objetivo não tem conjuntos nem cards avulsos.', fix: 'Todos os conjuntos' },
+      cards: { reason: 'Você removeu todos os cards que servem para o resto do objetivo.', fix: 'Trazer os cards de volta' },
       classes: { reason: (names) => `O objetivo só tem cards destas classes: ${names}.`, none: 'O objetivo não tem nenhuma classe.', fix: 'Todas as classes' },
       rarities: { reason: 'Não há cards assim nas raridades escolhidas.', none: 'O objetivo não tem nenhuma raridade.', fix: 'Todas as raridades' },
       quality: {
@@ -281,6 +311,8 @@ export const ptBR: Messages = {
       title: 'O que falta encontrar',
       text: (cards, copies) =>
         `O objetivo tem ${count(cards, 'card', 'cards')}. Em um deck cabe uma cópia de cada lendário e duas de qualquer outro card, então o total é de ${count(copies, 'cópia', 'cópias')}.`,
+      textOfChosen: (cards, copies) =>
+        `O objetivo tem ${count(cards, 'card', 'cards')}. Com o número de cópias que você escolheu, o total é de ${count(copies, 'cópia', 'cópias')}.`,
       copies: 'Cópias no objetivo',
       owned: 'você já tem',
       fromSets: 'vêm em conjuntos completos',
@@ -416,6 +448,61 @@ export const ptBR: Messages = {
       engine: 'O código do cálculo',
       checks: 'Comparação com dados conhecidos',
     },
+  },
+
+  helper: {
+    title: 'Qual pacote abrir agora',
+    open: 'Registrar pacote aberto',
+    explanation: 'A cada pacote que você registra, a recomendação é calculada de novo.',
+    // "1,4 cópia" is right and "5,0 cópias" too, so the number of copies stands after the word.
+    nextPack: (chance, copies, dust) =>
+      `Este pacote tem ${chance} de chance de trazer um card que falta para você. Em média, ele dá ${dust} de pó e este número de cópias para o objetivo: ${copies}.`,
+    own: (packs) => `Você já tem ${count(packs, 'pacote', 'pacotes')} deste tipo.`,
+    equal: (kinds) => form(
+      kinds, 'Outro tipo de pacote é igualmente bom.', 'Outros # tipos de pacote são igualmente bons.',
+      'Outros # de tipos de pacote são igualmente bons.'),
+    legendary: (packs) => form(
+      packs, 'O próximo pacote traz um card lendário garantido.', 'Faltam no máximo # pacotes para vir um card lendário.',
+      'Faltam no máximo # de pacotes para vir um card lendário.'),
+    reached: 'Você não precisa de mais pacotes: seus cards e seu pó já bastam para o objetivo.',
+    craft: 'Crie estes cards:',
+    useless: 'Nenhum destes pacotes aproxima você do objetivo.',
+    notThere: 'Agora não dá para comprar estes pacotes.',
+    failed: 'Não deu para calcular a recomendação.',
+
+    compare: 'Quais pacotes comparar',
+    ofSettings: 'Os escolhidos nas opções',
+    ofShop: (inCurrency) => `A loja toda, por preço ${inCurrency}`,
+    comparison: 'Comparação',
+    perPack: 'Quanto um pacote aproxima você do objetivo. O melhor vale 100%.',
+    perPrice: 'Quanto o mesmo gasto aproxima você do objetivo. O melhor pacote vale 100%.',
+    price: (price) => `${price} por pacote`,
+
+    record: 'O que veio no pacote',
+    card: 'Card do pacote',
+    cardHint: 'Escreva um pedaço do nome. Enter adiciona o primeiro card.',
+    notInPack: 'Nenhum card assim pode vir neste pacote.',
+    adds: (card, kind) => `Adicionar: ${card}, ${kind}`,
+    needed: 'faltava',
+    save: 'Adicionar à coleção',
+    saveEmpty: 'Registrar sem cards',
+    hint: 'Você pode deixar de fora os cards de que não precisa, mas aí o pó deles não é contado.',
+    recorded: (pack) => `Registrado: ${pack}.`,
+    copies: (copies) => `${count(copies, 'cópia', 'cópias')} para o objetivo.`,
+    sinceLegendary: 'Pacotes desde o último lendário',
+    sinceLegendaryHint: 'Se você souber o número, a recomendação vai ser mais exata.',
+
+    state: 'Quanto falta para o objetivo',
+    missing: 'Cópias que faltam',
+    dust: 'Pó que você tem',
+    cost: 'Pó para criar tudo o que falta',
+    missingCards: (cards) => form(cards, '# card que falta', '# cards que faltam', '# de cards que faltam'),
+
+    how: 'Como a recomendação é calculada',
+    howText: 'O programa usa o seu objetivo, a sua coleção e as suas opções de pó. Ele abre até 40 pacotes seguidos de cada tipo, milhares de vezes, e compara quanto eles aproximam você do objetivo.',
+    howTimers: 'Ele conta há quantos pacotes não vem um card épico ou lendário e não esquece o lendário garantido nos dez primeiros pacotes de um conjunto.',
+    howSets: 'Os miniconjuntos e as aventuras que você escolheu comprar contam como comprados.',
+    howReload: 'Se você abriu muitos pacotes, carregue a coleção de novo: é mais rápido do que registrar card por card.',
   },
 
   collection: {
