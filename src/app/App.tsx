@@ -10,6 +10,7 @@ import { Frame } from './Frame.tsx';
 import { GoalForm } from './GoalForm.tsx';
 import { Note } from './Note.tsx';
 import { PacksForm } from './PacksForm.tsx';
+import { PhoneBar } from './PhoneBar.tsx';
 import { Result } from './Result.tsx';
 import { hasLinkFlaws, settings } from './state/settings.ts';
 import { Timeline } from './Timeline.tsx';
@@ -18,17 +19,20 @@ export function App({ data }: { data: Data }) {
   const { version } = settings.value;
   const available = useMemo(() => availabilityAt(data, version), [data, version]);
   return (
-    <Frame
-      timeline={<Timeline data={data} />}
-      goal={(
-        <>
-          {hasLinkFlaws.value && <Note>{t.value.linkFlaws}</Note>}
-          <GoalForm data={data} available={available} />
-          <PacksForm data={data} available={available} />
-          <DustForm available={available} />
-        </>
-      )}
-      answer={<Result data={data} />}
-    />
+    <>
+      <Frame
+        timeline={<Timeline data={data} />}
+        goal={(
+          <>
+            {hasLinkFlaws.value && <Note>{t.value.linkFlaws}</Note>}
+            <GoalForm data={data} available={available} />
+            <PacksForm data={data} available={available} />
+            <DustForm available={available} />
+          </>
+        )}
+        answer={<Result data={data} />}
+      />
+      <PhoneBar data={data} />
+    </>
   );
 }

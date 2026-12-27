@@ -35,6 +35,9 @@ export const en = {
 
   goalTitle: 'What to collect',
   answerTitle: 'How many packs',
+  openPack: 'Open a pack',
+  /** In the place of a number, where there is little room. */
+  noNumber: 'no answer',
 
   version: 'Game version',
   then: 'Then',

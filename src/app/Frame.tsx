@@ -3,10 +3,10 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 
-import pack from '../assets/pack.webp';
 import { t } from '../i18n/index.ts';
 import { Footer } from './Footer.tsx';
 import { Header } from './Header.tsx';
+import { PackOpening } from './PackOpening.tsx';
 
 /** A place without content is not shown. */
 export function Frame({ timeline, goal, answer, details }: {
@@ -53,7 +53,7 @@ function AnswerPage({ children }: { children: ComponentChildren }) {
     <div ref={page} class="page page-answer" id="answer" tabIndex={-1}>
       <div class="page-head">
         <h2>{t.value.answerTitle}</h2>
-        <img class="pack" src={pack} width="480" height="720" alt="" />
+        <PackOpening />
       </div>
       <div class="page-ruled">{children}</div>
     </div>

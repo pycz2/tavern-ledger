@@ -36,6 +36,8 @@ export const ru: Messages = {
 
   goalTitle: 'Что собрать',
   answerTitle: 'Сколько паков',
+  openPack: 'Открыть пак',
+  noNumber: 'нет ответа',
 
   version: 'Версия игры',
   then: 'Тогда',
