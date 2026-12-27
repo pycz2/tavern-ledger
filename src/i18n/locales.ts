@@ -47,6 +47,10 @@ export type LanguageCode = keyof typeof LANGUAGES;
 const TEXTS = {
   en: () => import('./en.ts').then(({ en }) => en),
   ru: () => import('./ru.ts').then(({ ru }) => ru),
+  de: () => import('./de.ts').then(({ de }) => de),
+  fr: () => import('./fr.ts').then(({ fr }) => fr),
+  it: () => import('./it.ts').then(({ it }) => it),
+  pl: () => import('./pl.ts').then(({ pl }) => pl),
   'es-ES': () => import('./es-ES.ts').then(({ esES }) => esES),
   'es-MX': () => import('./es-MX.ts').then(({ esMX }) => esMX),
   'pt-BR': () => import('./pt-BR.ts').then(({ ptBR }) => ptBR),
