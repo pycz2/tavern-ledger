@@ -319,7 +319,7 @@ mod tests {
 
         // Card 0 was dusted at once, so protection alone would allow it.
         let mut cards = new(Legendary);
-        cards.iter_mut().for_each(|card| card.in_goal = false);
+        cards.iter_mut().for_each(|card| card.wanted = 0);
         let mode = DustMode::OutsideGoal;
         let counts = next_cards(&cards, Normal, Protection::Legendary, mode);
         assert_even(&counts, &others);

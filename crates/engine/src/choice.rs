@@ -395,7 +395,7 @@ mod tests {
                 }
                 Card {
                     rarity,
-                    in_goal: rng.below(3) > 0,
+                    wanted: (rng.below(3) as u8).min(rarity.max_copies()),
                     craftable: true,
                     pack_qualities: [4, 4, 2].map(|one_in| rng.below(one_in) > 0),
                     owned,
@@ -496,6 +496,7 @@ mod tests {
                 gift: 0,
                 for_sale: true,
                 opened_before: 0,
+                waited: vec![],
             };
             assert_value(&request(&cards, vec![kind], DustMode::Extras), 4_000, 0.06);
         }

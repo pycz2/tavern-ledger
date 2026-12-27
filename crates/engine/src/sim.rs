@@ -23,7 +23,7 @@ pub(crate) const MOST_CARDS: usize = 20_000_000;
 const MOST_GIFTS: u32 = 100_000;
 
 /// A longer series is a mistake in the request. It would also run out of memory.
-const MOST_TRIALS: u32 = 1_000_000;
+pub(crate) const MOST_TRIALS: u32 = 1_000_000;
 
 /// Runs `trials` independent trials. Trial `i` depends only on `seed + i`, so one
 /// series can be split: 50 trials from `seed` and 50 from `seed + 50` are the
@@ -140,6 +140,18 @@ pub(crate) fn run_trial(
 pub(crate) fn prepare(
     req: &Request,
 ) -> Result<(Vec<PackOpener>, Collection, Choice<'_>), EngineError> {
+    let (openers, start, choice) = prepare_any(req)?;
+    let missing_copies = choice.out_of_reach(&start);
+    if missing_copies > 0 {
+        return Err(EngineError::Unreachable { missing_copies });
+    }
+    Ok((openers, start, choice))
+}
+
+/// `prepare` for a goal that may be out of reach.
+pub(crate) fn prepare_any(
+    req: &Request,
+) -> Result<(Vec<PackOpener>, Collection, Choice<'_>), EngineError> {
     check(req)?;
     let mut openers = Vec::new();
     for (i, kind) in req.packs.iter().enumerate() {
@@ -161,10 +173,6 @@ pub(crate) fn prepare(
     );
     let averages: Vec<Averages> = openers.iter().map(PackOpener::averages).collect();
     let choice = Choice::new(Market::new(req, &averages), &start);
-    let missing_copies = choice.out_of_reach(&start);
-    if missing_copies > 0 {
-        return Err(EngineError::Unreachable { missing_copies });
-    }
     Ok((openers, start, choice))
 }
 
@@ -174,8 +182,14 @@ fn check(req: &Request) -> Result<(), EngineError> {
     if !(1..=100).contains(&percent) {
         return invalid(format!("percent must be from 1 to 100, got {percent}"));
     }
-    if !req.cards.iter().any(|card| card.in_goal) {
+    if req.cards.iter().all(|card| card.wanted == 0) {
         return invalid("the goal has no cards".to_string());
+    }
+    let is_too_much = |card: &Card| card.wanted > card.rarity.max_copies();
+    if let Some(i) = req.cards.iter().position(is_too_much) {
+        return invalid(format!(
+            "card {i}: the goal wants more copies than a playset"
+        ));
     }
     if !req.packs.iter().any(|kind| kind.for_sale) {
         return invalid("there is no pack to buy".to_string());
@@ -202,10 +216,14 @@ impl PackOpener {
     pub(crate) fn new(kind: &PackKind, cards: &[Card]) -> Result<PackOpener, EngineError> {
         Ok(match &kind.content {
             PackContent::Fixed(pack) => {
-                PackOpener::Fixed(Box::new(Opener::new(pack, cards, kind.opened_before)?))
+                let mut opener = Opener::new(pack, cards, kind.opened_before)?;
+                opener.start_from(&kind.waited)?;
+                PackOpener::Fixed(Box::new(opener))
             }
             PackContent::CatchUp(pack) => {
-                PackOpener::CatchUp(CatchUpOpener::new(pack, cards, kind.opened_before)?)
+                let mut opener = CatchUpOpener::new(pack, cards, kind.opened_before)?;
+                opener.start_from(&kind.waited)?;
+                PackOpener::CatchUp(opener)
             }
         })
     }
@@ -221,6 +239,14 @@ impl PackOpener {
         match self {
             PackOpener::Fixed(opener) => opener.reset(),
             PackOpener::CatchUp(opener) => opener.reset(),
+        }
+    }
+
+    /// Replaces the pity timers that nobody has counted, see `DropRow::guess_start`.
+    pub(crate) fn guess_start(&mut self, rng: &mut Rng) {
+        match self {
+            PackOpener::Fixed(opener) => opener.guess_start(rng),
+            PackOpener::CatchUp(opener) => opener.guess_start(rng),
         }
     }
 
@@ -610,7 +636,7 @@ mod tests {
         // once, and each next one within 40.
         let cards = {
             let mut cards = cards([5, 0, 0, 10]);
-            cards[..5].iter_mut().for_each(|card| card.in_goal = false);
+            cards[..5].iter_mut().for_each(|card| card.wanted = 0);
             cards
         };
         let row = Drop {
@@ -653,7 +679,7 @@ mod tests {
             let mut cards = cards([10, 0, 0, 0]);
             cards[..9]
                 .iter_mut()
-                .for_each(|card| card.in_goal = in_goal);
+                .for_each(|card| card.wanted = u8::from(in_goal) * 2);
             let packs = vec![buy(commons_only(&cards[..9], Normal))];
             assert_unreachable(&request(&cards, packs.clone(), DustMode::Off), 2);
             for dust in [DustMode::Extras, DustMode::ExtrasAndPremium] {
@@ -690,7 +716,7 @@ mod tests {
     fn signature_goal_ignores_dust() {
         // Card 5 has a signature version, but no pack has the card.
         let mut cards = cards([4, 0, 0, 2]);
-        cards[..5].iter_mut().for_each(|card| card.in_goal = false);
+        cards[..5].iter_mut().for_each(|card| card.wanted = 0);
         let drops = vec![drop(Legendary, Signature, 0.5, 4)];
         let packs = vec![buy(pack_of(&cards[..5], drops, Normal, 0.0))];
         for dust in DustMode::ALL {
@@ -719,7 +745,7 @@ mod tests {
         // A common and a legendary card in no pack, so the error tells how many
         // copies are needed.
         let mut cards = cards([6, 0, 0, 1]);
-        cards[..5].iter_mut().for_each(|card| card.in_goal = false);
+        cards[..5].iter_mut().for_each(|card| card.wanted = 0);
         let packs = vec![buy(commons_only(&cards[..5], Normal))];
         for (percent, copies) in [(1, 1), (33, 1), (34, 2), (100, 3)] {
             let mut req = request(&cards, packs.clone(), DustMode::Off);
@@ -762,7 +788,7 @@ mod tests {
             (|req| req.goal.percent = 0, "percent"),
             (|req| req.goal.percent = 101, "percent"),
             (
-                |req| req.cards.iter_mut().for_each(|card| card.in_goal = false),
+                |req| req.cards.iter_mut().for_each(|card| card.wanted = 0),
                 "goal",
             ),
             (|req| req.cards.clear(), "goal"),
@@ -825,6 +851,7 @@ mod tests {
             gift: 0,
             for_sale: true,
             opened_before: 0,
+            waited: vec![],
         }
     }
 
@@ -849,9 +876,7 @@ mod tests {
     fn packs_opened_before_use_up_the_first_limit() {
         // The goal is one legendary card out of ten.
         let mut cards = cards([49, 36, 27, 10]);
-        cards[..112]
-            .iter_mut()
-            .for_each(|card| card.in_goal = false);
+        cards[..112].iter_mut().for_each(|card| card.wanted = 0);
         let mut req = request(&cards, vec![buy(normal_pack(&cards))], DustMode::Off);
         req.goal.percent = 1;
         let most = |req: &Request| run(req, 5_000, 1).unwrap().packs.into_iter().max();
@@ -923,7 +948,7 @@ mod tests {
         let packs = |counts, pack: fn(&[Card]) -> FixedPack, others_drop_golden| {
             let mut cards = cards(counts);
             for card in cards.iter_mut().step_by(2) {
-                card.in_goal = false;
+                card.wanted = 0;
                 card.pack_qualities[Golden as usize] = others_drop_golden;
             }
             let mut req = request(&cards, vec![buy(pack(&cards))], DustMode::Off);
@@ -964,7 +989,7 @@ mod tests {
     #[test]
     fn signature_only_card_is_reachable() {
         let mut cards = cards([5, 0, 0, 3]);
-        cards[..5].iter_mut().for_each(|card| card.in_goal = false);
+        cards[..5].iter_mut().for_each(|card| card.wanted = 0);
         cards[5].pack_qualities = [false, false, true];
         let rows = Quality::ALL.map(|quality| drop(Legendary, quality, 0.4, 5));
         let with_rows = |rows: &[Drop], goal| {
@@ -990,7 +1015,7 @@ mod tests {
         // A common card with a signature version needs two copies.
         let mut cards = cards([6, 0, 0, 2]);
         cards[0].pack_qualities = [true; 3];
-        cards[1..6].iter_mut().for_each(|card| card.in_goal = false);
+        cards[1..6].iter_mut().for_each(|card| card.wanted = 0);
         let drops = vec![
             drop(Common, Signature, 0.5, 4),
             drop(Legendary, Signature, 0.5, 4),
@@ -1148,7 +1173,7 @@ mod tests {
         // the card that cannot be crafted, among 100 others.
         let mut cards = cards([105, 0, 0, 0]);
         for card in &mut cards[..104] {
-            card.in_goal = false;
+            card.wanted = 0;
         }
         cards[..5]
             .iter_mut()
@@ -1167,7 +1192,7 @@ mod tests {
         // Card 5 has all copies that protection allows, but they were dusted. It
         // comes after all copies of the others, and only from the second kind.
         let mut cards = cards([10, 0, 0, 0]);
-        cards.iter_mut().for_each(|card| card.in_goal = false);
+        cards.iter_mut().for_each(|card| card.wanted = 0);
         cards[5] = Card {
             craftable: false,
             ..card(Common, [0, 2, 0])
@@ -1184,7 +1209,7 @@ mod tests {
     /// Only the first rare card is in the goal, and it cannot be crafted.
     fn needs_a_rare(counts: [usize; 4]) -> Vec<Card> {
         let mut cards = cards(counts);
-        cards.iter_mut().for_each(|card| card.in_goal = false);
+        cards.iter_mut().for_each(|card| card.wanted = 0);
         cards[counts[0]] = Card {
             craftable: false,
             ..card(Rare, [0; 3])
@@ -1267,7 +1292,7 @@ mod tests {
         // leave one in the next, so the pack never needs the guarantee.
         let mut cards = cards([2, 2, 2, 2]);
         for card in &mut cards {
-            card.in_goal = card.rarity == Rare;
+            card.wanted = u8::from(card.rarity == Rare) * 2;
             card.pack_qualities = [true; 3];
         }
         let kinds = [Legendary, Epic].into_iter().flat_map(|rarity| {
@@ -1290,7 +1315,7 @@ mod tests {
     /// the protection of 2017. Normal and golden legendary cards drop.
     fn golden_legendary(owned: [u8; 3], dust: DustMode) -> Request {
         let mut cards = cards([5, 0, 0, 3]);
-        cards.iter_mut().for_each(|card| card.in_goal = false);
+        cards.iter_mut().for_each(|card| card.wanted = 0);
         cards[5] = Card {
             craftable: false,
             ..card(Legendary, owned)
@@ -1345,7 +1370,7 @@ mod tests {
         // Common cards are dusted too, but only legendary ones matter.
         let mut req = golden_legendary([1, 0, 0], DustMode::OutsideGoal);
         for card in &mut req.cards[6..] {
-            card.in_goal = true;
+            card.wanted = card.rarity.max_copies();
         }
         assert!(run(&req, 50, 1).is_ok());
         // Beside a locked copy every other one is extra.
@@ -1421,7 +1446,7 @@ mod tests {
     /// extra one. The player owns a normal copy of the first `owned`.
     fn needs_a_reroll(owned: usize) -> Request {
         let mut cards = cards([5, 0, 0, 5]);
-        cards[..5].iter_mut().for_each(|card| card.in_goal = false);
+        cards[..5].iter_mut().for_each(|card| card.wanted = 0);
         cards[5..5 + owned]
             .iter_mut()
             .for_each(|card| card.owned = [1, 0, 0]);
@@ -1464,7 +1489,7 @@ mod tests {
                 without(|req| {
                     req.cards.iter_mut().for_each(|card| card.owned = [0; 3]);
                     req.cards.push(Card {
-                        in_goal: false,
+                        wanted: 0,
                         ..card(Legendary, [1, 0, 0])
                     });
                 });
@@ -1536,9 +1561,7 @@ mod tests {
         req.packs.push(buy(legendary_row(&req.cards[..7], Normal)));
         for only_the_last in [false, true] {
             if only_the_last {
-                req.cards[..9]
-                    .iter_mut()
-                    .for_each(|card| card.in_goal = false);
+                req.cards[..9].iter_mut().for_each(|card| card.wanted = 0);
             }
             for protection in PROTECTIONS {
                 req.rules.protection = protection;
@@ -1566,9 +1589,7 @@ mod tests {
         // Only the second pack turns over the copy that the player has. It becomes
         // card 8, and the first pack turns this one into card 9.
         let mut req = needs_a_reroll(1);
-        req.cards[..9]
-            .iter_mut()
-            .for_each(|card| card.in_goal = false);
+        req.cards[..9].iter_mut().for_each(|card| card.wanted = 0);
         req.cards[8].pack_qualities[Signature as usize] = false;
         let with_legendary = |numbers: [u32; 2], quality| {
             let mut pack = legendary_row(&req.cards, quality);

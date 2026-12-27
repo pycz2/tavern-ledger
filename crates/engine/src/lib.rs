@@ -3,6 +3,7 @@
 //! The same request and seed must give the same answer natively and in
 //! WebAssembly, so floating-point code here uses only `+ - * /` and comparisons.
 
+mod advice;
 pub mod catchup;
 mod choice;
 pub mod collection;
@@ -19,6 +20,7 @@ pub mod sim;
 mod test_utils;
 pub mod types;
 
+pub use advice::{Advice, Prospect, Stop, advise};
 pub use catchup::{CatchUpOpener, slot_size};
 pub use collection::Collection;
 pub use cost::cost_table;
@@ -29,5 +31,5 @@ pub use rng::Rng;
 pub use sim::run;
 pub use types::{
     Batch, Bundle, Card, CatchUpPack, Drop, DustMode, EngineError, FixedPack, Goal, PackContent,
-    PackKind, PriceList, Protection, Quality, Rarity, Request, Rules,
+    PackKind, PriceList, Protection, Quality, Rarity, Request, Rules, Waited,
 };

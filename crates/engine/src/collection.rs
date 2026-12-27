@@ -61,7 +61,8 @@ struct Holding {
     collected: [u8; 3],
     locked: u8,
     rarity: Rarity,
-    in_goal: bool,
+    /// `Card::wanted`.
+    wanted: u8,
     craftable: bool,
     /// `Card::pack_qualities`.
     pack_qualities: [bool; 3],
@@ -95,9 +96,8 @@ impl Holding {
         self.owned.iter().map(|&n| u32::from(n)).sum::<u32>() + u32::from(self.locked)
     }
 
-    fn extra_copies(&self) -> u32 {
-        self.copies()
-            .saturating_sub(u32::from(self.rarity.max_copies()))
+    fn copies_above(&self, kept: u8) -> u32 {
+        self.copies().saturating_sub(u32::from(kept))
     }
 
     fn is_owned(&self) -> bool {
@@ -133,11 +133,7 @@ impl Collection {
         mode: DustMode,
         starting_dust: u64,
     ) -> Collection {
-        let goal_copies = cards
-            .iter()
-            .filter(|card| card.in_goal)
-            .map(|card| u32::from(card.rarity.max_copies()))
-            .sum::<u32>();
+        let goal_copies = cards.iter().map(|card| u32::from(card.wanted)).sum::<u32>();
         let mut prices = [0; 8];
         for rarity in Rarity::ALL {
             let [normal, golden] = CRAFT[rarity as usize];
@@ -156,7 +152,7 @@ impl Collection {
                     collected: card.owned,
                     locked: card.locked,
                     rarity: card.rarity,
-                    in_goal: card.in_goal,
+                    wanted: card.wanted,
                     craftable: card.craftable && goal.quality != Quality::Signature,
                     pack_qualities: card.pack_qualities,
                     missing: 0,
@@ -247,6 +243,20 @@ impl Collection {
         self.changed.clear();
     }
 
+    /// Brings back `start`, where this collection was cloned from. `added` are the
+    /// cards that `add` has got since then. Takes much less time than a new clone.
+    /// Nobody may have called `clear_changed` in between.
+    pub(crate) fn undo(&mut self, start: &Collection, added: &[u32]) {
+        // A card that a reroll gave changes its `collected`, so `changed` has it.
+        for &card in added.iter().chain(&self.changed) {
+            self.cards[card as usize] = start.cards[card as usize];
+        }
+        self.changed.clear();
+        self.dust = start.dust;
+        self.missing = start.missing;
+        self.craftable = start.craftable;
+    }
+
     /// What `add` would bring now.
     pub(crate) fn gain(&self, card: u32, quality: Quality) -> Gain {
         self.gain_for(&self.cards[card as usize], quality)
@@ -273,7 +283,7 @@ impl Collection {
                 owned: [digit(0), digit(1), digit(2)],
                 locked: digit(3),
                 rarity: Rarity::ALL[key / 81 % 4],
-                in_goal: key / 324 == 1,
+                wanted: (key / 324) as u8,
                 // The rest does not matter.
                 collected: [0; 3],
                 craftable: false,
@@ -284,7 +294,7 @@ impl Collection {
             self.dust_unwanted(&mut copies);
             Quality::ALL.map(|quality| self.gain_for(&copies, quality))
         };
-        (0..81 * 4 * 2).map(gains).collect()
+        (0..81 * 4 * 3).map(gains).collect()
     }
 
     /// Number of the state that decides `gain`. More copies of one quality than
@@ -298,7 +308,7 @@ impl Collection {
             + 9 * signature
             + 27 * locked
             + 81 * card.rarity as usize
-            + 324 * usize::from(card.in_goal)
+            + 324 * usize::from(card.wanted)
     }
 
     /// Whether the player has the card right after `add`.
@@ -462,34 +472,42 @@ impl Collection {
     /// Whether the mode dusts every copy of this quality, needed or not.
     fn dusts_all(&self, card: &Holding, quality: Quality) -> bool {
         let premium_outside_goal =
-            quality != Quality::Normal && !(card.in_goal && quality == self.goal_quality);
+            quality != Quality::Normal && !(card.wanted > 0 && quality == self.goal_quality);
         let unwanted = match self.mode {
             DustMode::Off | DustMode::Extras => false,
             DustMode::ExtrasAndPremium => premium_outside_goal,
-            DustMode::OutsideGoal => premium_outside_goal || !card.in_goal,
+            DustMode::OutsideGoal => premium_outside_goal || card.wanted == 0,
         };
         unwanted && self.can_be_dusted(quality)
     }
 
+    /// So many copies of a card stay with the player, and the others are extra: a
+    /// playset, or only what the goal asks for if all the rest turns into dust.
+    fn kept_copies(&self, card: &Holding) -> u8 {
+        if self.mode == DustMode::OutsideGoal && card.wanted > 0 {
+            card.wanted
+        } else {
+            card.rarity.max_copies()
+        }
+    }
+
     /// Copies of this quality that may be given up when the card has extra ones:
-    /// a premium goal keeps a full set of its own quality.
+    /// a premium goal keeps all that it needs of its own quality.
     fn spare_copies(&self, card: &Holding, quality: Quality) -> u8 {
         if !self.can_be_dusted(quality) {
             return 0;
         }
-        let protected = card.in_goal && quality != Quality::Normal && quality == self.goal_quality;
-        let kept = if protected {
-            card.rarity.max_copies()
-        } else {
-            0
-        };
+        let protected =
+            card.wanted > 0 && quality != Quality::Normal && quality == self.goal_quality;
+        let kept = if protected { self.kept_copies(card) } else { 0 };
         card.owned[quality as usize].saturating_sub(kept)
     }
 
     /// The quality of the copy that the arrival of a better one lets the player
     /// turn into another card.
     fn rerolled_quality(&self, card: &Holding, arrived: Quality) -> Option<Quality> {
-        if !self.reroll || card.extra_copies() == 0 || self.dusts_all(card, arrived) {
+        let playset = card.rarity.max_copies();
+        if !self.reroll || card.copies_above(playset) == 0 || self.dusts_all(card, arrived) {
             return None;
         }
         Quality::ALL
@@ -520,9 +538,10 @@ impl Collection {
                 dust += card.turn_to_dust(quality, card.owned[quality as usize]);
             }
         }
+        let kept = self.kept_copies(card);
         for quality in Quality::ALL {
             let spare = self.spare_copies(card, quality);
-            let copies = card.extra_copies().min(u32::from(spare));
+            let copies = card.copies_above(kept).min(u32::from(spare));
             dust += card.turn_to_dust(quality, copies as u8);
         }
         dust
@@ -531,7 +550,7 @@ impl Collection {
     /// Copies of the goal that the player does not have, and how many of them can
     /// be made by upgrading a normal one.
     fn count_missing(&self, card: &Holding) -> (u8, u8) {
-        if !card.in_goal {
+        if card.wanted == 0 {
             return (0, 0);
         }
         let counted = match self.goal_quality {
@@ -540,8 +559,7 @@ impl Collection {
                 u32::from(card.owned[self.goal_quality as usize])
             }
         };
-        let max_copies = card.rarity.max_copies();
-        let missing = max_copies - counted.min(u32::from(max_copies)) as u8;
+        let missing = card.wanted - counted.min(u32::from(card.wanted)) as u8;
         let upgrades = if self.golden_upgrade {
             missing.min(card.owned[Quality::Normal as usize])
         } else {
@@ -605,7 +623,7 @@ mod tests {
     fn card(rarity: Rarity, owned: [u8; 3]) -> Card {
         Card {
             rarity,
-            in_goal: true,
+            wanted: rarity.max_copies(),
             craftable: true,
             pack_qualities: [true; 3],
             owned,
@@ -659,7 +677,7 @@ mod tests {
     #[test]
     fn outside_goal_is_dusted() {
         let outside = Card {
-            in_goal: false,
+            wanted: 0,
             ..card(Rare, [0; 3])
         };
         let mut c = start(&[outside], &RULES, OutsideGoal);
@@ -743,7 +761,7 @@ mod tests {
         ] {
             for (quality, value) in Quality::ALL.into_iter().zip(values) {
                 let outside = Card {
-                    in_goal: false,
+                    wanted: 0,
                     ..card(rarity, [0; 3])
                 };
                 let mut c = start(&[outside], &RULES, OutsideGoal);
@@ -819,7 +837,7 @@ mod tests {
     #[test]
     fn premium_copies_of_other_cards_are_not_in_the_goal() {
         let outside = Card {
-            in_goal: false,
+            wanted: 0,
             ..card(Epic, [0; 3])
         };
         let mut c = Collection::new(&[outside], &RULES, &all_of(Golden), ExtrasAndPremium, 0);
@@ -927,7 +945,7 @@ mod tests {
         }
         // Outside the goal the golden copy is the lowest, as usual.
         let outside = Card {
-            in_goal: false,
+            wanted: 0,
             ..card(Common, [0, 1, 2])
         };
         let c = Collection::new(&[outside], &RULES, &all_of(Golden), Extras, 0);
@@ -939,7 +957,7 @@ mod tests {
         for mode in DustMode::ALL {
             for in_goal in [true, false] {
                 let cards = [Card {
-                    in_goal,
+                    wanted: u8::from(in_goal),
                     ..card(Legendary, [0; 3])
                 }];
                 let mut c = start(&cards, &NO_SIGNATURE_DUST, mode);
@@ -1050,7 +1068,7 @@ mod tests {
             (OutsideGoal, false, 7 + 50 + 15, [0, 0, 0]),
         ] {
             let cards = [Card {
-                in_goal,
+                wanted: u8::from(in_goal) * 2,
                 ..card(Common, owned)
             }];
             let c = Collection::new(&cards, &REROLL, &all_of(Normal), mode, 7);
@@ -1193,7 +1211,7 @@ mod tests {
     #[test]
     fn rerolled_copy_follows_the_mode() {
         let outside = Card {
-            in_goal: false,
+            wanted: 0,
             ..card(Legendary, [0; 3])
         };
         let cards = [card(Legendary, [1, 0, 0]), outside];
@@ -1268,14 +1286,13 @@ mod tests {
             };
             let goal = all_of(Quality::ALL[round % 3]);
             let mode = DustMode::ALL[round / 3 % 4];
+            let wanted = rng.below(4) as u8;
+            let rarity = Rarity::ALL[rng.below(4) as usize];
             let card = Card {
-                in_goal: rng.below(4) > 0,
+                wanted: wanted.min(rarity.max_copies()),
                 craftable: true,
                 locked: rng.below(5).saturating_sub(2) as u8,
-                ..card(
-                    Rarity::ALL[rng.below(4) as usize],
-                    [0; 3].map(|_| rng.below(4).saturating_sub(1) as u8),
-                )
+                ..card(rarity, [0; 3].map(|_| rng.below(4).saturating_sub(1) as u8))
             };
             let before = Collection::new(std::slice::from_ref(&card), &rules, &goal, mode, 0);
             let by_key = before.gains_by_key()[before.gain_key(0)];
@@ -1325,16 +1342,16 @@ mod tests {
     ) -> (u32, Option<u64>) {
         let (mut total, mut have) = (0, 0);
         let mut prices = Vec::new();
-        for (i, card) in (0..).zip(cards).filter(|(_, card)| card.in_goal) {
+        for (i, card) in (0..).zip(cards).filter(|(_, card)| card.wanted > 0) {
             let [normal, golden, signature] = copies(c, i).map(u32::from);
-            let playset = if card.rarity == Legendary { 1 } else { 2 };
+            let wanted = u32::from(card.wanted);
             let counted = match goal.quality {
                 Normal => normal + golden + signature + u32::from(card.locked),
                 Golden => golden,
                 Signature => signature,
             }
-            .min(playset);
-            total += playset;
+            .min(wanted);
+            total += wanted;
             have += counted;
             if !card.craftable || goal.quality == Signature {
                 continue;
@@ -1345,7 +1362,7 @@ mod tests {
                 Epic => (400, 1600),
                 Legendary => (1600, 3200),
             };
-            for copy in 0..playset - counted {
+            for copy in 0..wanted - counted {
                 prices.push(match goal.quality {
                     Normal => normal_cost,
                     _ if rules.golden_upgrade && copy < normal => golden_cost - normal_cost,
@@ -1376,13 +1393,16 @@ mod tests {
     ) {
         let owned = copies(c, i);
         let state = || format!("{owned:?} of {card:?}, {mode:?} {rules:?} {goal:?}");
-        let playset = card.rarity.max_copies();
+        let kept = match mode {
+            OutsideGoal if card.wanted > 0 => card.wanted,
+            _ => card.rarity.max_copies(),
+        };
         let mut spare = owned;
-        if card.in_goal && goal.quality != Normal {
+        if card.wanted > 0 && goal.quality != Normal {
             let goal_copies = owned[goal.quality as usize];
             let had = c.collected_of(i, goal.quality);
-            assert!(goal_copies >= had.min(playset), "{}", state());
-            spare[goal.quality as usize] = goal_copies.saturating_sub(playset);
+            assert!(goal_copies >= had.min(kept), "{}", state());
+            spare[goal.quality as usize] = goal_copies.saturating_sub(kept);
         }
         if !rules.signature_dust {
             assert_eq!(owned[2], c.collected_of(i, Signature), "{}", state());
@@ -1393,16 +1413,16 @@ mod tests {
         }
         if mode != Extras {
             for quality in [Golden, Signature] {
-                if !card.in_goal || goal.quality != quality {
+                if card.wanted == 0 || goal.quality != quality {
                     assert_eq!(spare[quality as usize], 0, "{}", state());
                 }
             }
         }
-        if mode == OutsideGoal && !card.in_goal {
+        if mode == OutsideGoal && card.wanted == 0 {
             assert_eq!(spare, [0, 0, 0], "{}", state());
         }
         let total = owned.iter().sum::<u8>() + card.locked;
-        assert!(total <= playset || spare == [0, 0, 0], "{}", state());
+        assert!(total <= kept || spare == [0, 0, 0], "{}", state());
     }
 
     #[test]
@@ -1425,7 +1445,7 @@ mod tests {
             let cards: Vec<Card> = (0..24)
                 .map(|i| Card {
                     rarity: [Common, Rare, Epic, Legendary][i % 4],
-                    in_goal: rng.below(4) > 0,
+                    wanted: (rng.below(4) as u8).min([2, 2, 2, 1][i % 4]),
                     craftable: rng.below(5) > 0,
                     pack_qualities: [true; 3],
                     owned: [0; 3].map(|_| rng.below(4).saturating_sub(1) as u8),

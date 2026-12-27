@@ -22,6 +22,16 @@ pub fn explain(request_json: &str, seed: u64) -> String {
     answer(request_json, |request| engine::explain(request, seed))
 }
 
+/// What the next pack should be, from `trials` trials, see `engine::advise`.
+///
+/// Returns an `Advice` as JSON, or an error like `run`.
+#[wasm_bindgen]
+pub fn advise(request_json: &str, trials: u32, seed: u64) -> String {
+    answer(request_json, |request| {
+        engine::advise(request, trials, seed)
+    })
+}
+
 #[derive(Serialize)]
 #[serde(untagged)]
 enum Answer<T> {

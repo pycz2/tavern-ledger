@@ -5,7 +5,7 @@ use crate::collection::Collection;
 use crate::drops::{Averages, DropRow, LEAST_LEFT, check_rare_share};
 use crate::pool::CardPool;
 use crate::rng::Rng;
-use crate::types::{Card, EngineError, FixedPack, Quality, Rarity, Rules, invalid};
+use crate::types::{Card, EngineError, FixedPack, Quality, Rarity, Rules, Waited, invalid};
 
 const PACK_SIZE: usize = 5;
 
@@ -68,6 +68,15 @@ impl Opener {
             filler: pack.filler,
             rare_share: pack.rare_share,
         })
+    }
+
+    /// Every trial begins with these pity timers, see `PackKind::waited`.
+    pub(crate) fn start_from(&mut self, waited: &[Waited]) -> Result<(), EngineError> {
+        DropRow::start_from(&mut self.rows, waited)
+    }
+
+    pub(crate) fn guess_start(&mut self, rng: &mut Rng) {
+        self.rows.iter_mut().for_each(|row| row.guess_start(rng));
     }
 
     /// Back to the state after `new`, for the next trial.
@@ -419,7 +428,7 @@ mod tests {
         let rules = protected(protection);
         let mut cards = cards([12, 8, 6, 5]);
         for card in &mut cards {
-            card.in_goal = false;
+            card.wanted = 0;
         }
         let mut pack = normal_pack(&cards);
         pack.drops.retain(|row| row.quality != Signature);
@@ -643,7 +652,7 @@ mod tests {
             let mode = DustMode::ALL[round / 6 % 4];
             let mut cards = cards([4, 3, 2, 4]);
             for card in &mut cards {
-                card.in_goal = rng.below(2) == 0;
+                card.wanted = rng.below(2) as u8 * card.rarity.max_copies();
                 card.pack_qualities = [0; 3].map(|_| rng.below(3) > 0);
                 card.owned = [0; 3].map(|_| rng.below(4).saturating_sub(1) as u8);
                 card.locked = rng.below(2) as u8;

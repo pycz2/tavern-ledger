@@ -78,7 +78,9 @@ impl DustMode {
 #[serde(rename_all = "camelCase")]
 pub struct Card {
     pub rarity: Rarity,
-    pub in_goal: bool,
+    /// How many copies the goal asks for: 0 for a card outside of it, and no more
+    /// than fit in a deck.
+    pub wanted: u8,
     pub craftable: bool,
     /// By `Quality`: whether a pack may give the card in it. Says nothing about
     /// crafting, nor about the copies that the player has.
@@ -187,6 +189,20 @@ pub struct PackKind {
     pub for_sale: bool,
     /// Packs of this kind that the player opened before the trial.
     pub opened_before: u32,
+    /// The pity timer of each `Drop` at the start, in their order. Empty if nobody
+    /// has counted.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waited: Vec<Waited>,
+}
+
+/// What is known about a pity timer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Waited {
+    /// Packs since the last such card, or cards for a Catch-Up pack.
+    pub count: u32,
+    /// `false` if there may be more of them that nobody has counted.
+    pub is_exact: bool,
 }
 
 /// Several packs that are sold together.
@@ -268,7 +284,7 @@ mod tests {
     fn json_names_are_stable() {
         let card = Card {
             rarity: Rarity::Legendary,
-            in_goal: true,
+            wanted: 1,
             craftable: false,
             pack_qualities: [true, false, true],
             owned: [1, 0, 2],
@@ -287,7 +303,7 @@ mod tests {
         };
         assert_eq!(
             serde_json::to_string(&card).unwrap(),
-            r#"{"rarity":"legendary","inGoal":true,"craftable":false,"packQualities":[true,false,true],"owned":[1,0,2],"locked":3}"#
+            r#"{"rarity":"legendary","wanted":1,"craftable":false,"packQualities":[true,false,true],"owned":[1,0,2],"locked":3}"#
         );
         assert_eq!(
             serde_json::to_string(&rules).unwrap(),
@@ -368,12 +384,14 @@ mod tests {
                     gift: 0,
                     for_sale: true,
                     opened_before: 10,
+                    waited: vec![],
                 },
                 PackKind {
                     content: PackContent::CatchUp(catch_up),
                     gift: 3,
                     for_sale: false,
                     opened_before: 0,
+                    waited: vec![],
                 },
             ],
             rules: Rules {

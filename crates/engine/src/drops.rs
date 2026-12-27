@@ -2,7 +2,7 @@
 
 use crate::pity::PityCurve;
 use crate::rng::Rng;
-use crate::types::{Drop, EngineError, Quality, Rarity, invalid};
+use crate::types::{Drop, EngineError, Quality, Rarity, Waited, invalid};
 
 /// `PityCurve::fit` takes time and memory in proportion to the limit.
 const LONGEST_GAP: u32 = 100_000;
@@ -36,6 +36,8 @@ pub(crate) struct DropRow {
     /// Attempts since the last success. An attempt is a pack, or a card of a
     /// Catch-Up pack.
     waited: u32,
+    /// What `reset` brings back to `waited`.
+    waited_at_start: Waited,
     /// The attempt that always succeeds, whatever the curve says. Holds until
     /// the first success.
     first_within: Option<u32>,
@@ -94,13 +96,68 @@ impl DropRow {
             max_gap: drop.max_gap,
             curve,
             waited: 0,
+            waited_at_start: Waited {
+                count: 0,
+                is_exact: opened_before == 0,
+            },
             first_within,
             first_within_at_start: first_within,
         })
     }
 
+    /// Sets the pity timers of the rows, see `PackKind::waited`.
+    pub(crate) fn start_from(rows: &mut [DropRow], waited: &[Waited]) -> Result<(), EngineError> {
+        if waited.is_empty() {
+            return Ok(());
+        }
+        if waited.len() != rows.len() {
+            let (timers, rows) = (waited.len(), rows.len());
+            return invalid(format!("{timers} pity timers for {rows} drop rows"));
+        }
+        for (row, &waited) in rows.iter_mut().zip(waited) {
+            // More packs than the limit mean that somebody counted wrong. The next one
+            // has the card in any case.
+            let count = waited.count.min(row.max_gap - 1);
+            row.waited_at_start = Waited { count, ..waited };
+            row.reset();
+        }
+        Ok(())
+    }
+
+    /// Sets a pity timer that nobody has counted to one of the numbers that it can
+    /// have, as often as players in the middle of their packs have it.
+    pub(crate) fn guess_start(&mut self, rng: &mut Rng) {
+        let Waited { count, is_exact } = self.waited_at_start;
+        if is_exact {
+            return;
+        }
+        // The chance to have waited for `n` attempts is in proportion to the chance
+        // that `n` attempts in a row give nothing.
+        let nothing_in = |n: &mut f64, attempt: u32| {
+            *n *= 1.0 - self.curve.chance(attempt);
+            *n
+        };
+        let mut nothing = 1.0;
+        let later = count + 1..self.max_gap;
+        let all: f64 = 1.0
+            + later
+                .clone()
+                .map(|n| nothing_in(&mut nothing, n))
+                .sum::<f64>();
+        let mut place = rng.unit() * all - 1.0;
+        nothing = 1.0;
+        self.waited = count;
+        for attempt in later {
+            if place < 0.0 {
+                break;
+            }
+            place -= nothing_in(&mut nothing, attempt);
+            self.waited = attempt;
+        }
+    }
+
     pub(crate) fn reset(&mut self) {
-        self.waited = 0;
+        self.waited = self.waited_at_start.count;
         self.first_within = self.first_within_at_start;
     }
 

@@ -26,7 +26,7 @@ pub fn protected(protection: Protection) -> Rules {
 pub fn card(rarity: Rarity, owned: [u8; 3]) -> Card {
     Card {
         rarity,
-        in_goal: true,
+        wanted: rarity.max_copies(),
         craftable: true,
         pack_qualities: [true, true, rarity == Rarity::Legendary],
         owned,
@@ -98,6 +98,7 @@ pub fn buy(pack: FixedPack) -> PackKind {
         gift: 0,
         for_sale: true,
         opened_before: 0,
+        waited: vec![],
     }
 }
 
@@ -139,7 +140,7 @@ pub fn random_request(rng: &mut Rng) -> Request {
             let is_normal = i < 2 || rng.below(4) > 0;
             cards.push(Card {
                 rarity,
-                in_goal: rng.below(3) > 0,
+                wanted: (rng.below(3) as u8).min(rarity.max_copies()),
                 craftable: rng.below(3) > 0,
                 pack_qualities: [is_normal, rng.below(4) > 0, rng.below(3) > 0],
                 owned: [0; 3].map(|_| rng.below(5).saturating_sub(2) as u8),
@@ -147,7 +148,7 @@ pub fn random_request(rng: &mut Rng) -> Request {
             });
         }
     }
-    cards[0].in_goal = true;
+    cards[0].wanted = 2;
 
     let mut packs = Vec::new();
     for _ in 0..rng.below(4) {
@@ -159,6 +160,7 @@ pub fn random_request(rng: &mut Rng) -> Request {
             gift: 0,
             for_sale: true,
             opened_before: 0,
+            waited: vec![],
         });
     }
     // Free packs of a kind that the player buys too.

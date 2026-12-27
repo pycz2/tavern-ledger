@@ -5,7 +5,7 @@ use crate::collection::Collection;
 use crate::drops::{Averages, DropRow, LEAST_LEFT, ROUNDING, check_rare_share};
 use crate::pool::CardPool;
 use crate::rng::Rng;
-use crate::types::{Card, CatchUpPack, EngineError, Quality, Rarity, Rules, invalid};
+use crate::types::{Card, CatchUpPack, EngineError, Quality, Rarity, Rules, Waited, invalid};
 
 pub(crate) const FEWEST_CARDS: usize = 5;
 pub(crate) const MOST_CARDS: usize = 50;
@@ -86,6 +86,15 @@ impl CatchUpOpener {
             rows,
             slots,
         })
+    }
+
+    /// As in `Opener::start_from`.
+    pub(crate) fn start_from(&mut self, waited: &[Waited]) -> Result<(), EngineError> {
+        DropRow::start_from(&mut self.rows, waited)
+    }
+
+    pub(crate) fn guess_start(&mut self, rng: &mut Rng) {
+        self.rows.iter_mut().for_each(|row| row.guess_start(rng));
     }
 
     /// Back to the state after `new`, for the next trial.
@@ -436,7 +445,7 @@ mod tests {
         let slot = |owned: &[(usize, [u8; 3])]| {
             let mut slot = cards(set);
             for card in &mut slot {
-                card.in_goal = false;
+                card.wanted = 0;
                 card.locked = 2;
             }
             for &(card, copies) in owned {
