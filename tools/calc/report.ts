@@ -53,6 +53,10 @@ export function describeSettings(data: Data, s: Settings): string {
     ['Мини-наборы', wholeSets(s.buyMiniSets)],
     ['Карты Core', s.countCore ? 'считаются копиями исходных карт' : 'не считаются'],
   ];
+  if (s.collection) {
+    const copies = Object.values(s.collection.cards).flat().reduce((sum, count) => sum + count, 0);
+    lines.push(['Коллекция', `${count(copies, 'копия', 'копии', 'копий')} карт и ${whole(s.collection.dust)} пыли`]);
+  }
   if (s.extraPacks.length > 0) {
     const free = s.extraPacks.map(({ id, count }) => `${packName(data.packs.find((pack) => pack.id === id)!)}: ${count}`);
     lines.splice(7, 0, ['Бесплатно', free.join(', ')]);
@@ -128,6 +132,9 @@ export function describeAnswer(
   ];
   if (built.onlyDust && summary.packs > 0) {
     lines.push('В этих паках нет ни одной карты, которой не хватает для цели. Они дают только пыль.');
+  }
+  if (built.skippedCards > 0) {
+    lines.push(`Карты из коллекции, которых нет в этой версии, не учтены: ${whole(built.skippedCards)}`);
   }
   lines.push('', `Цены, которых хватит с вероятностью ${confidence}%:`, ...prices(data, s, when, built, summary));
   if (packsOnly === null) lines.push('Без целых наборов цели не достичь');

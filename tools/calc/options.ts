@@ -1,9 +1,11 @@
 // The options of `node tools/calc.ts`: what they mean, what they may be, and the help.
 
+import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { parseArgs } from 'node:util';
 
-import { MOST_EXTRA_PACKS, type Settings } from '../../src/model/buildRequest.ts';
+import { type Collection, MOST_EXTRA_PACKS, type Settings } from '../../src/model/buildRequest.ts';
+import { readCollection } from '../../src/model/collection.ts';
 import type { Data, PackType } from '../../src/model/types.ts';
 import {
   classNames, currencyNames, dustNames, packName, packTypeNames, qualityNames, rarityNames, setNames,
@@ -30,8 +32,8 @@ const MOST_SEED = 2n ** 64n - 1n;
 
 const FLAGS = ['no-adventures', 'no-mini-sets', 'core', 'help'] as const;
 const WITH_VALUE = [
-  'version', 'sets', 'rarities', 'classes', 'quality', 'percent', 'packs', 'class', 'extra', 'dust', 'currencies',
-  'confidence', 'trials', 'seed', 'threads',
+  'version', 'sets', 'rarities', 'classes', 'quality', 'percent', 'packs', 'class', 'extra', 'dust', 'collection',
+  'currencies', 'confidence', 'trials', 'seed', 'threads',
 ] as const;
 
 type Values = Partial<Record<(typeof WITH_VALUE)[number], string> & Record<(typeof FLAGS)[number], true>>;
@@ -68,7 +70,7 @@ export function parseOptions(args: string[], data: Data): Options | null {
       buyAdventures: !values['no-adventures'],
       buyMiniSets: !values['no-mini-sets'],
       countCore: values.core ?? false,
-      collection: null,
+      collection: values.collection === undefined ? null : collection(values.collection),
       currencies: listOf('--currencies', text('currencies', 'gold,USD,runestones'), currencyNames),
     },
     confidence: Number(whole('confidence', '90', 1n, 99n)),
@@ -161,6 +163,23 @@ function extraPacks(text: string, data: Data): Settings['extraPacks'] {
   return packs;
 }
 
+function collection(path: string): Collection {
+  let text: string;
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch {
+    throw new OptionError(`--collection: файл «${path}» прочитать не получилось.`);
+  }
+  const file = readCollection(text);
+  if (file === 'not-a-collection') {
+    throw new OptionError(`--collection: в файле «${path}» нет коллекции. Нужен файл в формате HSReplay, его сохраняет и сайт.`);
+  }
+  if (file.ignored > 0) {
+    console.warn(`--collection: часть файла «${path}» непонятна и не учтена. Таких записей: ${file.ignored}.`);
+  }
+  return file.collection;
+}
+
 function packNames({ packs }: Data): Record<string, string> {
   return Object.fromEntries(packs.map((pack) => [pack.id, packName(pack)]));
 }
@@ -194,6 +213,7 @@ export function help(data: Data): string {
   --no-mini-sets       не покупать мини-наборы целиком
   --core               считать карты бесплатного набора Core копиями исходных карт
   --dust РЕЖИМ         что распылять. Без параметра extras
+  --collection ФАЙЛ    карты и пыль, которые у вас уже есть, в формате HSReplay. Такой файл сохраняет и сайт
   --currencies СПИСОК  валюты через запятую. Без параметра gold,USD,runestones
 
 Расчёт
