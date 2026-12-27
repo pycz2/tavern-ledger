@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import type { Collection } from '../src/model/buildRequest.ts';
 import {
-  cardsToMark, copiesOf, isEmpty, NO_COLLECTION, readCollection, totals, withCopies, withCount, without, writeCollection,
+  cardsToMark, copiesOf, isEmpty, leastCopies, NO_COLLECTION, readCollection, totals, withCopies, withCount, without, writeCollection,
 } from '../src/model/collection.ts';
 import { momentOf } from '../src/model/data.ts';
 import type { CardSpan } from '../src/model/types.ts';
@@ -114,6 +114,7 @@ test('with_copies_leaves_the_rest_alone', () => {
   // Golden and signature copies are no guess, so they stay: these are the least. Under them normal ones change nothing.
   const least = withCopies(collection, commons, 0);
   assert.equal(sum(least, commons), 3);
+  assert.equal(leastCopies(collection, commons), 3);
   assert.deepEqual(least.cards, { [second.id]: [2, 2, 0, 1], [third.id]: [0, 1, 0, 0], 999999: [1, 0, 0, 0] });
   assert.equal(withCopies(collection, commons, 5), collection);
 });

@@ -83,7 +83,8 @@ export interface Total {
 /** How full each set with cards for a goal is, in the order of the data. */
 export function totals(data: Data, collection: Collection | null, moment: Moment): Map<string, Record<Rarity, Total>> {
   const cards = cardsToMark(data, moment).filter(isCounted);
-  const bySet = new Map(data.sets.filter(({ id }) => cards.some(({ set }) => set === id)).map(({ id }) => {
+  const inSets = new Set(cards.map(({ set }) => set));
+  const bySet = new Map(data.sets.filter(({ id }) => inSets.has(id)).map(({ id }) => {
     const none = (): Total => ({ copies: 0, most: 0 });
     return [id, { common: none(), rare: none(), epic: none(), legendary: none() }];
   }));
@@ -135,6 +136,14 @@ export function withCopies(collection: Collection, cards: CardSpan[], copies: nu
     }
   }
   return { ...collection, cards: next };
+}
+
+/** The fewest copies that `withCopies` can leave: golden, diamond and signature ones stay. */
+export function leastCopies({ cards }: Collection, ofCards: CardSpan[]): number {
+  return ofCards.reduce((sum, card) => {
+    const [, ...others] = cards[card.id] ?? [0, 0, 0, 0];
+    return sum + Math.min(others.reduce((sum, count) => sum + count, 0), playset(card));
+  }, 0);
 }
 
 /** The numbers of the cards go class by class. This order looks like chance, but never changes. */
