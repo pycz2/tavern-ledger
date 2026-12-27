@@ -105,7 +105,7 @@ test('calc_shows_both_results', async () => {
 });
 
 test('calc_adds_up_the_price', async () => {
-  // Naxxramas is bought whole. In pounds the current price of the packs is not known.
+  // Naxxramas is bought whole, but not for pounds. The current price of the packs in pounds is not known.
   const out = await answer('--version 2016-04-26 --sets GVG,NAXX --trials 50 --currencies gold,GBP');
   const now = part(out, 'Сейчас:', 'Оценки');
   assert.match(now, /Curse of Naxxramas/);
@@ -113,7 +113,31 @@ test('calc_adds_up_the_price', async () => {
     .map((number) => Number(number.replaceAll(' ', '')));
   assert.ok(whole > 1000);
   assert.equal(sum, packs + whole);
-  assert.match(now, /Фунты +нет данных +\S.* {2,}нет данных\n/);
+  assert.match(now, /Фунты +нет данных +не продаётся +не продаётся\n/);
+});
+
+test('calc_tells_apart_not_sold_and_unknown', async () => {
+  const [mixed, year, old] = (await Promise.all([
+    '--sets NAXX,ESCAPEFROM_VIOLET_HOLD --percent 99 --currencies USD,GBP,runestones',
+    '--packs year --sets UNGORO --currencies gold',
+    '--version 2014-12-08 --sets NAXX,GVG',
+  ].map((args) => answer(`${args} --trials 50`)))).map((out) => ({
+    then: part(out, 'Тогда:', 'Сейчас:'), now: part(out, 'Сейчас:', 'Оценки'),
+  }));
+  // The adventure is not sold for dollars, the prices of the packs in pounds and of the mini-set are not known.
+  assert.match(mixed.now, /Доллары США +\d+,\d\d +не продаётся +не продаётся\n/);
+  assert.match(mixed.now, /Фунты +нет данных +не продаётся +не продаётся\n/);
+  assert.match(mixed.now, /Руны +\d[\d ]* {2,}нет данных +нет данных\n/);
+  assert.match(mixed.now, /Curse of Naxxramas, приключение: доллары США не продаётся, фунты не продаётся, руны 2 500\n/);
+  assert.match(mixed.now, /Escape from Violet Hold, мини-набор: доллары США 19,99, фунты нет данных, руны нет данных\n/);
+  assert.match(mixed.then, /Доллары США +\d+,\d\d +не продавали +не продавали\n/);
+  assert.match(year.now, /Золото +не продаётся +0 +не продаётся\n/);
+  assert.match(year.then, /Золото +не продавали +0 +не продавали\n/);
+
+  // There were no runestones, so the list of whole sets does not speak about them.
+  assert.match(old.then, /Руны +тогда за них ничего не продавали\n/);
+  assert.match(old.then, /Curse of Naxxramas, приключение: золото 3 500, доллары США 24,99\n/);
+  assert.match(old.now, /Curse of Naxxramas, приключение: золото 2 800, доллары США не продаётся, руны 2 500\n/);
 });
 
 test('calc_explains_special_answers', async () => {

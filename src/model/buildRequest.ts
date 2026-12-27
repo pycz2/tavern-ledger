@@ -3,7 +3,7 @@
 import {
   cardsAt, coreCopiesAt, isInStandard, isOnSale, isSold, type Moment, momentOf, packsAt, priceAt, rulesAt,
 } from './data.ts';
-import type { DustMode, EngineCard, EngineRequest, PackContent } from './engine.ts';
+import type { Bundle, DustMode, EngineCard, EngineRequest, PackContent } from './engine.ts';
 import { estimateKey } from './estimates.ts';
 import type {
   CardSpan, CatchUpTable, Data, DropTable, EngineRules, Pack, PackType, PriceItem, Quality, Rarity, SetInfo, Sourced,
@@ -51,7 +51,14 @@ export interface Settings {
   currencies: string[];
 }
 
+/**
+ * Why an item has no price in a currency. `not-sold`: the shop does not sell it for this currency. `unknown`: it
+ * does, but no source with the price was found.
+ */
+export type NoPrice = 'not-sold' | 'unknown';
+
 export interface Built {
+  /** Its `prices` have null for every missing price. `unpricedPacks` tells the reason. */
   request: EngineRequest;
   /** Number of each card in `request.cards`. */
   cardIds: number[];
@@ -65,11 +72,13 @@ export interface Built {
    * if the goal has no missing cards.
    */
   onlyDust: boolean;
+  /** What the player buys whole, apart from the packs. `prices` are by currency, the numbers as in `Bundle.price`. */
+  fixed: { set: string; what: 'adventure' | 'mini-set'; prices: Record<string, number | NoPrice> }[];
   /**
-   * What the player buys whole, apart from the packs. `prices` are by currency, as in `Bundle.price`, and
-   * null if there is no price.
+   * For each currency why some of the packs to buy have no price, null if all of them have one. This is the reason
+   * for a null in `Summary.costs`. If some packs are not sold and others have an unknown price, it is `not-sold`.
    */
-  fixed: { set: string; what: 'adventure' | 'mini-set'; prices: Record<string, number | null> }[];
+  unpricedPacks: Record<string, NoPrice | null>;
   /** Keys of the estimates behind this request, see `estimates.ts`. */
   estimates: string[];
   /** Cards of the collection that are unknown or did not exist yet. */
@@ -135,9 +144,10 @@ export function buildRequest(data: Data, s: Settings, when: 'then' | 'now'): Bui
   const use = (key: string, record: Sourced) => {
     if (record.estimate) estimates.add(key);
   };
-  const bundlesOf = (item: PriceItem, currency: string) => {
+  const bundlesOf = (item: PriceItem, currency: string): Bundle[] | NoPrice => {
     const price = priceAt(data, item, currency, date);
-    if (!price?.bundles) return null;
+    if (!price) return 'not-sold';
+    if (!price.bundles) return 'unknown';
     use(estimateKey.price(item, currency), price);
     return price.bundles;
   };
@@ -154,7 +164,10 @@ export function buildRequest(data: Data, s: Settings, when: 'then' | 'now'): Bui
   const wholeSets = buyWholeSets(data, s, date, rules.rules, entries);
   const bought = new Set(wholeSets.flatMap(({ cards }) => cards));
   const fixed = wholeSets.map(({ set: { id: set }, what }) => {
-    const prices = s.currencies.map((currency) => [currency, bundlesOf({ set, what }, currency)?.[0].price ?? null]);
+    const prices = s.currencies.map((currency) => {
+      const bundles = bundlesOf({ set, what }, currency);
+      return [currency, typeof bundles === 'string' ? bundles : bundles[0].price];
+    });
     return { set, what, prices: Object.fromEntries(prices) };
   });
 
@@ -181,9 +194,10 @@ export function buildRequest(data: Data, s: Settings, when: 'then' | 'now'): Bui
     packs.push({ content, gift, forSale, openedBefore: isOpened ? BONUS_IS_USED_UP : 0 });
   }
 
-  const prices = s.currencies.map((currency) => ({
-    bundles: offers.map(({ pack, forSale }) =>
-      (forSale && isSold(pack, date, currency) ? bundlesOf({ packType: pack.type }, currency) : null)),
+  // For each currency the bundles of each pack to buy, null for the others.
+  const packPrices = s.currencies.map((currency) => offers.map(({ pack, forSale }) => {
+    if (!forSale) return null;
+    return isSold(pack, date, currency) ? bundlesOf({ packType: pack.type }, currency) : 'not-sold';
   }));
   if (quality === 'signature') entries.filter(({ inGoal }) => inGoal).forEach(useSignature);
 
@@ -202,15 +216,22 @@ export function buildRequest(data: Data, s: Settings, when: 'then' | 'now'): Bui
       goal: { quality, percent: s.goal.percent },
       dust: s.dust,
       startingDust: s.collection?.dust ?? 0,
-      prices,
+      prices: packPrices.map((prices) =>
+        ({ bundles: prices.map((bundles) => (typeof bundles === 'string' ? null : bundles)) })),
     },
     cardIds: listed.map(({ span }) => span.id),
     packIds: offers.map(({ pack }) => pack.id),
     onlyDust: !offers.some(({ forSale, slots }) => forSale && slots.flat().some(helps)),
     fixed,
+    unpricedPacks: Object.fromEntries(s.currencies.map((currency, i) => [currency, missingPrice(packPrices[i])])),
     estimates: [...estimates],
     skippedCards: countSkipped(data, s.collection, entries),
   };
+}
+
+/** Why several items together have no price, null if every one of them has it. */
+export function missingPrice(prices: unknown[]): NoPrice | null {
+  return (['not-sold', 'unknown'] as const).find((reason) => prices.includes(reason)) ?? null;
 }
 
 /** Numbers of the cards in the goal. `chosen` is the first day of the version in the settings. */

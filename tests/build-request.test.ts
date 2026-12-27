@@ -5,7 +5,9 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { type BuildError, type Built, buildRequest, type Collection, type Settings } from '../src/model/buildRequest.ts';
+import {
+  type BuildError, type Built, buildRequest, type Collection, missingPrice, type Settings,
+} from '../src/model/buildRequest.ts';
 import { cardsAt, rulesAt } from '../src/model/data.ts';
 import type { EngineCard, EnginePack } from '../src/model/engine.ts';
 import { estimateSource } from '../src/model/estimates.ts';
@@ -161,7 +163,7 @@ test('class_filter', () => {
 test('adventure_is_fixed', () => {
   const built = build({ version: '2014-07-22', currencies: ['gold', 'USD', 'runestones'] });
   assert.deepEqual(built.fixed, [
-    { set: 'NAXX', what: 'adventure', prices: { gold: 3500, USD: 2499, runestones: null } },
+    { set: 'NAXX', what: 'adventure', prices: { gold: 3500, USD: 2499, runestones: 'not-sold' } },
   ]);
   const cards = cardsOf('NAXX', '2014-07-22');
   assert.equal(cards.length, 30);
@@ -574,9 +576,35 @@ test('missing_price_stays_missing', () => {
   assert.ok(Object.values(prices({ mainPack: 'class' })).every(([price]) => price === null));
   // The shop sold the adventure for runestones only.
   const naxxramas = build({ version: '2022-12-06', goal: { sets: ['NAXX'] }, currencies: ['gold', 'runestones'] });
-  assert.deepEqual(naxxramas.fixed[0].prices, { gold: null, runestones: 2500 });
+  assert.deepEqual(naxxramas.fixed[0].prices, { gold: 'not-sold', runestones: 2500 });
   // Nobody pays for a gift.
   assert.deepEqual(prices({ mainPack: 'standard', extraPacks: [{ id: 'titans', count: 1 }] }).titans, [null]);
+});
+
+test('not_sold_and_unknown_are_two_answers', () => {
+  const currencies = ['gold', 'USD', 'GBP', 'runestones'];
+  // The shop sells the adventures for gold and runestones only. Nobody wrote down some prices of a mini-set.
+  const whole = Object.fromEntries(build({ buyMiniSets: true, currencies }).fixed.map(({ set, prices }) => [set, prices]));
+  assert.deepEqual(whole.NAXX, { gold: 2800, USD: 'not-sold', GBP: 'not-sold', runestones: 2500 });
+  assert.deepEqual(whole.ESCAPEFROM_VIOLET_HOLD, { gold: 2500, USD: 1999, GBP: 'unknown', runestones: 'unknown' });
+
+  const packs = (changes: Changes) => build({ currencies, ...changes }).unpricedPacks;
+  assert.deepEqual(packs({}), { gold: null, USD: null, GBP: 'unknown', runestones: null });
+  // The shop never sold the packs of a year on their own.
+  assert.deepEqual(packs({ mainPack: 'year' }),
+    { gold: 'not-sold', USD: 'not-sold', GBP: 'not-sold', runestones: 'not-sold' });
+  assert.deepEqual(packs({ mainPack: 'golden-wild' }), { gold: 'unknown', USD: null, GBP: 'unknown', runestones: 'unknown' });
+  // One pack that is not sold is enough: only the web shop had the old ones, for real money.
+  const old: Changes = { version: '2018-08-07', currencies: ['gold', 'USD', 'runestones', 'CAD'] };
+  assert.deepEqual(packs({ ...old, goal: { sets: ['GVG', 'BOOMSDAY'] } }),
+    { gold: 'not-sold', USD: null, runestones: 'not-sold', CAD: 'not-sold' });
+  assert.equal(packs({ ...old, goal: { sets: ['BOOMSDAY'] } }).gold, null);
+  // Nobody pays for a gift.
+  assert.equal(packs({ extraPacks: [{ id: 'year-of-the-dragon', count: 1 }] }).gold, null);
+
+  assert.equal(missingPrice([1, 'unknown', 'not-sold', 'unknown']), 'not-sold');
+  assert.equal(missingPrice([1, 'unknown', null]), 'unknown');
+  assert.equal(missingPrice([0, null]), null);
 });
 
 test('main_packs_hold_missing_cards', () => {

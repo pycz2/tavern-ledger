@@ -1,6 +1,6 @@
 // The answer as text for people.
 
-import type { Built, Settings } from '../../src/model/buildRequest.ts';
+import { type Built, missingPrice, type NoPrice, type Settings } from '../../src/model/buildRequest.ts';
 import { momentOf, packsAt, priceAt } from '../../src/model/data.ts';
 import type { EngineError } from '../../src/model/engine.ts';
 import { estimateSource } from '../../src/model/estimates.ts';
@@ -12,7 +12,10 @@ import {
 
 type When = 'then' | 'now';
 
-const NO_DATA = 'нет данных';
+const noPriceNames: Record<When, Record<NoPrice, string>> = {
+  then: { 'not-sold': 'не продавали', unknown: 'нет данных' },
+  now: { 'not-sold': 'не продаётся', unknown: 'нет данных' },
+};
 
 export function describeSettings(data: Data, s: Settings): string {
   const { sets, rarities, classes, quality, percent } = s.goal;
@@ -78,31 +81,37 @@ export function describeAnswer(
     lines.push('В этих паках нет ни одной карты, которой не хватает для цели. Они дают только пыль.');
   }
   lines.push('', ...prices(data, s, when, built, summary));
-  if (built.fixed.length > 0) lines.push('', ...purchases(built, s.currencies));
+  if (built.fixed.length > 0) lines.push('', ...purchases(data, s, when, built));
   lines.push('', ...plan(data, built, summary));
   return lines.map((line) => (line === '' ? '' : `  ${line}`)).join('\n');
 }
 
 /** The packs and the whole sets apart, and their sum. */
-function prices(data: Data, s: Settings, when: When, { fixed }: Built, { costs }: Summary): string[] {
-  const { date } = momentOf(data, s.version, when)!;
-  const isUsed = (currency: string) => data.prices.some(({ item }) => priceAt(data, item, currency, date) !== null);
+function prices(data: Data, s: Settings, when: When, { fixed, unpricedPacks }: Built, { costs }: Summary): string[] {
   const rows = s.currencies.map((currency, i) => {
     const name = capitalized(currencyNames[currency]);
-    if (!isUsed(currency)) return `${name.padEnd(14)}тогда за них ничего не продавали`;
+    if (!isUsed(data, s, when, currency)) return `${name.padEnd(14)}тогда за них ничего не продавали`;
     const whole = sum(fixed.map((purchase) => purchase.prices[currency]));
-    const cells = [costs[i], whole, sum([costs[i], whole])].map((price) => money(price, currency));
+    const packs = costs[i] ?? unpricedPacks[currency]!;
+    const cells = [packs, whole, sum([packs, whole])].map((price) => money(price, currency, when));
     return row(name, cells);
   });
   return [row('Цена', ['паки', 'целые наборы', 'вместе']), ...rows];
 }
 
-function purchases({ fixed }: Built, currencies: string[]): string[] {
+/** Whether the shop sold anything at all for a currency. */
+function isUsed(data: Data, s: Settings, when: When, currency: string): boolean {
+  const { date } = momentOf(data, s.version, when)!;
+  return data.prices.some(({ item }) => priceAt(data, item, currency, date) !== null);
+}
+
+function purchases(data: Data, s: Settings, when: When, { fixed }: Built): string[] {
   const what = { adventure: 'приключение', 'mini-set': 'мини-набор' };
+  const currencies = s.currencies.filter((currency) => isUsed(data, s, when, currency));
   return [
     'Целые наборы:',
     ...fixed.map(({ set, what: kind, prices }) => {
-      const each = currencies.map((currency) => `${currencyNames[currency]} ${money(prices[currency], currency)}`);
+      const each = currencies.map((currency) => `${currencyNames[currency]} ${money(prices[currency], currency, when)}`);
       return `  ${setNames[set]}, ${what[kind]}: ${each.join(', ')}`;
     }),
   ];
@@ -163,14 +172,14 @@ function row(name: string, cells: string[]): string {
   return name.padEnd(14) + cells.map((cell) => cell.padStart(15)).join('');
 }
 
-/** Null if a part is not known. */
-function sum(prices: (number | null)[]): number | null {
-  return prices.reduce((sum, price) => (sum === null || price === null ? null : sum + price), 0);
+/** The parts have no sum if one of them has no price. */
+function sum(prices: (number | NoPrice)[]): number | NoPrice {
+  return missingPrice(prices) ?? prices.reduce<number>((sum, price) => sum + Number(price), 0);
 }
 
 /** `price` is in hundredths, but gold and runestones are in whole units. */
-function money(price: number | null, currency: string): string {
-  if (price === null) return NO_DATA;
+function money(price: number | NoPrice, currency: string, when: When): string {
+  if (typeof price === 'string') return noPriceNames[when][price];
   return currency === 'gold' || currency === 'runestones'
     ? whole(price)
     : (price / 100).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
