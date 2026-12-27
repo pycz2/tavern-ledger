@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import preact from '@preact/preset-vite';
 import { defineConfig, type Plugin } from 'vite';
 
-/** The site takes nothing from other servers, and the browser makes sure of it. */
+/** Only the pictures of the cards come from another server, and the browser makes sure of it. */
 function contentPolicy(html: string): string {
   // The page has one short script of its own, which chooses the theme before anything is drawn.
   const ownScripts = [...html.matchAll(/<script>(.*?)<\/script>/gs)]
@@ -13,7 +13,7 @@ function contentPolicy(html: string): string {
     // The second word is for WebAssembly.
     ["script-src 'self' 'wasm-unsafe-eval'", ...ownScripts].join(' '),
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data:",
+    "img-src 'self' data: https://art.hearthstonejson.com",
     "object-src 'none'",
     "base-uri 'none'",
   ].join('; ');

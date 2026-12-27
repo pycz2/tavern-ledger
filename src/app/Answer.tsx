@@ -32,18 +32,21 @@ export function SideName({ side: { which, title } }: { side: Pick<Side, 'which' 
 
 function Numbers({ state: { built, batches, trials } }: { state: AnsweredSide['state'] }) {
   const { packs, low, high, mean } = summarize(batches, confidence.value / 100);
-  const { answer, enough, packsWord, trials: basedOn } = t.value;
+  const { answer, enough, packsWord, trials: basedOn, collection: texts } = t.value;
   // Not even the unluckiest player has to buy a pack.
   const isFree = mean === 0;
+  const { extraPacks, collection } = calculatedSettings.value!;
   // With packs of the player's own nobody can tell what was enough.
-  const hasNoPacks = calculatedSettings.value!.extraPacks.length === 0;
+  const hasNoPacks = extraPacks.length === 0;
+  let reason = built.fixed.length > 0 ? answer.wholeSetsAreEnough : null;
+  if (collection) reason = built.fixed.length > 0 ? texts.wholeSetsAreEnough : texts.isEnough;
   return (
     <>
       <strong class="number">
         <Figure text={formatNumber(packs)} />{' '}<span class="number-unit">{packsWord(packs)}</span>
       </strong>
       <p>{isFree ? answer.nothingToBuy : enough(formatPercent(confidence.value))}</p>
-      {isFree && built.fixed.length > 0 && hasNoPacks && <p class="hint">{answer.wholeSetsAreEnough}</p>}
+      {isFree && hasNoPacks && reason && <p class="hint">{reason}</p>}
       {!isFree && <p class="hint">{answer.average(formatTenths(mean))}</p>}
       {!isFree && (
         <p class="hint side-error">{low === high ? answer.smallError : answer.error(formatNumber(low), formatNumber(high))}</p>
