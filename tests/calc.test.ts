@@ -128,16 +128,16 @@ test('calc_tells_apart_not_sold_and_unknown', async () => {
   assert.match(mixed.now, /Доллары США +\d+,\d\d +не продаётся +не продаётся\n/);
   assert.match(mixed.now, /Фунты +нет данных +не продаётся +не продаётся\n/);
   assert.match(mixed.now, /Руны +\d[\d ]* {2,}нет данных +нет данных\n/);
-  assert.match(mixed.now, /Curse of Naxxramas, приключение: доллары США не продаётся, фунты не продаётся, руны 2 500\n/);
-  assert.match(mixed.now, /Escape from Violet Hold, мини-набор: доллары США 19,99, фунты нет данных, руны нет данных\n/);
+  assert.match(mixed.now, /Curse of Naxxramas, приключение: за доллары США не продаётся, за фунты не продаётся, 2 500 рун\n/);
+  assert.match(mixed.now, /Escape from Violet Hold, мини-набор: 19,99 доллара, за фунты нет данных, за руны нет данных\n/);
   assert.match(mixed.then, /Доллары США +\d+,\d\d +не продавали +не продавали\n/);
   assert.match(year.now, /Золото +не продаётся +0 +не продаётся\n/);
   assert.match(year.then, /Золото +не продавали +0 +не продавали\n/);
 
   // There were no runestones, so the list of whole sets does not speak about them.
   assert.match(old.then, /Руны +тогда за них ничего не продавали\n/);
-  assert.match(old.then, /Curse of Naxxramas, приключение: золото 3 500, доллары США 24,99\n/);
-  assert.match(old.now, /Curse of Naxxramas, приключение: золото 2 800, доллары США не продаётся, руны 2 500\n/);
+  assert.match(old.then, /Curse of Naxxramas, приключение: 3 500 золота, 24,99 доллара\n/);
+  assert.match(old.now, /Curse of Naxxramas, приключение: 2 800 золота, за доллары США не продаётся, 2 500 рун\n/);
 });
 
 test('calc_names_the_estimates', async () => {
@@ -161,6 +161,71 @@ test('calc_names_the_estimates', async () => {
   // Whole sets are named by what the shop sells.
   assert.ok(naxxramas.some((line) => line.includes('цена, приключение Curse of Naxxramas, золото: https:')));
   assert.ok(titans.some((line) => line.includes('цена, мини-набор TITANS, золото: https:')));
+});
+
+test('calc_compares_with_packs_alone', async () => {
+  const [half, whole, dollars, standard, packsOnly] = await Promise.all([
+    '--percent 50', '--percent 100 --sets TITANS', '--sets NAXX,TITANS --percent 60 --packs golden-wild --currencies GBP,USD',
+    '--version 2014-07-22 --sets NAXX --percent 50', '--percent 50 --sets TITANS --no-mini-sets',
+  ].map((args) => answer(`${args} --trials 50`)));
+  const lines = (out: string) => out.split('\n').filter((line) => line.includes('Без целых наборов'));
+
+  // The same numbers as in a calculation of its own.
+  const own = await answer('--percent 50 --no-adventures --no-mini-sets --trials 50');
+  const packs = /Хватит с вероятностью 90%: (.*)\n/.exec(own)![1];
+  const [gold, usd, runestones] = [/Золото +(\S.*?) {2}/, /Доллары США +(\S.*?) {2}/, /Руны +(\S.*?) {2}/]
+    .map((row) => row.exec(own)![1]);
+  const line = `  Без целых наборов: ${packs}, ${gold} золота, ${usd} доллара, ${runestones} рун`;
+  assert.deepEqual(lines(half), [line, line]);
+  // It stands under the prices.
+  assert.match(half, /Руны .*\n  Без целых наборов/);
+  assert.deepEqual([lines(own), lines(whole), lines(packsOnly)], [[], [], []]);
+
+  assert.match(lines(dollars)[1], /: \d+ пак\S*, за фунты нет данных, \d[\d ]*,\d\d доллара$/);
+  // The packs of the years were never on sale.
+  const year = await answer('--sets TITANS,NAXX --percent 60 --packs year --currencies gold --trials 50');
+  assert.match(lines(year)[0], /: \d[\d ]* пак\S*, за золото не продавали$/);
+  assert.match(lines(year)[1], /: \d[\d ]* пак\S*, за золото не продаются$/);
+  // In Standard nobody could craft the cards without the adventure. Now everybody can.
+  assert.equal(part(standard, 'Тогда:', 'Сейчас:').includes('  Без целых наборов цели не достичь\n'), true);
+  assert.match(part(standard, 'Сейчас:'), /Без целых наборов: \d+ пак/);
+});
+
+test('calc_says_what_the_price_is_for', async () => {
+  const out = await answer('--sets TROLL --confidence 75 --trials 50');
+  assert.match(out, /  Цены, которых хватит с вероятностью 75%:\n +паки +целые наборы +вместе\n  Золото/);
+});
+
+test('calc_explains_a_goal_out_of_reach', async () => {
+  const [hallOfFame, signature, standard, adventure, wild] = (await Promise.all([
+    '--version 2018-12-04 --sets HOF --dust off', '--quality signature', '--sets OG,BE --packs standard --dust off',
+    '--version 2014-07-22 --sets NAXX --no-adventures', '--quality signature --packs wild --sets OG,BE --dust off',
+  ].map((args) => answer(`${args} --trials 50`)))).map((out) => part(out, 'Тогда:', 'Сейчас:'));
+
+  // Dust is off, so the message does not say that it was tried.
+  assert.match(hallOfFame, /Цели не достичь: 21 копию нельзя получить из этих паков\.\n/);
+  assert.match(hallOfFame, /Не получить карты из наборов: Hall of Fame \(\d+ карт\S*\)\.\n/);
+  assert.match(hallOfFame, /Пыль выключена\. С ней цели можно достичь: --dust extras\.\n/);
+  assert.doesNotMatch(hallOfFame, /других паках|другими паками/);
+
+  // Gnomelia is a Legacy card, and only Wild packs give her. They do not have the cards of Standard.
+  assert.match(signature, /Цели не достичь: 1 копию нельзя получить из этих паков, а именные копии нельзя создать из пыли\.\n/);
+  assert.match(signature, /Не получить карты из наборов: Legacy \(1 карта\)\.\n/);
+  assert.match(signature, /Недостающее есть в других паках: вольные паки \(--packs wild\), золотые вольные паки \(--packs golden-wild\)\. /);
+  assert.match(signature, /Но всей цели с ними не достичь\.\n/);
+  assert.doesNotMatch(signature, /Пыль выключена/);
+
+  // The packs of the sets have everything.
+  assert.match(standard, /Не получить карты из наборов: Whispers of the Old Gods \(\d+ карт\S*\)\.\n/);
+  assert.match(standard, /С ней цели можно достичь: --dust extras\./);
+  assert.match(standard, /Цели можно достичь с другими паками: паки дополнений \(--packs expansion\)[,.]/);
+
+  // Neither packs nor dust give the cards of an adventure in Standard.
+  assert.match(adventure, /Цели не достичь: \d+ копи\S+ нельзя ни получить из этих паков, ни создать из пыли\.\n/);
+  assert.match(adventure, /Не получить карты из наборов: Curse of Naxxramas \(30 карт\)\.\n/);
+
+  assert.match(wild, /Не получить карты из наборов: Reign of the Black Empire \(\d+ карт\S*\)\.\n/);
+  assert.match(wild, /Пыль выключена, но и с ней цели не достичь\.\n/);
 });
 
 test('calc_explains_special_answers', async () => {
@@ -210,6 +275,8 @@ test('calc_rejects_wrong_options', async () => {
     [['--extra', 'be'], /--extra/],
     [['--extra', 'be=0'], /--extra/],
     [['--extra', 'unknown=3'], /unknown/],
+    // The engine counts all packs of a kind together.
+    [['--extra', 'be=100000,titans=5,BE=1'], /--extra.*be.*100 001.*100 000/],
     [['--currencies', 'CAD'], /CAD/],
   ];
   for (const [args, message] of cases) {
@@ -225,6 +292,11 @@ test('calc_rejects_wrong_options', async () => {
   assert.equal(out, '');
   assert.match(errors, /^--trials: .*many/);
   assert.doesNotMatch(errors, /\n +at /);
+
+  const tooMany = await run('--extra be=100000,be=1 --trials 1');
+  assert.equal(tooMany.code, 1);
+  assert.match(tooMany.errors, /^--extra: /);
+  assert.doesNotMatch(tooMany.errors, /\n +at /);
 });
 
 test('calc_takes_all_settings', () => {

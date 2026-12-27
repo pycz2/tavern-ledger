@@ -144,13 +144,22 @@ function goalSets({ sets }: Data): Record<string, string> {
 
 function extraPacks(text: string, data: Data): Settings['extraPacks'] {
   const names = packNames(data);
-  return text.split(',').map((part) => {
+  const packs = text.split(',').map((part) => {
     const [id, count, ...rest] = part.split('=');
     if (count === undefined || rest.length > 0) {
       throw new OptionError(`--extra: нужно писать «пак=число», например be=10, а не «${part}».`);
     }
     return { id: oneOf('--extra', id, names), count: Number(wholeNumber('--extra', count, 1n, MOST_GIFTS)) };
   });
+  // The list can name a pack several times, and the engine takes them together.
+  for (const [id, same] of Map.groupBy(packs, ({ id }) => id)) {
+    const sum = same.reduce((sum, { count }) => sum + count, 0);
+    if (sum > MOST_GIFTS) {
+      const [total, most] = [sum, MOST_GIFTS].map((number) => number.toLocaleString('ru-RU'));
+      throw new OptionError(`--extra: паков ${id} в сумме ${total}, а можно не больше ${most}.`);
+    }
+  }
+  return packs;
 }
 
 function packNames({ packs }: Data): Record<string, string> {

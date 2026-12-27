@@ -1,11 +1,11 @@
 // The answer as text for people.
 
 import { type Built, missingPrice, type NoPrice, type Settings } from '../../src/model/buildRequest.ts';
-import { momentOf, packsAt, priceAt } from '../../src/model/data.ts';
-import type { EngineError } from '../../src/model/engine.ts';
+import { cardsAt, momentOf, packsAt, priceAt } from '../../src/model/data.ts';
 import { estimateSource } from '../../src/model/estimates.ts';
 import type { Summary } from '../../src/model/summary.ts';
 import type { Data, PackType, RuleSet } from '../../src/model/types.ts';
+import type { Answer, WaysOut } from './alternatives.ts';
 import {
   classNames, currencyNames, dropTableNames, dustNames, packName, packTypeNames, qualityNames, rarityNames, setNames,
 } from './names.ts';
@@ -16,9 +16,17 @@ type WholeSet = Built['fixed'][number]['what'];
 
 const wholeSetNames: Record<WholeSet, string> = { adventure: 'приключение', 'mini-set': 'мини-набор' };
 
-const noPriceNames: Record<When, Record<NoPrice, string>> = {
+type Reasons = Record<NoPrice, string>;
+
+const noPriceNames: Record<When, Reasons> = {
   then: { 'not-sold': 'не продавали', unknown: 'нет данных' },
   now: { 'not-sold': 'не продаётся', unknown: 'нет данных' },
+};
+
+/** The same about several packs. */
+const noPackPriceNames: Record<When, Reasons> = {
+  then: noPriceNames.then,
+  now: { ...noPriceNames.now, 'not-sold': 'не продаются' },
 };
 
 export function describeSettings(data: Data, s: Settings): string {
@@ -66,15 +74,46 @@ export function describeMissingPacks(data: Data, s: Settings, when: When): strin
   return `  ${what[when]}: ${names}.`;
 }
 
-export function describeError(error: EngineError): string {
-  if (error.kind === 'invalid-request') throw new Error(`the engine rejects the request: ${error.details}`);
-  const { missingCopies } = error.details;
-  return `  Цели не достичь: ${count(missingCopies, 'копию', 'копии', 'копий')} нельзя ни получить из этих паков, `
-    + 'ни создать из пыли.';
+/**
+ * Why the player cannot reach the goal. `missingCopies` is the answer of the engine, and `cards` are the numbers of
+ * all goal cards that the player cannot get.
+ */
+export function describeUnreachable(
+  data: Data, s: Settings, when: When, missingCopies: number, cards: number[], ways: WaysOut,
+): string {
+  const copies = count(missingCopies, 'копию', 'копии', 'копий');
+  let reason = `${copies} нельзя ни получить из этих паков, ни создать из пыли`;
+  if (s.dust === 'off') reason = `${copies} нельзя получить из этих паков`;
+  if (s.goal.quality === 'signature') {
+    reason = `${copies} нельзя получить из этих паков, а именные копии нельзя создать из пыли`;
+  }
+  const lines = [`Цели не достичь: ${reason}.`];
+
+  const setOf = new Map(cardsAt(data, momentOf(data, s.version, when)!.version).map(({ id, set }) => [id, set]));
+  const sets = [...Map.groupBy(cards, (id) => setOf.get(id)!)]
+    .map(([set, { length }]) => `${setNames[set]} (${count(length, 'карта', 'карты', 'карт')})`);
+  if (sets.length > 0) lines.push(`Не получить карты из наборов: ${sets.join(', ')}.`);
+
+  if (ways.dustHelps !== null) {
+    lines.push(ways.dustHelps
+      ? 'Пыль выключена. С ней цели можно достичь: --dust extras.'
+      : 'Пыль выключена, но и с ней цели не достичь.');
+  }
+  const packs = (types: PackType[]) => types.map((type) => `${packTypeNames[type]} (--packs ${type})`).join(', ');
+  if (ways.packsForGoal.length > 0) {
+    lines.push(`Цели можно достичь с другими паками: ${packs(ways.packsForGoal)}.`);
+  } else if (ways.packsForMissing.length > 0) {
+    lines.push(`Недостающее есть в других паках: ${packs(ways.packsForMissing)}. Но всей цели с ними не достичь.`);
+  }
+  return lines.map((line) => `  ${line}`).join('\n');
 }
 
+/**
+ * `packsOnly` is the same goal without whole sets, null if it cannot be reached that way. Undefined if there is
+ * nothing to compare with.
+ */
 export function describeAnswer(
-  data: Data, s: Settings, when: When, built: Built, summary: Summary, confidence: number,
+  data: Data, s: Settings, when: When, { built, summary }: Answer, confidence: number, packsOnly?: Answer | null,
 ): string {
   const lines = [
     `Хватит с вероятностью ${confidence}%: ${count(summary.packs, 'пак', 'пака', 'паков')}`,
@@ -84,7 +123,9 @@ export function describeAnswer(
   if (built.onlyDust && summary.packs > 0) {
     lines.push('В этих паках нет ни одной карты, которой не хватает для цели. Они дают только пыль.');
   }
-  lines.push('', ...prices(data, s, when, built, summary));
+  lines.push('', `Цены, которых хватит с вероятностью ${confidence}%:`, ...prices(data, s, when, built, summary));
+  if (packsOnly === null) lines.push('Без целых наборов цели не достичь');
+  else if (packsOnly) lines.push(`Без целых наборов: ${packsAndPrices(data, s, when, packsOnly)}`);
   if (built.fixed.length > 0) lines.push('', ...purchases(data, s, when, built));
   lines.push('', ...plan(data, built, summary));
   return lines.map((line) => (line === '' ? '' : `  ${line}`)).join('\n');
@@ -97,10 +138,20 @@ function prices(data: Data, s: Settings, when: When, { fixed, unpricedPacks }: B
     if (!isUsed(data, s, when, currency)) return `${name.padEnd(14)}тогда за них ничего не продавали`;
     const whole = sum(fixed.map((purchase) => purchase.prices[currency]));
     const packs = costs[i] ?? unpricedPacks[currency]!;
-    const cells = [packs, whole, sum([packs, whole])].map((price) => money(price, currency, when));
-    return row(name, cells);
+    const cell = (price: number | NoPrice) =>
+      (typeof price === 'string' ? noPriceNames[when][price] : money(price, currency));
+    return row(name, [packs, whole, sum([packs, whole])].map(cell));
   });
-  return [row('Цена', ['паки', 'целые наборы', 'вместе']), ...rows];
+  return [row('', ['паки', 'целые наборы', 'вместе']), ...rows];
+}
+
+/** For example: 1 039 паков, 103 900 золота, 1 234,56 доллара. */
+function packsAndPrices(data: Data, s: Settings, when: When, { built, summary }: Answer): string {
+  const prices = s.currencies
+    .map((currency, i) => ({ currency, price: summary.costs[i] ?? built.unpricedPacks[currency]! }))
+    .filter(({ currency }) => isUsed(data, s, when, currency))
+    .map(({ currency, price }) => priceInWords(price, currency, noPackPriceNames[when]));
+  return [count(summary.packs, 'пак', 'пака', 'паков'), ...prices].join(', ');
 }
 
 /** Whether the shop sold anything at all for a currency. */
@@ -114,7 +165,7 @@ function purchases(data: Data, s: Settings, when: When, { fixed }: Built): strin
   return [
     'Целые наборы:',
     ...fixed.map(({ set, what, prices }) => {
-      const each = currencies.map((currency) => `${currencyNames[currency]} ${money(prices[currency], currency, when)}`);
+      const each = currencies.map((currency) => priceInWords(prices[currency], currency, noPriceNames[when]));
       return `  ${setNames[set]}, ${wholeSetNames[what]}: ${each.join(', ')}`;
     }),
   ];
@@ -187,11 +238,19 @@ function sum(prices: (number | NoPrice)[]): number | NoPrice {
 }
 
 /** `price` is in hundredths, but gold and runestones are in whole units. */
-function money(price: number | NoPrice, currency: string, when: When): string {
-  if (typeof price === 'string') return noPriceNames[when][price];
+function money(price: number, currency: string): string {
   return currency === 'gold' || currency === 'runestones'
     ? whole(price)
     : (price / 100).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/** For example: 1 500 рун, or: за доллары США не продаётся. */
+function priceInWords(price: number | NoPrice, currency: string, reasons: Reasons): string {
+  if (typeof price === 'string') return `за ${currencyNames[currency]} ${reasons[price]}`;
+  if (currency === 'runestones') return count(price, 'руна', 'руны', 'рун');
+  // A number with a fraction takes the same form of the word whatever it is.
+  const words: Record<string, string> = { gold: 'золота', USD: 'доллара', EUR: 'евро', GBP: 'фунта' };
+  return `${money(price, currency)} ${words[currency]}`;
 }
 
 function whole(number: number): string {

@@ -180,7 +180,8 @@ export function buildRequest(data: Data, s: Settings, when: 'then' | 'now'): Bui
 
   // The mode `outside-goal` needs the cards outside the goal too.
   const inPacks = new Set(offers.flatMap(({ slots }) => slots.flat()));
-  const listed = entries.filter((entry) => entry.inGoal || entry.isCollected || bought.has(entry) || inPacks.has(entry));
+  const listed = entries.filter((entry) =>
+    entry.inGoal || entry.isCollected || bought.has(entry) || inPacks.has(entry));
   const positions = new Map(listed.map((entry, position) => [entry, position]));
 
   const packs: EngineRequest['packs'] = [];
@@ -295,7 +296,9 @@ function cardEntries(data: Data, s: Settings, { version, date }: Moment, goal: S
 }
 
 /** Copies of a card that count for the goal. There can be more of them than the goal needs. */
-function countedCopies({ owned, locked }: Entry, quality: Quality, dust: DustMode, rules: EngineRules): number {
+export function countedCopies(
+  { owned, locked }: Pick<EngineCard, 'owned' | 'locked'>, quality: Quality, dust: DustMode, rules: EngineRules,
+): number {
   const [normal, golden, signature] = owned;
   if (quality === 'golden') return golden;
   if (quality === 'signature') return signature;
@@ -460,7 +463,7 @@ function isGift({ gift }: CardSpan, quality: 'normal' | 'golden'): boolean {
 }
 
 /** Copies that fit in a deck, which is also what a goal asks for. */
-function playset({ rarity }: CardSpan): number {
+export function playset({ rarity }: { rarity: Rarity }): number {
   return rarity === 'legendary' ? 1 : 2;
 }
 
