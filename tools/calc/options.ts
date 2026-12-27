@@ -1,0 +1,222 @@
+// The options of `node tools/calc.ts`: what they mean, what they may be, and the help.
+
+import { availableParallelism } from 'node:os';
+import { parseArgs } from 'node:util';
+
+import type { Settings } from '../../src/model/buildRequest.ts';
+import type { Data, PackType } from '../../src/model/types.ts';
+import {
+  classNames, currencyNames, dustNames, packName, packTypeNames, qualityNames, rarityNames, setNames,
+} from './names.ts';
+
+export interface Options {
+  settings: Settings;
+  /** From 1 to 99. */
+  confidence: number;
+  trials: number;
+  seed: bigint;
+  threads: number;
+}
+
+/** A mistake in the options. The message is for the person who typed them. */
+export class OptionError extends Error {
+  override name = 'OptionError';
+}
+
+/** The engine takes no more trials at once, and no more free packs of a kind. */
+const MOST_TRIALS = 1_000_000n;
+const MOST_GIFTS = 100_000n;
+const MOST_THREADS = 256n;
+const MOST_SEED = 2n ** 64n - 1n;
+
+const FLAGS = ['no-mini-sets', 'core', 'help'] as const;
+const WITH_VALUE = [
+  'version', 'sets', 'rarities', 'classes', 'quality', 'percent', 'packs', 'class', 'extra', 'dust', 'currencies',
+  'confidence', 'trials', 'seed', 'threads',
+] as const;
+
+type Values = Partial<Record<(typeof WITH_VALUE)[number], string> & Record<(typeof FLAGS)[number], true>>;
+
+/** Null if the person asks for help. */
+export function parseOptions(args: string[], data: Data): Options | null {
+  const values = read(args);
+  if (values.help) return null;
+
+  const text = (name: (typeof WITH_VALUE)[number], byDefault: string) => values[name] ?? byDefault;
+  const whole = (name: (typeof WITH_VALUE)[number], byDefault: string, least: bigint, most: bigint) =>
+    wholeNumber(`--${name}`, text(name, byDefault), least, most);
+
+  const mainPack = oneOf('--packs', text('packs', 'expansion'), packTypeNames) as PackType;
+  if (values.class !== undefined && mainPack !== 'class') {
+    throw new OptionError('--class: работает только вместе с --packs class.');
+  }
+  const { NEUTRAL: _, ...playable } = classNames;
+
+  return {
+    settings: {
+      version: version(text('version', data.versions.at(-1)!.id), data),
+      goal: {
+        sets: sets(text('sets', 'all'), data),
+        rarities: listOf('--rarities', text('rarities', Object.keys(rarityNames).join()), rarityNames),
+        classes: text('classes', 'all').toLowerCase() === 'all' ? 'all' : listOf('--classes', values.classes!, classNames),
+        quality: oneOf('--quality', text('quality', 'any'), qualityNames),
+        percent: Number(whole('percent', '100', 1n, 100n)),
+      },
+      mainPack,
+      packClass: values.class === undefined ? null : oneOf('--class', values.class, playable),
+      extraPacks: values.extra === undefined ? [] : extraPacks(values.extra, data),
+      dust: oneOf('--dust', text('dust', 'extras'), dustNames),
+      buyMiniSets: !values['no-mini-sets'],
+      countCore: values.core ?? false,
+      collection: null,
+      currencies: listOf('--currencies', text('currencies', 'gold,USD,runestones'), currencyNames),
+    },
+    confidence: Number(whole('confidence', '90', 1n, 99n)),
+    trials: Number(whole('trials', '10000', 1n, MOST_TRIALS)),
+    seed: whole('seed', '1', 0n, MOST_SEED),
+    threads: Number(whole('threads', String(availableParallelism()), 1n, MOST_THREADS)),
+  };
+}
+
+function read(args: string[]): Values {
+  const options = Object.fromEntries([
+    ...FLAGS.map((name) => [name, { type: 'boolean' as const }]),
+    ...WITH_VALUE.map((name) => [name, { type: 'string' as const }]),
+  ]);
+  // In the strict mode the messages are in English and for programmers.
+  const { tokens } = parseArgs({ args, options, strict: false, tokens: true });
+  const values: Record<string, string | true> = {};
+  for (const token of tokens) {
+    if (token.kind === 'positional') throw new OptionError(`Непонятное слово «${token.value}». Все параметры покажет --help.`);
+    if (token.kind === 'option-terminator') continue;
+    const { name, rawName, value } = token;
+    if (!(name in options)) throw new OptionError(`Нет такого параметра: ${rawName}. Все параметры покажет --help.`);
+    const isFlag = options[name].type === 'boolean';
+    if (isFlag && value !== undefined) throw new OptionError(`${rawName}: этому параметру не нужно значение.`);
+    if (!isFlag && value === undefined) throw new OptionError(`${rawName}: после параметра нужно значение.`);
+    values[name] = value ?? true;
+  }
+  return values;
+}
+
+function wholeNumber(name: string, text: string, least: bigint, most: bigint): bigint {
+  const number = /^\d+$/.test(text) ? BigInt(text) : null;
+  if (number === null || number < least || number > most) {
+    const [from, to] = [least, most].map((limit) => limit.toLocaleString('ru-RU'));
+    throw new OptionError(`${name}: нужно целое число от ${from} до ${to}, а не «${text}».`);
+  }
+  return number;
+}
+
+/** A key of `names`. Capital and small letters are the same. */
+function oneOf<Key extends string>(name: string, text: string, names: Record<Key, string>): Key {
+  const keys = Object.keys(names) as Key[];
+  const key = keys.find((key) => key.toLowerCase() === text.trim().toLowerCase());
+  if (key === undefined) throw new OptionError(`${name}: не бывает «${text}». Можно выбрать:\n${table(names)}`);
+  return key;
+}
+
+function listOf<Key extends string>(name: string, text: string, names: Record<Key, string>): Key[] {
+  return [...new Set(text.split(',').map((part) => oneOf(name, part, names)))];
+}
+
+function version(text: string, { versions }: Data): string {
+  if (versions.some(({ id }) => id === text)) return text;
+  const before = /^\d{4}-\d\d-\d\d$/.test(text) && versions.findLast(({ id }) => id < text);
+  const hint = before
+    ? `Для этой даты подходит предыдущая версия: ${before.id}.`
+    : `Нужна дата от ${versions[0].id} до ${versions.at(-1)!.id}. Список версий покажет --help.`;
+  throw new OptionError(`--version: нет версии «${text}». ${hint}`);
+}
+
+function sets(text: string, data: Data): Settings['goal']['sets'] {
+  const format = text.trim().toLowerCase();
+  return format === 'all' || format === 'standard' ? format : listOf('--sets', text, goalSets(data));
+}
+
+/** The sets that a goal can have. Every player has the cards of the others. */
+function goalSets({ sets }: Data): Record<string, string> {
+  return Object.fromEntries(sets
+    .filter(({ kind }) => kind !== 'free' && kind !== 'reward')
+    .map(({ id }) => [id, setNames[id]]));
+}
+
+function extraPacks(text: string, data: Data): Settings['extraPacks'] {
+  const names = packNames(data);
+  return text.split(',').map((part) => {
+    const [id, count, ...rest] = part.split('=');
+    if (count === undefined || rest.length > 0) {
+      throw new OptionError(`--extra: нужно писать «пак=число», например be=10, а не «${part}».`);
+    }
+    return { id: oneOf('--extra', id, names), count: Number(wholeNumber('--extra', count, 1n, MOST_GIFTS)) };
+  });
+}
+
+function packNames({ packs }: Data): Record<string, string> {
+  return Object.fromEntries(packs.map((pack) => [pack.id, packName(pack)]));
+}
+
+/** The keys and their names in two columns. */
+function table(names: Record<string, string>): string {
+  const width = Math.max(...Object.keys(names).map(({ length }) => length));
+  return Object.entries(names).map(([key, name]) => `  ${key.padEnd(width)}  ${name}`).join('\n');
+}
+
+export function help(data: Data): string {
+  const versions = data.versions.map(({ id }) => id);
+  const rows = Array.from({ length: Math.ceil(versions.length / 7) }, (_, row) => versions.slice(row * 7, row * 7 + 7));
+  return `Сколько паков Hearthstone нужно, чтобы собрать выбранные карты.
+
+Пример: node tools/calc.ts --version 2017-08-10 --sets ICECROWN --percent 100 --dust extras
+
+Цель
+  --version ДАТА       версия игры, список ниже. Без параметра последняя
+  --sets НАБОРЫ        all - все, standard - Стандарт на эту дату, или коды через запятую. Без параметра all
+  --rarities СПИСОК    редкости через запятую. Без параметра все
+  --classes СПИСОК     классы через запятую, NEUTRAL - нейтральные карты. Без параметра all, то есть все
+  --quality КОПИИ      какие копии нужны. Без параметра any
+  --percent ЧИСЛО      сколько процентов копий собрать, от 1 до 100. Без параметра 100
+
+Покупки
+  --packs ВИД          какие паки покупать. Без параметра expansion
+  --class КЛАСС        класс, если выбраны паки классов. Без параметра подходят паки всех классов
+  --extra ПАКИ         бесплатные паки, например be=10,golden-be=2. Их открывают первыми и не считают
+  --no-mini-sets       не покупать мини-наборы целиком
+  --core               считать карты бесплатного набора Core копиями исходных карт
+  --dust РЕЖИМ         что распылять. Без параметра extras
+  --currencies СПИСОК  валюты через запятую. Без параметра gold,USD,runestones
+
+Расчёт
+  --confidence ЧИСЛО   вероятность в процентах, от 1 до 99. Без параметра 90
+  --trials ЧИСЛО       сколько раз повторить открытие паков, до 1 000 000. Без параметра 10 000
+  --seed ЧИСЛО         начальное число для случайных чисел. С одним и тем же числом ответ не меняется. Без параметра 1
+  --threads ЧИСЛО      сколько потоков занять. На ответ не влияет. Без параметра все
+  --help               эта справка
+
+Редкости
+${table(rarityNames)}
+
+Классы
+${table(classNames)}
+
+Копии
+${table(qualityNames)}
+
+Виды паков
+${table(packTypeNames)}
+
+Режимы пыли
+${table(dustNames)}
+
+Валюты
+${table(currencyNames)}
+
+Версии
+${rows.map((row) => `  ${row.join('  ')}`).join('\n')}
+
+Наборы
+${table(goalSets(data))}
+
+Паки для --extra
+${table(packNames(data))}`;
+}

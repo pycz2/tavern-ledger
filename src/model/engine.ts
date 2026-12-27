@@ -59,3 +59,9 @@ export interface Batch {
   /** For each currency the price of each trial, null if a bought pack has no known price. */
   costs: (number | null)[][];
 }
+
+export type EngineError =
+  /** Says what is wrong with the request. */
+  | { kind: 'invalid-request'; details: string }
+  /** Copies of the goal that the packs on sale and dust may never give. */
+  | { kind: 'unreachable'; details: { missingCopies: number } };
