@@ -177,8 +177,17 @@ export interface Pack extends Sourced {
   id: string;
   type: PackType;
   drops: keyof RuleSet['drops'];
-  /** Sets that the pack holds, or the format whose sets it holds at the time of the opening. */
+  /**
+   * Sets that the pack holds, or the format whose sets it holds at the time of the opening. A format
+   * means its sets of kind `pack`. Other sets of the format are in the pack only if `joined` has them.
+   */
   sets: string[] | 'standard' | 'wild';
+  /**
+   * Only the Wild packs have it, for LEGACY: they give the craftable cards of this set since patch 23.4.
+   * No other pack does. The Classic pack gives the cards of EXPERT1 only, although the game shows both
+   * sets as Legacy.
+   */
+  joined?: JoinedSet[];
   /** The only class in the pack, null for all cards. */
   class: string | null;
   /** First and last day on which players could open the pack. `to` is null if they still can. */
@@ -186,6 +195,12 @@ export interface Pack extends Sourced {
   to: string | null;
   /** When the shop sold the pack on its own. Empty if it was only a gift or a part of an offer. */
   sold: Sale[];
+}
+
+/** A set that has no pack of its own and that another pack holds since `from`. */
+export interface JoinedSet extends Sourced {
+  set: string;
+  from: string;
 }
 
 export interface Sale {
@@ -210,13 +225,12 @@ export interface SignatureCard extends Sourced {
 export type PriceItem = { packType: PackType } | { set: string; what: 'adventure' | 'mini-set' };
 
 /**
- * What an item cost from one day to another. No record means that it was not on sale. Only for
- * currencies other than gold, runestones and USD it can also mean that no price was found.
+ * What an item cost from one day to another. No record means that it was not on sale in this currency.
  */
 export interface Price extends Sourced {
   /** The price of a pack type is for all packs of the type that were on sale, see `Pack.sold`. */
   item: PriceItem;
-  /** `gold`, `runestones` or a code like `USD`. */
+  /** `gold`, `runestones`, `USD`, `EUR` or `GBP`. */
   currency: string;
   from: string;
   to: string | null;

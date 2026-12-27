@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 import { isSold, packsAt, priceAt, rulesAt } from '../src/model/data.ts';
 import type {
-  CardSpan, CatchUpTable, Data, DropTable, EngineDrop, PackType, Price, Quality, Rarity, Version,
+  CardSpan, CatchUpTable, Data, DropTable, EngineDrop, PackType, Price, Quality, Rarity, Sourced, Version,
 } from '../src/model/types.ts';
 import { loadData } from '../tools/data/load.ts';
 import { signatureCards } from '../tools/data/signature.ts';
@@ -17,6 +17,8 @@ const dir = fileURLToPath(new URL('../data/', import.meta.url));
 const data = loadData(dir);
 
 const OFFICIAL = '2023-03-14';
+/** The first saved page of Blizzard that says how often golden packs give signature cards. */
+const JUNE_PAGE = 'https://web.archive.org/web/20230608061108/https://us.battle.net/support/en/article/32545';
 const PACK_TYPES: PackType[] = [
   'expansion', 'standard', 'wild', 'class', 'year', 'golden', 'golden-standard', 'golden-wild', 'signature', 'catch-up',
 ];
@@ -92,8 +94,11 @@ test('first_legendary_guarantee_by_date', () => {
     .find(({ rarity, quality }) => rarity === 'legendary' && quality === key)!.firstWithin;
   assert.equal(guarantee('2017-08-09', 'normal'), null);
   assert.equal(guarantee('2017-08-10', 'normal'), 10);
-  assert.equal(guarantee('2022-12-05', 'golden'), null);
-  assert.equal(guarantee('2022-12-06', 'golden'), 10);
+  // Blizzard's page of October 2022 is the first one with a guarantee for golden packs.
+  assert.equal(guarantee('2017-11-08', 'golden'), null);
+  assert.equal(guarantee('2022-09-26', 'golden'), null);
+  assert.equal(guarantee('2022-09-27', 'golden'), 10);
+  assert.equal(rulesAt(data, '2022-09-27').estimate, true);
 });
 
 test('official_numbers', () => {
@@ -113,9 +118,17 @@ test('official_numbers', () => {
     assert.deepEqual(rows(drops.golden), [['signature', 'legendary', 0.006, 361, null], ...golden], from);
     assert.deepEqual(rows(drops['golden-expansion']), [['signature', 'legendary', 0.05, 40, null], ...golden], from);
     assert.deepEqual(rows(drops.signature), [['signature', 'legendary', 0.151, 14, null], ...golden], from);
-    for (const key of ['normal', 'golden', 'golden-expansion', 'signature'] as const) {
+    for (const key of ['normal', 'golden-expansion', 'signature'] as const) {
       assert.equal(drops[key]!.estimate, false, `${key} from ${from}`);
     }
+  }
+
+  // The signature row of the golden packs is not on the pages before June 2023.
+  for (const { from, drops: { golden } } of data.rules) {
+    if (golden?.drops[0].quality !== 'signature') continue;
+    assert.equal(golden.source, JUNE_PAGE, from);
+    assert.equal(golden.estimate, from < '2023-06-08', from);
+    if (golden.estimate) assert.match(golden.note!, /April 2023/, from);
   }
 
   // Catch-Up packs count cards and not packs.
@@ -225,7 +238,8 @@ test('packs_by_date', () => {
   const ids = (date: string) => packsAt(data, date).map(({ id }) => id);
   assert.deepEqual(ids('2014-12-07'), ['expert1']);
   assert.deepEqual(ids('2014-12-08'), ['expert1', 'gvg']);
-  assert.deepEqual(ids('2017-10-06').filter((id) => id.startsWith('golden')), ['golden-expert1']);
+  assert.deepEqual(ids('2017-11-07').filter((id) => id.startsWith('golden')), []);
+  assert.deepEqual(ids('2017-11-08').filter((id) => id.startsWith('golden')), ['golden-expert1']);
 
   // One pack for each expansion, on sale from its first day.
   for (const set of data.sets.filter(({ kind }) => kind === 'pack')) {
@@ -258,6 +272,26 @@ test('old_packs_were_off_sale_for_a_while', () => {
   }
 });
 
+test('golden_packs_are_sold_since_patch_24_4', () => {
+  for (const { id, drops, sold } of data.packs.filter(({ type }) => type === 'golden')) {
+    if (drops === 'golden' && sold.length > 0) assert.equal(sold[0].from, '2022-09-27', id);
+  }
+  assert.equal(priceAt(data, { packType: 'golden' }, 'USD', '2022-09-26'), null);
+  for (const currency of ['USD', 'runestones']) {
+    assert.ok(priceAt(data, { packType: 'golden' }, currency, '2022-09-27')?.bundles, currency);
+  }
+});
+
+test('legacy_cards_come_from_wild_packs_only', () => {
+  const joined = data.packs.filter(({ joined }) => joined);
+  assert.deepEqual(joined.map(({ id }) => id), ['wild', 'golden-wild']);
+  for (const pack of joined) {
+    assert.deepEqual(pack.joined!.map(({ set, from }) => [set, from]), [['LEGACY', '2022-06-01']], pack.id);
+  }
+  // No other pack has them, the Classic one neither.
+  for (const { id, sets } of data.packs) assert.ok(!sets.includes('LEGACY'), id);
+});
+
 test('class_packs_have_one_class', () => {
   const classes = new Set(data.cards.flatMap((card) => card.classes));
   classes.delete('NEUTRAL');
@@ -285,6 +319,46 @@ test('known_prices', () => {
   assert.equal(bundle(naxxramas, 'gold', 1, '2015-01-01'), 3500);
   assert.equal(priceAt(data, naxxramas, 'gold', '2018-01-01'), null);
   assert.equal(bundle(naxxramas, 'gold', 1, '2024-01-01'), 2800);
+});
+
+test('prices_in_euros_and_pounds', () => {
+  const price = (item: Price['item'], currency: string, date: string) => {
+    const found = priceAt(data, item, currency, date);
+    return found && (found.bundles?.[0].price ?? 'unknown');
+  };
+  const adventure = (set: string): Price['item'] => ({ set, what: 'adventure' });
+  assert.equal(price(adventure('NAXX'), 'EUR', '2015-01-01'), 2199);
+  assert.equal(price(adventure('NAXX'), 'GBP', '2015-01-01'), 1749);
+  assert.equal(price(adventure('KARA'), 'EUR', '2017-03-21'), 1799);
+  assert.equal(price(adventure('KARA'), 'GBP', '2017-03-21'), 1399);
+  // The prices in euros and pounds rose on 22 March 2017.
+  assert.equal(price(adventure('KARA'), 'EUR', '2017-03-22'), 1999);
+  assert.equal(price(adventure('KARA'), 'GBP', '2017-03-22'), 1699);
+  assert.equal(price(adventure('NAXX'), 'EUR', '2021-02-23'), 2499);
+  assert.equal(price(adventure('NAXX'), 'GBP', '2021-02-23'), 'unknown');
+  assert.equal(price(adventure('YEAR_OF_THE_DRAGON'), 'EUR', '2021-02-23'), 1999);
+
+  const miniSet = (set: string): Price['item'] => ({ set, what: 'mini-set' });
+  assert.equal(price(miniSet('STORMWIND'), 'EUR', '2021-11-02'), 1499);
+  assert.equal(price(miniSet('STORMWIND'), 'GBP', '2021-11-02'), 1299);
+  assert.equal(price(miniSet('STORMWIND'), 'EUR', '2024-01-01'), 1499);
+  // Patch 25.4 raised the prices in pounds, and nobody wrote down the new ones.
+  assert.equal(price(miniSet('STORMWIND'), 'GBP', '2024-01-01'), 'unknown');
+  assert.equal(price(miniSet('SPACE'), 'EUR', '2025-01-21'), 1999);
+});
+
+test('every_sale_in_dollars_is_there_in_euros_and_pounds', () => {
+  const days = data.prices.flatMap(({ from, to }) => [from, to]).filter((day) => day !== null);
+  for (const { item, from, to } of data.prices.filter(({ currency }) => currency === 'USD')) {
+    for (const day of new Set([from, ...days.filter((day) => from <= day && (to === null || day <= to))])) {
+      for (const currency of ['EUR', 'GBP']) {
+        assert.ok(priceAt(data, item, currency, day), `${JSON.stringify(item)} in ${currency} on ${day}`);
+      }
+    }
+  }
+  for (const { item, currency, from } of data.prices.filter(({ currency }) => ['EUR', 'GBP'].includes(currency))) {
+    assert.ok(priceAt(data, item, 'USD', from), `${JSON.stringify(item)} in ${currency} from ${from}, but not in dollars`);
+  }
 });
 
 test('an_unknown_price_is_not_a_missing_sale', () => {
@@ -333,6 +407,19 @@ test('signature_cards_exist', () => {
   // March of the Lich King was the first set with signature cards. Cenarius got one with Caverns of Time.
   assert.equal(data.signature.filter(({ from }) => from === '2022-12-06').length, 13);
   assert.equal(data.signature.find(({ id }) => id === 36)?.from, '2023-08-31');
+
+  // Turbulus and Portalmancer Skyla.
+  for (const card of [110765, 110965]) {
+    const { from, estimate } = data.signature.find(({ id }) => id === card)!;
+    assert.deepEqual([from, estimate], ['2024-09-10', true], `card ${card}`);
+  }
+});
+
+test('disputed_signature_cards_have_a_note', () => {
+  // Reno, Finley, Brann, Elise, Sheriff Barrelbrim, Li'Na, Marin and Gnomelia.
+  const disputed = data.signature.filter(({ note }) => note?.includes('29 April 2025'));
+  assert.deepEqual(disputed.map(({ id }) => id), [2883, 2948, 2949, 2951, 100641, 104977, 106682, 109169]);
+  for (const { id, estimate } of disputed) assert.equal(estimate, true, `card ${id}`);
 });
 
 test('signature_cards_start_with_the_card_or_later', () => {
@@ -341,6 +428,8 @@ test('signature_cards_start_with_the_card_or_later', () => {
   const card = (id: number, from: number): CardSpan =>
     ({ id, set: 'A', rarity: 'legendary', classes: ['NEUTRAL'], mini: false, from, to: null });
   const names = new Map([[5, "A, B's C"], [36, 'Old'], [7, 'A Core copy']]);
+  const [disputed] = signatureCards(new Map([[109169, 'Gnomelia']]), [card(109169, 1)], versions);
+  assert.deepEqual([disputed.from, disputed.estimate, typeof disputed.note], ['2023-04-11', true, 'string']);
   assert.deepEqual(signatureCards(names, [card(5, 1), card(36, 0)], versions), [
     { id: 5, from: '2023-04-11', source: 'https://hearthstone.wiki.gg/wiki/A,_B%27s_C', estimate: false },
     { id: 36, from: '2023-08-31', source: 'https://hearthstone.wiki.gg/wiki/Old', estimate: true },
@@ -372,8 +461,12 @@ test('validate_finds_broken_rules_packs_and_prices', () => {
     [/^pack gvg: is on sale from 2014-12-01, but exists from 2014-12-08$/,
       ({ packs }) => { packs[1].sold[0].from = '2014-12-01'; }],
     [/^pack gvg: sales are not in order$/, ({ packs }) => packs[1].sold.reverse()],
-    [/^pack golden-expert1: no drop table golden on 2017-10-05$/,
-      ({ packs }) => { packs.find(({ id }) => id === 'golden-expert1')!.from = '2017-10-05'; }],
+    [/^pack golden-expert1: no drop table golden on 2017-11-07$/,
+      ({ packs }) => { packs.find(({ id }) => id === 'golden-expert1')!.from = '2017-11-07'; }],
+    [/^pack wild: unknown set ABC$/,
+      ({ packs }) => { packs.find(({ id }) => id === 'wild')!.joined![0].set = 'ABC'; }],
+    [/^pack wild: LEGACY has no source$/,
+      ({ packs }) => { packs.find(({ id }) => id === 'wild')!.joined![0].source = ''; }],
     [/^signature card 1: is not a legendary card$/, ({ signature }) => { signature[0].id = 1; }],
     [/^signature card \d+: is there twice$/, ({ signature }) => signature.push({ ...signature[0] })],
     [/^price of expansion in gold from 2014-03-11: overlaps with another price$/,
@@ -387,5 +480,29 @@ test('validate_finds_broken_rules_packs_and_prices', () => {
   for (const [problem, change] of cases) {
     const problems = broken(change);
     assert.ok(problems.some((line) => problem.test(line)), `${problem} is not in\n${problems.join('\n')}`);
+  }
+});
+
+test('every_record_says_where_it_is_from_and_if_it_is_an_estimate', () => {
+  const records = (copy: Data): Record<string, Sourced> => ({
+    'rules from 2014-03-11:': copy.rules[0],
+    'rules from 2014-03-11: normal': copy.rules[0].drops.normal!,
+    'pack gvg:': copy.packs[1],
+    [`signature card ${copy.signature[0].id}:`]: copy.signature[0],
+    'price of expansion in gold from 2014-03-11:': copy.prices[0],
+  });
+  for (const name of Object.keys(records(data))) {
+    const problems = (change: (record: Partial<Record<keyof Sourced, unknown>>) => void) => {
+      const copy = structuredClone(data);
+      change(records(copy)[name]);
+      return validate(copy);
+    };
+    for (const source of [undefined, '', 'http://a.b', 'https://', 'https://a b']) {
+      assert.deepEqual(problems((record) => { record.source = source; }), [`${name} has no source`], String(source));
+    }
+    for (const estimate of [undefined, null, 'false', 0]) {
+      assert.deepEqual(problems((record) => { record.estimate = estimate; }),
+        [`${name} does not say if it is an estimate`], String(estimate));
+    }
   }
 });

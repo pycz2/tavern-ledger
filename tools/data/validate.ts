@@ -1,7 +1,7 @@
 // Checks of the data files. Every check returns one line for each problem.
 
 import { cardsAt, isSold } from '../../src/model/data.ts';
-import type { CardSpan, CoreSpan, Data, EngineDrop, Price } from '../../src/model/types.ts';
+import type { CardSpan, CoreSpan, Data, EngineDrop, Price, Sourced } from '../../src/model/types.ts';
 import { LATE_ADDITIONS, SET_CORRECTIONS } from './corrections.ts';
 import { type BuildChanges, correctedChanges, versionOf } from './timeline.ts';
 
@@ -104,14 +104,15 @@ function checkCore({ versions, cards, core }: Data): string[] {
 
 function checkRules({ rules }: Data): string[] {
   const problems: string[] = [];
-  rules.forEach(({ from, source, drops }, index) => {
+  rules.forEach((set, index) => {
+    const { from, drops } = set;
     const report = (problem: string) => problems.push(`rules from ${from}: ${problem}`);
+    checkSource(set, report);
     if (!isDate(from)) report('has no date like 2014-12-08');
     if (index > 0 && from <= rules[index - 1].from) report('is not in order');
-    if (!source.startsWith('https://')) report('has no source');
     for (const [name, table] of Object.entries(drops)) {
       if (table === null) continue;
-      if (!table.source.startsWith('https://')) report(`${name} has no source`);
+      checkSource(table, (problem) => report(`${name} ${problem}`));
       if (table.drops.some((drop, i) => i > 0 && worth(drop) >= worth(table.drops[i - 1]))) {
         report(`${name} rows are not from the most valuable to the simplest`);
       }
@@ -132,8 +133,13 @@ function checkPacks({ sets, cards, rules, packs }: Data): string[] {
   for (const pack of packs) {
     const report = (problem: string) => problems.push(`pack ${pack.id}: ${problem}`);
     if (packs.find(({ id }) => id === pack.id) !== pack) report('is there twice');
-    if (!pack.source.startsWith('https://')) report('has no source');
+    checkSource(pack, report);
     for (const set of Array.isArray(pack.sets) ? pack.sets : []) if (!known.has(set)) report(`unknown set ${set}`);
+    for (const joined of pack.joined ?? []) {
+      checkSource(joined, (problem) => report(`${joined.set} ${problem}`));
+      if (!known.has(joined.set)) report(`unknown set ${joined.set}`);
+      if (!isDate(joined.from)) report(`${joined.from} is not a date like 2014-12-08`);
+    }
     if (pack.class !== null && !classes.has(pack.class)) report(`unknown class ${pack.class}`);
     if (!isRange(pack)) report(`impossible dates ${pack.from} to ${pack.to}`);
 
@@ -161,7 +167,7 @@ function checkSignature({ cards, signature }: Data): string[] {
     const report = (problem: string) => problems.push(`signature card ${card.id}: ${problem}`);
     if (signature.find(({ id }) => id === card.id) !== card) report('is there twice');
     if (!legendary.has(card.id)) report('is not a legendary card');
-    if (!card.source.startsWith('https://')) report('has no source');
+    checkSource(card, report);
     if (!isDate(card.from)) report(`${card.from} is not a date like 2014-12-08`);
   }
   return problems;
@@ -175,7 +181,7 @@ function checkPrices({ sets, packs, prices }: Data): string[] {
     const { item, currency, from } = price;
     const group = `${nameOf(price)} in ${currency}`;
     const report = (problem: string) => problems.push(`price of ${group} from ${from}: ${problem}`);
-    if (!price.source.startsWith('https://')) report('has no source');
+    checkSource(price, report);
     if (!isRange(price)) report(`impossible dates ${from} to ${price.to}`);
     if (currency === 'runestones' && from < RUNESTONES_FROM) report(`there were no runestones before ${RUNESTONES_FROM}`);
     if (groups.get(group)!.some((other) => other !== price && other.from >= from && other.from <= (price.to ?? '9999'))) {
@@ -198,6 +204,12 @@ function checkPrices({ sets, packs, prices }: Data): string[] {
     else if (from < released) report(`is on sale before its release on ${released}`);
   }
   return problems;
+}
+
+/** Finds a missing source or a missing mark for estimates. The compiler does not see them in the JSON files. */
+function checkSource({ source, estimate }: Sourced, report: (problem: string) => void): void {
+  if (!/^https:\/\/\S+\.\S+$/.test(source)) report('has no source');
+  if (typeof estimate !== 'boolean') report('does not say if it is an estimate');
 }
 
 type Span = CardSpan | CoreSpan;
