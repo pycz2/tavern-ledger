@@ -81,6 +81,18 @@ test('ways_out_can_be_cancelled', async () => {
   assert.ok(calls.every(([, , , passed]) => passed === signal));
 });
 
+test('cancelled_ways_out_ask_no_more', async () => {
+  const controller = new AbortController();
+  const { runner, calls } = fakeRunner(batches);
+  // The requests are built one after another with pauses, so that the page can answer in between.
+  const run: EngineRunner['run'] = (...args) => {
+    controller.abort();
+    return runner.run(...args);
+  };
+  await assert.rejects(waysOut(data, { run }, settings, 'now', [], controller.signal), { name: 'AbortError' });
+  assert.equal(calls.length, 1);
+});
+
 test('aborted_run_rejects', async (t) => {
   const { request } = build();
   const threads = new EngineThreads(1);

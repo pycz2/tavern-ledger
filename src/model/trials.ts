@@ -1,4 +1,6 @@
-// Splits a series of trials into parts that several threads can run.
+// Splits a series of trials into parts that several threads can run, and joins their answers.
+
+import type { Batch, EngineError } from './engine.ts';
 
 export interface TrialPart {
   trials: number;
@@ -20,4 +22,16 @@ export function splitTrials(trials: number, seed: bigint, mostParts: number): Tr
     // The engine takes 64 bits, and after the last number comes 0.
     seed: BigInt.asUintN(64, seed + BigInt(i * size)),
   }));
+}
+
+/** `answers` are the parts as the engine wrote them, in the order of their trials. */
+export function joinParts(answers: string[]): Batch[] | EngineError {
+  const batches: Batch[] = [];
+  for (const text of answers) {
+    const answer: Batch | { error: EngineError } = JSON.parse(text);
+    // The first failed trial decides, as in one long series.
+    if ('error' in answer) return answer.error;
+    batches.push(answer);
+  }
+  return batches;
 }

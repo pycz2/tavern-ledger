@@ -12,6 +12,9 @@ type When = 'then' | 'now';
 /** So many trials are enough to see whether a goal can be reached. */
 const FEW_TRIALS = 20;
 
+/** Resolves when the browser had a chance to draw the page. */
+const pause = () => new Promise((resolve) => setTimeout(resolve));
+
 /** What helps with a goal that cannot be reached. */
 export interface WaysOut {
   /** Whether the goal can be reached with dust. Null if dust is on. */
@@ -48,6 +51,9 @@ export async function waysOut(
   data: Data, engine: EngineRunner, settings: Settings, when: When, missing: number[], signal?: AbortSignal,
 ): Promise<WaysOut> {
   const attempt = async (changes: Partial<Settings>) => {
+    // It takes a while to build ten requests. Together they would hold the page for too long.
+    await pause();
+    signal?.throwIfAborted();
     const built = buildRequest(data, { ...settings, ...changes }, when);
     if ('kind' in built) return null;
     const isReached = !('kind' in await runGoal(engine, built, FEW_TRIALS, 1n, signal));

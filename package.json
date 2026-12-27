@@ -6,13 +6,24 @@
     "node": ">=24"
   },
   "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
     "test": "node --test \"tests/**/*.test.ts\"",
-    "check": "tsc --noEmit",
+    "e2e": "playwright test",
+    "check": "tsc && tsc --project src",
     "build:wasm": "export PATH=\"$PATH:$HOME/.cargo/bin\" && rustup target add wasm32-unknown-unknown --toolchain stable && rustc=\"$(rustup which rustc --toolchain stable)\" && PATH=\"$(dirname \"$rustc\"):$PATH\" wasm-pack build crates/engine-wasm --target web --release",
     "data": "node tools/data/build.ts"
   },
+  "dependencies": {
+    "@preact/signals": "^2.12.0",
+    "preact": "^11.3.0"
+  },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@preact/preset-vite": "^2.10.6",
     "@types/node": "^24.19.5",
-    "typescript": "^7.1.2"
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
   }
 }

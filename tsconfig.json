@@ -4,10 +4,11 @@
     "module": "nodenext",
     "types": ["node"],
     "strict": true,
+    "skipLibCheck": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["src", "tools", "tests"]
+  "include": ["tools", "tests", "e2e", "*.config.ts"]
 }

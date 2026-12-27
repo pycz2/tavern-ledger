@@ -5,7 +5,7 @@ import { Worker } from 'node:worker_threads';
 
 import type { Batch, EngineError, EngineRequest } from '../../src/model/engine.ts';
 import type { EngineRunner } from '../../src/model/runner.ts';
-import { splitTrials } from '../../src/model/trials.ts';
+import { joinParts, splitTrials } from '../../src/model/trials.ts';
 import type { Task } from '../worker.ts';
 
 /** So many parts for each thread, so that a slow thread does not keep the others waiting. */
@@ -41,14 +41,7 @@ export class EngineThreads implements EngineRunner {
     const text = JSON.stringify(request);
     const jobs = splitTrials(trials, seed, this.#threads.length * PARTS_PER_THREAD)
       .map((part): Job => ({ task: { request: text, ...part }, ...Promise.withResolvers<string>() }));
-    const answers: (Batch | { error: EngineError })[] = (await this.#do(jobs, signal)).map((part) => JSON.parse(part));
-    // The first failed trial decides, as in one long series.
-    const batches: Batch[] = [];
-    for (const answer of answers) {
-      if ('error' in answer) return answer.error;
-      batches.push(answer);
-    }
-    return batches;
+    return joinParts(await this.#do(jobs, signal));
   }
 
   async close(): Promise<void> {

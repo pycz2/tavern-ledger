@@ -2,3 +2,6 @@ target/
 node_modules/
 .cache/
 crates/engine-wasm/pkg/
+dist/
+test-results/
+playwright-report/

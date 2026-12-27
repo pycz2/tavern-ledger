@@ -1,0 +1,115 @@
+// What the player chose, the link that says the same, and the calculation that follows both.
+
+import { batch, effect, type ReadonlySignal, signal } from '@preact/signals';
+
+import type { Settings } from '../../model/buildRequest.ts';
+import type { EngineRunner } from '../../model/runner.ts';
+import type { Data } from '../../model/types.ts';
+import { type Calculation, calculate } from '../calc/calculation.ts';
+import { DEFAULT_CONFIDENCE, defaultSettings, fromLink, toLink } from './link.ts';
+
+/**
+ * So many milliseconds after the last change the calculation starts and the address changes. Safari takes no more than
+ * 100 new addresses in 10 seconds, and a slider gives more.
+ */
+const PAUSE = 200;
+
+// Everything here gets its first real value from `start`, and the page is drawn only after that.
+let data: Data;
+let runner: EngineRunner;
+const chosen = signal<Settings>(null!);
+
+export const settings: ReadonlySignal<Settings> = chosen;
+
+/** In percent. It changes nothing in the calculation, so the page may set it at any time. */
+export const confidence = signal(DEFAULT_CONFIDENCE);
+
+export const calculation = signal<Calculation>({
+  status: 'running', emptyGoal: false, same: false, then: { kind: 'waiting' }, now: { kind: 'waiting' },
+});
+
+/** `calculation` still belongs to earlier settings: there is no answer for the new ones yet. */
+export const stale = signal(true);
+
+/** The last link had something that the site does not know. The first change of the player ends this. */
+export const hasLinkFlaws = signal(false);
+
+let running: { cancel(): void } | undefined;
+let nextRun: ReturnType<typeof setTimeout> | undefined;
+let nextLink: ReturnType<typeof setTimeout> | undefined;
+
+/** Reads the address and starts the first calculation. The page calls it once. */
+export function start(gameData: Data, engine: EngineRunner) {
+  data = gameData;
+  runner = engine;
+  readAddress();
+  run();
+  addEventListener('hashchange', readAddress);
+  effect(() => {
+    const link = toLink(data, settings.value, confidence.value);
+    clearTimeout(nextLink);
+    nextLink = setTimeout(() => writeAddress(link), PAUSE);
+  });
+}
+
+export function update(change: Partial<Settings>) {
+  batch(() => {
+    hasLinkFlaws.value = false;
+    apply({ ...settings.value, ...change });
+  });
+}
+
+export function updateGoal(change: Partial<Settings['goal']>) {
+  update({ goal: { ...settings.value.goal, ...change } });
+}
+
+/** The usual settings. The collection stays, because it is no setting for the player. */
+export function reset() {
+  batch(() => {
+    confidence.value = DEFAULT_CONFIDENCE;
+    update({ ...defaultSettings(data), collection: settings.value.collection });
+  });
+}
+
+/** Runs the same calculation again after a failure. */
+export function retry() {
+  stale.value = true;
+  run();
+}
+
+function apply(next: Settings) {
+  running?.cancel();
+  chosen.value = next;
+  stale.value = true;
+  clearTimeout(nextRun);
+  nextRun = setTimeout(run, PAUSE);
+}
+
+function run() {
+  clearTimeout(nextRun);
+  running?.cancel();
+  running = calculate(data, runner, settings.value, (next) => {
+    batch(() => {
+      calculation.value = next;
+      stale.value = false;
+    });
+  });
+}
+
+/** Also when the player pastes another link into the address bar. */
+function readAddress() {
+  const link = fromLink(data, location.hash);
+  batch(() => {
+    // A link never has a collection.
+    apply({ ...link.settings, collection: settings.value?.collection ?? null });
+    confidence.value = link.confidence;
+    hasLinkFlaws.value = link.ignored.length > 0;
+  });
+}
+
+function writeAddress(link: string) {
+  const shown = fromLink(data, location.hash);
+  // An address that already means the same stays as it is, even if it has flaws or could be shorter.
+  if (link === toLink(data, shown.settings, shown.confidence)) return;
+  history.replaceState(null, '', link || location.pathname + location.search);
+}
