@@ -19,16 +19,17 @@ test('sizes', () => {
   const sizeOf = (isWanted: (name: string) => boolean) =>
     files.filter(({ name }) => isWanted(name)).reduce((sum, { size }) => sum + size, 0);
 
-  // A page takes the program with the texts and names of one language. The names of the cards come only if it has to
-  // name one.
+  // A page takes the program with the texts and names of one language. The names of the cards and the codes of their
+  // pictures come only if it has to name one.
   const codes = Object.keys(LANGUAGES);
-  const isOfLanguage = (name: string) => codes.some((code) => [`${code}.js`, `${code}.json`, `cards-${code}.json`].includes(name));
+  const isExtra = (name: string) => codes.some((code) => [`${code}.js`, `${code}.json`, `cards-${code}.json`].includes(name))
+    || name === 'codes.json';
   for (const code of LOCALE_CODES) {
     expect(files.map(({ name }) => name)).toContain(`${code}.js`);
     const names = LOCALES[code].game === null ? 'en.json' : `${code}.json`;
     expect(files.map(({ name }) => name)).toContain(names);
-    expect(sizeOf((name) => name.endsWith('.js') && (name === `${code}.js` || !isOfLanguage(name))), code).toBeLessThan(80);
-    expect(sizeOf((name) => name.endsWith('.json') && (name === names || !isOfLanguage(name))), code).toBeLessThan(80);
+    expect(sizeOf((name) => name.endsWith('.js') && (name === `${code}.js` || !isExtra(name))), code).toBeLessThan(80);
+    expect(sizeOf((name) => name.endsWith('.json') && (name === names || !isExtra(name))), code).toBeLessThan(80);
   }
   // No language needs both the Cyrillic letters and the ones of Polish.
   for (const other of [/-cyrillic-/, /-latin-ext-/]) {

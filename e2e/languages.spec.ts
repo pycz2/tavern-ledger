@@ -42,17 +42,30 @@ async function expectGoodLayout(page: Page, address: (hash: string) => string) {
     await page.locator('details').evaluateAll((all: HTMLDetailsElement[]) => {
       for (const details of all) details.open = true;
     });
-    for (const width of WIDTHS) {
-      await page.setViewportSize({ width, height: 900 });
-      // The chart draws itself again for its new width.
-      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      expect.soft(await page.evaluate(cutTexts), `${hash}, ${width}`).toEqual([]);
-      expect.soft(await page.evaluate(textsOffTheLines), `${hash}, ${width}`).toEqual([]);
-    }
-    if (i === 2) continue;
-    const { violations } = await new AxeBuilder({ page }).analyze();
-    expect.soft(violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html)]), hash).toEqual([]);
+    await expectGoodWidths(page, hash);
+    if (i < 2) await expectNoBarriers(page, hash);
   }
+  await page.locator('.collection [data-home]').click();
+  await page.locator('dialog .set-row [aria-expanded]').first().click();
+  // The names of the cards come after the rows.
+  await expect(page.locator('dialog .card-name').first()).not.toHaveText('…');
+  await expectGoodWidths(page, 'collection');
+  await expectNoBarriers(page, 'collection');
+}
+
+async function expectGoodWidths(page: Page, what: string) {
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 900 });
+    // The chart draws itself again for its new width.
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    expect.soft(await page.evaluate(cutTexts), `${what}, ${width}`).toEqual([]);
+    expect.soft(await page.evaluate(textsOffTheLines), `${what}, ${width}`).toEqual([]);
+  }
+}
+
+async function expectNoBarriers(page: Page, what: string) {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect.soft(violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html)]), what).toEqual([]);
 }
 
 for (const code of LOCALE_CODES) {

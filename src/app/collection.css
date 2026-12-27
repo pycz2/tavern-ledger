@@ -499,6 +499,9 @@
 }
 
 .card-names .card-name > button {
+  /* A button puts its words in the middle, which would be between two lines. */
+  display: flex;
+  align-items: start;
   min-inline-size: var(--control);
   min-block-size: calc(2 * var(--line));
 }
