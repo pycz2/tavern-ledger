@@ -70,6 +70,16 @@ test('bar_comes_when_the_numbers_leave', async ({ page }) => {
   await expect(bar(page)).toBeHidden();
 });
 
+test('bar_waits_for_numbers_below_the_window', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 600 });
+  // The reasons of both sides need more room than the window has.
+  await openCalculator(page, '#v=2018-12-04&sets=HOF&dust=off');
+  await expect(page.getByRole('region', { name: 'Then' }).getByRole('listitem').first()).toBeAttached();
+  await expect(bar(page)).toBeHidden();
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await expect(bar(page)).toBeVisible();
+});
+
 test('long_texts_fit', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await openCalculator(page, '#v=2018-12-04&sets=HOF&packs=golden&q=golden');

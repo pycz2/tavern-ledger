@@ -26,21 +26,21 @@
   </head>
   <body>
     <div id="root">
-      <!-- The program takes its place at once. An old browser cannot run it, and then these words come. -->
+      <!-- The program takes its place at once. These words come if it cannot run or needs very long to load. -->
       <style>
-        #old-browser {
+        #no-program {
           margin: 2rem;
-          animation: 5s step-end backwards old-browser;
+          animation: 5s step-end backwards no-program;
         }
-        @keyframes old-browser {
+        @keyframes no-program {
           from {
             visibility: hidden;
           }
         }
       </style>
-      <p id="old-browser">
-        This site needs a newer browser with JavaScript.<br />
-        <span lang="ru">Для этого сайта нужен более новый браузер с включённым JavaScript.</span>
+      <p id="no-program">
+        The page is still loading. If nothing else comes, open it in a newer browser with JavaScript turned on.<br />
+        <span lang="ru">Страница ещё загружается. Если ничего не появится, откройте её в более новом браузере с включённым JavaScript.</span>
       </p>
     </div>
     <script type="module" src="/src/app/main.tsx"></script>

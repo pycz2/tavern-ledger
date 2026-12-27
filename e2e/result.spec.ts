@@ -83,29 +83,31 @@ test('unreachable_offers_dust', async ({ page }) => {
   for (const name of ['Then', 'Now']) await expect(side(page, name)).toContainText(/\d packs/);
 });
 
+/** No pack has one of these cards. */
+const signatures = '#v=2024-03-19&q=signature';
+
 test('signature_goal_names_the_card', async ({ page }) => {
   // The longest calculation of all: thousands of packs for each trial.
   test.slow();
-  await page.goto('#q=signature');
-  // Today it is one card in both languages. New sets can bring others.
-  const cards = page.locator('.card-names li');
-  await expect(cards.first()).toHaveText(/^[A-Z].+/);
+  await page.goto(signatures);
+  await expect(side(page, 'Then')).toContainText('The chosen packs cannot complete this goal: 1 copy is missing. These packs do not have it,');
+  await expect(side(page, 'Then')).toContainText('Gnomelia, S.A.F.E. Pilot');
   await page.getByLabel('Language').selectOption('ru');
-  await expect(cards.first()).toHaveText(/^[А-ЯЁ].+/);
-  await expect(side(page, 'Сегодня')).toContainText(/С выбранными паками цели не достичь: не хватит \d+ копи/);
+  await expect(side(page, 'Тогда')).toContainText('С выбранными паками цели не достичь: не хватит 1 копии. В этих паках её нет,');
+  await expect(side(page, 'Тогда')).toContainText('Гномелия из СПАС');
   // Nothing gives the whole goal, so the button asks for a little less.
-  await page.getByRole('button', { name: /Собирать \d+\s%/ }).click();
+  await side(page, 'Тогда').getByRole('button', { name: /Собирать \d+\s%/ }).click();
   await expect(page.getByRole('status')).toHaveText(/Ответ готов\./, { timeout: 180_000 });
-  await expect(side(page, 'Сегодня')).toContainText(/\d пак/);
+  await expect(side(page, 'Тогда')).toContainText(/\d пак/);
 });
 
 test('names_that_did_not_load_can_be_asked_again', async ({ page }) => {
   await page.route('**/cards-en-*.json', (route) => route.abort());
-  await page.goto('#q=signature');
-  await expect(page.getByText('The names of the cards did not load.')).toBeVisible();
+  await page.goto(signatures);
+  await expect(page.getByText('The names of the cards did not load.').first()).toBeVisible();
   await page.unroute('**/cards-en-*.json');
-  await button(page, 'Try again').click();
-  await expect(page.locator('.card-names li').first()).toHaveText(/^[A-Z].+/);
+  await side(page, 'Then').getByRole('button', { name: 'Try again' }).click();
+  await expect(side(page, 'Then')).toContainText('Gnomelia');
 });
 
 test('empty_goal_offers_a_fix', async ({ page }) => {

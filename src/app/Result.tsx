@@ -33,8 +33,11 @@ function Answers({ data }: { data: Data }) {
     // The numbers stand in the upper half.
     const HALF = 0.5;
     const observer = new IntersectionObserver((entries) => {
-      areNumbersInSight.value = entries.at(-1)!.intersectionRatio >= HALF;
-    }, { threshold: HALF });
+      const { intersectionRatio, boundingClientRect } = entries.at(-1)!;
+      // Below the window they are still to come.
+      areNumbersInSight.value = intersectionRatio >= HALF || boundingClientRect.top >= 0;
+      // Of a block higher than two windows there is never a half to see.
+    }, { threshold: [0, HALF] });
     observer.observe(place.current!);
     return () => {
       observer.disconnect();

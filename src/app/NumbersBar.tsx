@@ -12,7 +12,7 @@ import { sidesOf } from './sides.ts';
 import { calculation, confidence, stale } from './state/settings.ts';
 import { Icon } from './ui/Icon.tsx';
 
-/** Whether the large numbers are in the window. */
+/** False as soon as the large numbers have left the window at its upper edge. */
 export const areNumbersInSight = signal(true);
 
 export function NumbersBar({ data }: { data: Data }) {

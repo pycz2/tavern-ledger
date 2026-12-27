@@ -6,7 +6,6 @@ import { useEffect, useRef } from 'preact/hooks';
 import { t } from '../i18n/index.ts';
 import { Footer } from './Footer.tsx';
 import { Header } from './Header.tsx';
-import { areNumbersInSight } from './NumbersBar.tsx';
 import { PackOpening } from './PackOpening.tsx';
 
 /** A place without content is not shown. */
@@ -71,9 +70,9 @@ function AnswerPage({ children }: { children: ComponentChildren }) {
 function scrollBack({ target, currentTarget: page }: TargetedFocusEvent<HTMLDivElement>) {
   const topOf = (element: Element) => element.getBoundingClientRect().top;
   const element = target as Element;
-  // The bar with the numbers covers this much, and the browser does not know it.
-  const BAR = 64;
-  if (topOf(element) >= (areNumbersInSight.value ? 0 : BAR)) return;
+  // On a wide screen the bar with the numbers can cover the upper edge, and the browser does not know it.
+  const bar = document.querySelector('.numbers-bar')?.getBoundingClientRect();
+  if (topOf(element) >= (bar?.top === 0 ? bar.bottom : 0)) return;
   const MARGIN = 16;
   scrollBy({ top: topOf(page.parentElement!) + topOf(element) - topOf(page) - MARGIN, behavior: 'instant' });
 }

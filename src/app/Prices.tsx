@@ -11,7 +11,7 @@ import { SideName } from './Answer.tsx';
 import type { Alternative } from './calc/calculation.ts';
 import { SettingsButton } from './SettingsButton.tsx';
 import { type AnsweredSide, answeredSides, type Side, sidesOf } from './sides.ts';
-import { calculatedSettings, confidence, stale } from './state/settings.ts';
+import { calculatedSettings, calculation, confidence, stale } from './state/settings.ts';
 import { Section } from './ui/Section.tsx';
 
 /** In the order of the currencies of the settings. */
@@ -28,8 +28,9 @@ export function Prices({ data }: { data: Data }) {
   const { prices: texts } = t.value;
 
   const hasWholeSets = sides.some(({ state }) => state.built.fixed.length > 0);
-  const isCompared = goal!.percent < 100 && hasWholeSets;
-  const others = isCompared ? sides.map(withoutWholeSets) : [];
+  const others = goal!.percent < 100 && hasWholeSets ? sides.map(withoutWholeSets) : [];
+  // After a failure nothing more comes.
+  const isCompared = others.length > 0 && !(calculation.value.status === 'failed' && others.includes(null));
   const isUsed = ({ date }: Side, currency: string) => isCurrencyUsed(data, currency, date);
   return (
     <Section title={texts.title} class="prices" aria-busy={stale.value}>
