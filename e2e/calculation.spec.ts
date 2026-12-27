@@ -94,6 +94,8 @@ test('broken_engine_shows_retry', async ({ page }) => {
   await retry(page).click();
   await expectAnswers(page, '342 packs', '323 packs');
   await expect(page.getByRole('alert')).toHaveCount(0);
+  // The same button brought the advice too.
+  await expect(page.locator('.advice-pack')).toHaveText('Knights of the Frozen Throne');
 });
 
 test('broken_thread_shows_retry', async ({ page }) => {
