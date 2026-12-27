@@ -31,6 +31,9 @@ export const calculation = signal<Calculation>({
 /** `calculation` still belongs to earlier settings: there is no answer for the new ones yet. */
 export const stale = signal(true);
 
+/** The settings that `calculation` belongs to. Null before the first answer. */
+export const calculatedSettings = signal<Settings | null>(null);
+
 /** The last link had something that the site does not know. The first change of the player ends this. */
 export const hasLinkFlaws = signal(false);
 
@@ -101,12 +104,21 @@ function apply(next: Settings) {
 function run() {
   clearTimeout(nextRun);
   running?.cancel();
-  running = calculate(data, runner, settings.value, (next) => {
+  const current = settings.value;
+  running = calculate(data, runner, current, (next) => {
+    // Half of an answer does not take the place of a whole one, or most of the page would vanish for a moment.
+    if (stale.value && calculatedSettings.value !== null && isHalf(next)) return;
     batch(() => {
       calculation.value = next;
+      calculatedSettings.value = current;
       stale.value = false;
     });
   });
+}
+
+/** One side has its first answer, and the other one is still to come. */
+function isHalf({ status, emptyGoal, then, now }: Calculation): boolean {
+  return status === 'running' && !emptyGoal && (then.kind === 'waiting' || now.kind === 'waiting');
 }
 
 /** Also when the player pastes another link into the address bar. */

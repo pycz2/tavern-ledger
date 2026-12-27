@@ -79,19 +79,7 @@ export const en = {
 
   packsTitle: 'Which packs to open',
   mainPack: 'Main kind',
-  packTypes: {
-    expansion: 'Expansion packs',
-    standard: 'Standard packs',
-    wild: 'Wild packs',
-    class: 'Packs of one class',
-    year: 'Year packs',
-    golden: 'Golden packs',
-    'golden-standard': 'Golden Standard packs',
-    'golden-wild': 'Golden Wild packs',
-    signature: 'Signature packs',
-    'catch-up': 'Catch-Up packs',
-  },
-  /** One of the packs above in a list. */
+  /** One of `packTypes` in a list. */
   packsFrom: (packs: string, date: string) => `${packs} (from ${date})`,
   packsNotYet: (date: string) => `These packs are available from ${date} on. There will be no answer for “Then”.`,
   packClass: 'Class',
@@ -123,22 +111,128 @@ export const en = {
   countCore: 'Count copies from the Core set',
   countCoreHint: 'Every player has this set for free',
   currencies: 'Show prices in',
-  currencyNames: { gold: 'Gold', runestones: 'Runestones', USD: 'US dollars', EUR: 'Euros', GBP: 'Pounds' },
+  currencyNames: { gold: 'Gold', runestones: 'Runestones', USD: 'US dollars', EUR: 'Euros', GBP: 'Pounds' } as Record<string, string>,
 
   calculating: 'Calculating…',
   recalculating: 'Recalculating…',
   refining: 'This is a first answer. Working out a more exact one…',
-  done: 'The answer is ready.',
   failed: 'The calculation did not work. Check your internet connection and try again.',
 
   packs: (number: number) => count(number, 'pack', 'packs'),
   /** The word alone, for a number that is drawn apart from it. */
   packsWord: (number: number) => form(number, 'pack', 'packs'),
-  enough: (percent: number) => `enough with ${percent}% probability`,
+  enough: (percent: string) => `enough with ${percent} probability`,
   trials: (number: number) => `based on ${count(number, 'trial', 'trials')}`,
   emptyGoal: 'This version has no cards that fit your goal.',
-  missingPacks: 'These packs are not available.',
   unreachable: (copies: number) => `You cannot reach this goal: there is no way to get ${count(copies, 'copy', 'copies')}.`,
+
+  // The answer, its price and what stands in the way of a goal. Names, numbers and prices come as finished texts.
+  answer: {
+    average: (packs: string) => `${packs} on average`,
+    error: (low: string, high: string) => `margin of error: ${low} to ${high}`,
+    smallError: 'margin of error: less than one pack',
+    nothingToBuy: 'you do not need to buy packs',
+    wholeSetsAreEnough: 'The whole sets already have all the cards.',
+    onlyDust: 'None of the cards that you miss come from these packs. They only give dust.',
+    /** Only for who hears the page: the numbers of the finished answer. */
+    ready: (answers: string) => `The answer is ready. ${answers}`,
+    emptyGoal: 'The goal is empty.',
+    noAnswer: 'the goal is out of reach',
+  },
+  chart: {
+    title: 'How much depends on luck',
+    /** For who hears the page. */
+    label: 'A chart of how many packs players need. The table under it has the numbers.',
+    explanation: 'The taller a column, the more players need that many packs.',
+    within: (packs: string, share: string) => `With ${packs}, the goal is complete for ${share} of players.`,
+    withinBoth: (packs: string, then: string, now: string) =>
+      `With ${packs}, the goal is complete for ${then} of players then and ${now} now.`,
+    probability: 'Probability',
+    table: 'The same as a table',
+  },
+  trouble: {
+    filters: {
+      sets: { reason: (names: string) => `The goal only has cards of these sets: ${names}.`, none: 'The goal has no set.', fix: 'All sets' },
+      classes: { reason: (names: string) => `The goal only has cards of these classes: ${names}.`, none: 'The goal has no class.', fix: 'All classes' },
+      rarities: { reason: 'The chosen rarities have no such cards.', none: 'The goal has no rarity.', fix: 'All rarities' },
+      quality: {
+        golden: 'The goal only counts golden copies.', signature: 'The goal only counts signature copies.', fix: 'Any copies',
+      },
+    },
+    wholeGoal: 'All cards of this version',
+    packs: {
+      then: {
+        'not-sold': (packs: string) => `The shop did not sell these packs then: ${packs}.`,
+        'not-there': (packs: string) => `These packs did not exist yet: ${packs}.`,
+      },
+      now: {
+        'not-sold': (packs: string) => `The shop does not sell these packs now: ${packs}.`,
+        'not-there': (packs: string) => `These packs do not exist now: ${packs}.`,
+      },
+    },
+    added: {
+      then: (packs: string) => `You added packs that did not exist yet: ${packs}.`,
+      now: (packs: string) => `You added packs that do not exist now: ${packs}.`,
+    },
+    removePacks: 'Remove these packs',
+    openPacks: (packs: string) => `Open ${packs}`,
+    neitherPacksNorDust: 'The packs do not have them, and they cannot be crafted.',
+    dustIsOff: 'The packs do not have them, and dust is off.',
+    signature: 'The packs do not have them, and signature copies cannot be crafted.',
+    cards: 'Out of reach:',
+    moreCards: (number: number) => `${count(number, 'more card', 'more cards')}`,
+    cardNamesFailed: 'The names of the cards did not load.',
+    otherPacks: (packs: string) => `You can find them in ${packs}, but those packs lack other cards of the goal.`,
+    useDust: 'Dust extra copies',
+    buyAdventures: 'Buy adventures',
+    collectLess: (percent: string) => `Collect ${percent}`,
+  },
+  prices: {
+    title: 'Price',
+    note: (percent: string) => `Each sum is enough with ${percent} probability.`,
+    packs: 'packs',
+    wholeSets: 'whole sets',
+    noPrice: {
+      then: { 'not-sold': 'not sold', unknown: 'no data' },
+      now: { 'not-sold': 'not for sale', unknown: 'no data' },
+    },
+    unused: { then: 'nothing was sold for them', now: 'nothing is sold for them' },
+    withoutWholeSets: 'Without whole sets',
+    packsNeeded: 'Packs',
+    impossible: 'out of reach',
+    skipWholeSets: 'Do not buy whole sets',
+  },
+  /** As they stand inside a sentence, see `asLabel`. */
+  packTypes: {
+    expansion: 'expansion packs',
+    standard: 'Standard packs',
+    wild: 'Wild packs',
+    class: 'class packs',
+    year: 'year packs',
+    golden: 'golden packs',
+    'golden-standard': 'golden Standard packs',
+    'golden-wild': 'golden Wild packs',
+    signature: 'signature packs',
+    'catch-up': 'Catch-Up packs',
+  },
+  /** Names of single packs. A pack of one expansion has the name of its set. */
+  packNames: {
+    golden: (name: string) => `${name}, golden`,
+    signature: (name: string) => `${name}, signature`,
+    standard: 'Standard pack',
+    wild: 'Wild pack',
+    'golden-standard': 'Golden Standard pack',
+    'golden-wild': 'Golden Wild pack',
+    class: (name: string) => `Class pack: ${name}`,
+    'catch-up': (name: string) => `Catch-Up pack: ${name}`,
+    years: {
+      dragon: 'Year of the Dragon',
+      phoenix: 'Year of the Phoenix',
+      pegasus: 'Year of the Pegasus',
+      raptor: 'Year of the Raptor',
+      scarab: 'Year of the Scarab',
+    } as Record<string, string>,
+  },
 
   about: 'Tavern Ledger is an unofficial fan project. Hearthstone is a trademark of Blizzard Entertainment, which also owns the names of the cards and sets.',
   reportNumber: 'Report a wrong number',

@@ -343,6 +343,10 @@
 
 /* Slider: its track lies on a line of the page. */
 
+:root {
+  --knob: radial-gradient(circle at 36% 28%, var(--gleam), color-mix(in oklab, var(--gleam), var(--brass) 55%) 45%, var(--brass));
+}
+
 .slider-head {
   display: flex;
   flex-wrap: wrap;
@@ -364,7 +368,6 @@
 
 .slider-input {
   --at: calc(0.75rem + var(--filled) * (100% - 1.5rem));
-  --knob: radial-gradient(circle at 36% 28%, var(--gleam), color-mix(in oklab, var(--gleam), var(--brass) 55%) 45%, var(--brass));
   --track: linear-gradient(to var(--to-end), var(--brass) var(--at), color-mix(in srgb, var(--ink-soft) 60%, var(--page)) var(--at));
 
   flex: 1 1 8rem;

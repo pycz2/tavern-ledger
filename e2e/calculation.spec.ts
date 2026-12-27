@@ -10,7 +10,7 @@ const retry = (page: Page) => page.getByRole('button', { name: 'Try again' });
 
 /** The numbers after all trials. The first 1000 trials can give others. */
 async function expectAnswers(page: Page, then: string, now: string) {
-  await expect(page.getByRole('status')).toHaveText('The answer is ready.');
+  await expect(page.getByRole('status')).toHaveText(/^The answer is ready\./);
   await expect(side(page, 'Then')).toContainText(then);
   await expect(side(page, 'Now')).toContainText(now);
   for (const name of ['Then', 'Now'] as const) await expect(side(page, name)).toContainText('10,000 trials');
@@ -158,13 +158,13 @@ test('link_restores_settings', async ({ page, context }) => {
   await page.goto('#v=2024-03-19&sets=GVG,NAXX&p=50&dust=off&mini=0&c=75');
   await version(page).selectOption('2014-12-08');
   await expect(page).toHaveURL(/#v=2014-12-08&sets=NAXX,GVG&p=50&dust=off&mini=0&c=75$/);
-  await expect(page.getByRole('status')).toHaveText('The answer is ready.');
+  await expect(page.getByRole('status')).toHaveText(/^The answer is ready\./);
   const texts = await page.getByRole('region').allInnerTexts();
   expect(texts.join()).toContain('75%');
 
   const other = await context.newPage();
   await other.goto(page.url());
-  await expect(other.getByRole('status')).toHaveText('The answer is ready.');
+  await expect(other.getByRole('status')).toHaveText(/^The answer is ready\./);
   await expect(version(other)).toHaveValue('2014-12-08');
   expect(await other.getByRole('region').allInnerTexts()).toEqual(texts);
   expect(other.url()).toBe(page.url());
@@ -194,14 +194,14 @@ test('flawed_link_is_explained', async ({ page }) => {
 
 test('missing_answers_are_explained', async ({ page }) => {
   await page.goto('#v=2014-12-08&packs=standard&c=75&p=50');
-  await expect(side(page, 'Then')).toContainText('These packs are not available.');
+  await expect(side(page, 'Then')).toContainText('These packs did not exist yet: Standard packs.');
   await expect(side(page, 'Now')).toContainText('758 packs');
   await page.goto('#v=2018-12-04&sets=HOF&dust=off');
   await expect(side(page, 'Then')).toContainText('there is no way to get 21 copies');
   await expect(side(page, 'Now')).toContainText('there is no way to get 5 copies');
   await page.goto('#v=2014-12-08&cls=DEATHKNIGHT');
   await expect(page.getByText('This version has no cards that fit your goal.')).toBeVisible();
-  await expect(page.getByRole('status')).toHaveText('The answer is ready.');
+  await expect(page.getByRole('status')).toHaveText(/^The answer is ready\./);
 });
 
 test.describe('in Russian', () => {

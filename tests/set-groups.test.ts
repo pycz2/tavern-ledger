@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { packLabel, packTypeSince } from '../src/app/packLabels.ts';
+import { packName, packTypeSince } from '../src/app/packName.ts';
 import { setGroups } from '../src/app/setGroups.ts';
 import { en } from '../src/i18n/en.ts';
 import { ru } from '../src/i18n/ru.ts';
@@ -47,17 +47,17 @@ test('first_day_of_every_pack_type', () => {
   }
 });
 
-test('packs_have_different_labels', () => {
+test('packs_have_different_names', () => {
   for (const [names, t] of [[enNames, en], [ruNames, ru]] as const) {
-    const labels = data.packs.map((pack) => packLabel(pack, names, t));
-    assert.ok(labels.every((label) => label !== '' && !label.includes('undefined')));
-    assert.equal(new Set(labels).size, labels.length);
+    const packNames = data.packs.map((pack) => packName(pack, names, t));
+    assert.ok(packNames.every((name) => name && !name.includes('undefined')));
+    assert.equal(new Set(packNames).size, packNames.length);
   }
-  const labelOf = (id: string) => packLabel(data.packs.find((pack) => pack.id === id)!, enNames, en);
-  assert.equal(labelOf('icecrown'), 'Knights of the Frozen Throne');
-  assert.equal(labelOf('golden-be'), 'Golden packs: Reign of the Black Empire');
-  assert.equal(labelOf('class-mage'), 'Packs of one class: Mage');
-  assert.equal(labelOf('year-of-the-dragon'), 'Year packs: Rise of Shadows, Uldum, Dragons');
-  assert.equal(labelOf('catch-up-space'), 'Catch-Up packs: The Great Dark Beyond');
-  assert.equal(labelOf('golden-wild'), 'Golden Wild packs');
+  const nameOf = (id: string) => packName(data.packs.find((pack) => pack.id === id)!, enNames, en);
+  assert.equal(nameOf('icecrown'), 'Knights of the Frozen Throne');
+  assert.equal(nameOf('golden-be'), 'Reign of the Black Empire, golden');
+  assert.equal(nameOf('class-mage'), 'Class pack: Mage');
+  assert.equal(nameOf('year-of-the-dragon'), 'Year of the Dragon');
+  assert.equal(nameOf('catch-up-space'), 'Catch-Up pack: The Great Dark Beyond');
+  assert.equal(nameOf('golden-wild'), 'Golden Wild pack');
 });

@@ -19,10 +19,12 @@ export type SideState =
   /** `cards` are the numbers of the cards that the player cannot get. `ways` is null until it is known what helps. */
   | { kind: 'unreachable'; built: Built; missingCopies: number; cards: number[]; ways: WaysOut | null }
   /**
-   * `batches` have `trials` trials together. `alternative` is the same goal without whole sets. It is null while it is
-   * not there yet, if there is nothing to compare, and if the goal cannot be reached that way.
+   * `batches` have `trials` trials together. `alternative` is the same goal without whole sets, or `unreachable` if
+   * nothing else has all the cards. It is null while it is not there yet and if there is nothing to compare.
    */
-  | { kind: 'answer'; built: Built; batches: Batch[]; trials: number; alternative: { built: Built; batches: Batch[] } | null };
+  | { kind: 'answer'; built: Built; batches: Batch[]; trials: number; alternative: Alternative | 'unreachable' | null };
+
+export type Alternative = { built: Built; batches: Batch[] };
 
 type When = 'then' | 'now';
 
@@ -116,7 +118,7 @@ async function run(
     const side = sides[when];
     if (side.kind !== 'answer' || settings.goal.percent === 100 || side.built.fixed.length === 0) return;
     const alternative = await withoutWholeSets(data, runner, settings, when, ALL_TRIALS, FIRST_SEED, signal);
-    show(when, { ...side, alternative });
+    show(when, { ...side, alternative: alternative ?? 'unreachable' });
   }
 
   for (const when of whens) show(when, await firstAnswer(built[when]));

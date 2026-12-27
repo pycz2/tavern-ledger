@@ -1,0 +1,135 @@
+/* The chart of the distribution. Its columns stand on the lines of the page, so the page itself is the grid. */
+
+/* The text changes under the pointer and must not move the chart. */
+.chart-text {
+  min-block-size: var(--line);
+}
+
+@container page (width < 32rem) {
+  .chart-text {
+    min-block-size: calc(2 * var(--line));
+  }
+}
+
+.chart {
+  /* Numbers grow to the right in every language. */
+  direction: ltr;
+  position: relative;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.chart-row {
+  position: relative;
+  block-size: calc(4 * var(--line));
+}
+
+.chart.is-single .chart-row {
+  block-size: calc(5 * var(--line));
+}
+
+/* The mark is where the name was. */
+.chart-row.is-early > .side-name {
+  position: absolute;
+  inset-inline-end: 0;
+}
+
+/* From the second line of the row to the line under its last one. */
+.chart-bars {
+  position: absolute;
+  inset-block: var(--line) calc(var(--drop) - 1px);
+  inset-inline: 0;
+  border-block-end: 2px solid color-mix(in oklab, var(--rule), var(--ink-soft) 45%);
+}
+
+.column-full {
+  fill: var(--of-side);
+}
+
+.column-empty {
+  fill: none;
+  stroke: var(--of-side);
+  stroke-width: 1.5;
+}
+
+/* The mark: a brass pin with the number of the answer. */
+.chart-mark {
+  position: absolute;
+  inset-block: 0 var(--drop);
+  inline-size: 0;
+  cursor: ew-resize;
+}
+
+.chart-mark::before {
+  position: absolute;
+  inset-block: calc(var(--line) / 2) 0;
+  inset-inline-start: -1px;
+  inline-size: 2px;
+  background: var(--brass);
+  box-shadow: 0 0 0 1px var(--page);
+  content: '';
+}
+
+/* The place to take hold of it is larger than what is drawn. */
+.chart-mark::after {
+  position: absolute;
+  inset-block: calc((var(--line) - var(--control)) / 2) 0;
+  inset-inline-start: calc(var(--control) / -2);
+  inline-size: var(--control);
+  content: '';
+}
+
+.chart-knob {
+  position: absolute;
+  inset-block-start: calc((var(--line) - 1.125rem) / 2);
+  inset-inline-start: -0.5625rem;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  border-radius: 50%;
+  background: var(--knob);
+  box-shadow: 0 0 0 2px var(--page), 0 1px 3px 1px var(--shade);
+}
+
+.chart-number {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0.875rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.chart-mark.is-late .chart-number {
+  inset-inline: auto 0.875rem;
+}
+
+.chart-axis {
+  position: relative;
+  block-size: var(--line);
+}
+
+.chart-axis > span {
+  position: absolute;
+  translate: -50%;
+  white-space: nowrap;
+}
+
+.chart-axis > span::before {
+  position: absolute;
+  inset-block: calc(-1 * var(--drop)) auto;
+  inset-inline-start: 50%;
+  block-size: var(--drop);
+  border-inline-start: 1px solid var(--ink-soft);
+  content: '';
+}
+
+.chart-pointer {
+  position: absolute;
+  inset-block: var(--line) calc(var(--line) + var(--drop));
+  border-inline-start: 1px solid var(--ink-soft);
+  pointer-events: none;
+}
+
+.distribution .field {
+  margin-block: var(--line) 0;
+}

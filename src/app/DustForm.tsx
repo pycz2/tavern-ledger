@@ -11,7 +11,7 @@ import { Switch } from './ui/Switch.tsx';
 export function DustForm({ available }: { available: Availability }) {
   const { dust, buyAdventures, buyMiniSets, countCore, currencies } = settings.value;
   const texts = t.value;
-  const currencyName = (code: string) => (texts.currencyNames as Record<string, string>)[code] ?? code;
+  const currencyName = (code: string) => texts.currencyNames[code] ?? code;
   return (
     <Section title={texts.dustTitle}>
       <Radio

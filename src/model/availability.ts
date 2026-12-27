@@ -7,6 +7,8 @@ import {
 } from './data.ts';
 import type { Data, Pack, PackType, SetInfo } from './types.ts';
 
+type When = 'then' | 'now';
+
 /**
  * The player sees two answers for a version: with the rules and prices of its day (`then`) and with the current
  * ones (`now`). The goal has the same cards in both. Everything stands in the order of the data.
@@ -33,7 +35,7 @@ export interface Availability {
 }
 
 /** All cards that can be in a goal. */
-const WHOLE_GOAL: Settings['goal'] = { sets: 'all', rarities: RARITIES, classes: 'all', quality: 'any', percent: 100 };
+export const WHOLE_GOAL: Settings['goal'] = { sets: 'all', rarities: RARITIES, classes: 'all', quality: 'any', percent: 100 };
 
 export function availabilityAt(data: Data, version: string): Availability {
   const then = momentOf(data, version, 'then');
@@ -64,5 +66,24 @@ export function availabilityAt(data: Data, version: string): Availability {
     // The shop can sell a mini-set today that did not exist in the version. Then its cards are not in the goal.
     hasMiniSets: sets.some(({ id, miniSetReleased }) =>
       (miniSetReleased === null || miniSetReleased <= then.date) && isOnSaleWhole(id, 'mini-set')),
+  };
+}
+
+/** Packs of the settings that the player could not have on the day. `main` says why the packs to buy are not there. */
+export interface PacksNotThere {
+  /** `Pack.id` of added packs. */
+  extra: string[];
+  main: 'not-sold' | 'not-there' | null;
+}
+
+export function packsNotThere(data: Data, { version, mainPack, packClass, extraPacks }: Settings, when: When): PacksNotThere {
+  const { date } = momentOf(data, version, when)!;
+  const there = packsAt(data, date);
+  const isMain = (pack: Pack) => pack.type === mainPack
+    && (mainPack !== 'class' || packClass === null || pack.class === packClass);
+  const reason = there.some(isMain) ? 'not-sold' : 'not-there';
+  return {
+    extra: extraPacks.map(({ id }) => id).filter((id) => !there.some((pack) => pack.id === id)),
+    main: packsToBuy(data, mainPack, date).some(isMain) ? null : reason,
   };
 }

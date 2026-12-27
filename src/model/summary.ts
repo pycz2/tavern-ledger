@@ -26,32 +26,68 @@ const Z = 1.96;
 /** With the steps of `sharedBins` this gives from 20 to 50 bins, or fewer if the values are few. */
 const MOST_BINS = 50;
 
-/** Takes the batches of one request, which can have different numbers of trials. `confidence` is from 0 to 1. */
-export function summarize(batches: Batch[], confidence: number): Summary {
+/** What the trials say apart from any confidence. */
+interface Sample {
+  /** The packs of every trial, sorted. */
+  packs: number[];
+  /** The same for each currency, null if some trial has no price. */
+  costs: (number[] | null)[];
+  rest: Pick<Summary, 'mean' | 'byKind' | 'histogram'>;
+}
+
+/** Sorting takes most of the time, and the page asks again for every step of the probability. */
+const samples = new WeakMap<Batch[], Sample>();
+
+function sampleOf(batches: Batch[]): Sample {
+  const known = samples.get(batches);
+  if (known) return known;
   const packs = batches.flatMap((batch) => batch.packs).sort((a, b) => a - b);
   const trials = packs.length;
   if (trials === 0) throw new RangeError('no trials to summarize');
+  const sample: Sample = {
+    packs,
+    costs: batches[0].costs.map((_, currency) => {
+      const costs = batches.flatMap((batch) => batch.costs[currency]).filter((cost) => cost !== null);
+      return costs.length < trials ? null : costs.sort((a, b) => a - b);
+    }),
+    rest: {
+      mean: packs.reduce((sum, count) => sum + count, 0) / trials,
+      byKind: batches[0].byKind.map((_, kind) =>
+        batches.reduce((sum, batch) => sum + batch.byKind[kind], 0) / trials),
+      histogram: histogram(packs),
+    },
+  };
+  samples.set(batches, sample);
+  return sample;
+}
 
-  const expected = trials * confidence;
-  const spread = Z * Math.sqrt(expected * (1 - confidence));
-  /** The value in a sorted sample, counted from 1. A position outside the sample gives its nearest end. */
-  const at = (sorted: number[], position: number) => sorted[Math.min(Math.max(position, 1), trials) - 1];
+/** The packs of every trial, from the fewest to the most. Do not change the list: others get the same one. */
+export function sortedPacks(batches: Batch[]): number[] {
+  return sampleOf(batches).packs;
+}
+
+/** The value in a sorted sample, counted from 1. A position outside the sample gives its nearest end. */
+function at(sorted: number[], position: number): number {
+  return sorted[Math.min(Math.max(position, 1), sorted.length) - 1];
+}
+
+/** The least value that is enough in the given share of a sorted sample. `confidence` is from 0 to 1. */
+export function quantile(sorted: number[], confidence: number): number {
   // Without the small number, 7% of 100 would be the position 8, because 100 * 0.07 is not exactly 7.
-  const quantile = (sorted: number[]) => at(sorted, Math.ceil(expected - 1e-9));
+  return at(sorted, Math.ceil(sorted.length * confidence - 1e-9));
+}
 
+/** Takes the batches of one request, which can have different numbers of trials. `confidence` is from 0 to 1. */
+export function summarize(batches: Batch[], confidence: number): Summary {
+  const { packs, costs, rest } = sampleOf(batches);
+  const expected = packs.length * confidence;
+  const spread = Z * Math.sqrt(expected * (1 - confidence));
   return {
-    packs: quantile(packs),
+    packs: quantile(packs, confidence),
     low: at(packs, Math.floor(expected - spread)),
     high: at(packs, Math.ceil(expected + spread)),
-    mean: packs.reduce((sum, count) => sum + count, 0) / trials,
-    costs: batches[0].costs.map((_, currency) => {
-      const costs = batches.flatMap((batch) => batch.costs[currency]);
-      const known = costs.filter((cost) => cost !== null);
-      return known.length < trials ? null : quantile(known.sort((a, b) => a - b));
-    }),
-    byKind: batches[0].byKind.map((_, kind) =>
-      batches.reduce((sum, batch) => sum + batch.byKind[kind], 0) / trials),
-    histogram: histogram(packs),
+    costs: costs.map((sorted) => sorted && quantile(sorted, confidence)),
+    ...rest,
   };
 }
 

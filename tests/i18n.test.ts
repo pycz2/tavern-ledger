@@ -6,7 +6,7 @@ import { beforeEach, test } from 'node:test';
 import { locale, preferredLocale } from '../src/app/state/preferences.ts';
 import { en } from '../src/i18n/en.ts';
 import {
-  formatDate, formatMoney, formatNumber, formatTenths, gameNames, setGameNames, t,
+  formatDate, formatMoney, formatNumber, formatPercent, formatTenths, gameNames, setGameNames, t,
 } from '../src/i18n/index.ts';
 import { ru } from '../src/i18n/ru.ts';
 import enNames from '../data/names/en.json' with { type: 'json' };
@@ -64,10 +64,12 @@ test('money_by_locale', () => {
 
 test('numbers_and_dates_by_locale', () => {
   assert.deepEqual([formatNumber(10_860), formatTenths(1291.55), formatTenths(3)], ['10,860', '1,291.6', '3.0']);
+  assert.equal(formatPercent(90), '90%');
   // The day stays the same in every time zone.
   assert.equal(formatDate('2017-08-10'), 'August 10, 2017');
   locale.value = 'ru';
   assert.deepEqual([formatNumber(10_860), formatTenths(1291.55)].map(plain), ['10 860', '1 291,6']);
+  assert.equal(plain(formatPercent(90)), '90 %');
   assert.equal(plain(formatDate('2017-08-10')), '10 августа 2017 г.');
 });
 

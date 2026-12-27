@@ -2,12 +2,12 @@
 
 import { useId, useRef, useState } from 'preact/hooks';
 
-import { formatDate, formatNumber, gameNames, t } from '../i18n/index.ts';
+import { asLabel, formatDate, formatNumber, gameNames, t } from '../i18n/index.ts';
 import type { Availability } from '../model/availability.ts';
 import { MOST_EXTRA_PACKS } from '../model/buildRequest.ts';
 import { packTypesOf } from '../model/data.ts';
 import type { Data } from '../model/types.ts';
-import { packLabel, packPart, packTypeSince } from './packLabels.ts';
+import { packName, packPart, packTypeSince } from './packName.ts';
 import { settings, update } from './state/settings.ts';
 import { Button } from './ui/Button.tsx';
 import { Disclosure } from './ui/Disclosure.tsx';
@@ -45,7 +45,7 @@ function MainPack({ data }: { data: Data }) {
       <Select
         label={texts.mainPack} value={mainPack}
         options={packTypesOf(data).map((type) =>
-          ({ value: type, label: withDate(texts.packTypes[type], packTypeSince(data, type)) }))}
+          ({ value: type, label: withDate(asLabel(texts.packTypes[type]), packTypeSince(data, type)) }))}
         onChange={(mainPack) => update({ mainPack, packClass: null })}
       />
       {mainPack === 'class' && (
@@ -75,8 +75,8 @@ function ExtraPacks({ data, available }: { data: Data; available: Availability }
   // The newest pack of each kind first. It is what most players have.
   const offered = available.extraPacks.toReversed();
   const options = packTypesOf(data).flatMap((type) => offered.filter((pack) => pack.type === type)).map((pack) => {
-    const part = packPart(pack, names);
-    const ofType = texts.packTypes[pack.type];
+    const part = packPart(pack, names, texts);
+    const ofType = asLabel(texts.packTypes[pack.type]);
     return part === null ? { value: pack.id, label: ofType } : { value: pack.id, label: part, group: ofType };
   });
   const chosen = options.some(({ value }) => value === choice) ? choice : options[0].value;
@@ -104,7 +104,7 @@ function ExtraPacks({ data, available }: { data: Data; available: Availability }
       <ul class="pack-rows" aria-live="polite">
         {extraPacks.map(({ id, count }) => (
           <PackRow
-            key={id} label={packLabel(data.packs.find((pack) => pack.id === id)!, names, texts)} count={count}
+            key={id} label={packName(data.packs.find((pack) => pack.id === id)!, names, texts)} count={count}
             isThere={available.extraPacks.some((pack) => pack.id === id)}
             onChange={(count) => setPacks(id, count)}
             onRemove={() => {
