@@ -3,7 +3,7 @@ import { useId } from 'preact/hooks';
 import { NumberInput } from './NumberField.tsx';
 import { classes, type RootProps } from './root.ts';
 
-/** A number that can be dragged along a line of the page, or typed. `valueText` says it in words. */
+/** A number that can be dragged along a track, or typed. `valueText` says it in words. */
 export function Slider({ label, min, max, step = 1, value, valueText, onChange, class: name, ...rest }: RootProps<{
   label: string;
   min: number;

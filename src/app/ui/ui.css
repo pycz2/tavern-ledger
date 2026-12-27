@@ -1,6 +1,6 @@
 /*
  * The controls. Each of them, with the gap under it, is a whole number of lines high, also when its words need several
- * lines. So whatever stands under a control is on the lines of the page again.
+ * lines. So whatever stands under a control keeps to the step of the page.
  */
 
 .icon {
@@ -187,7 +187,7 @@
   visibility: visible;
 }
 
-/* Radio and switch: words on a line of the page, and a mark before them. */
+/* Radio and switch: words on a line of text, and a mark before them. */
 
 .choice {
   position: relative;
@@ -336,7 +336,7 @@
   pointer-events: none;
 }
 
-/* Slider: its track lies on a line of the page. */
+/* Slider: its track takes one line of text. */
 
 :root {
   --knob: radial-gradient(circle at 36% 28%, var(--gleam), color-mix(in oklab, var(--gleam), var(--brass) 55%) 45%, var(--brass));
@@ -454,19 +454,17 @@
   justify-content: space-between;
   gap: 0 1rem;
   min-block-size: var(--line);
-  isolation: isolate;
 }
 
 .section-head h3 {
   font-size: var(--text-section);
 }
 
-/* A stronger line just where the page has one anyway. */
+/* It runs between the heading and the next text, and no letter touches it. */
 .section-head::after {
   position: absolute;
   inset-inline: 0;
-  inset-block-end: calc(var(--drop) - 1px);
-  z-index: -1;
+  inset-block-end: -0.125rem;
   border-block-end: 2px solid color-mix(in oklab, var(--rule), var(--ink-soft) 45%);
   content: '';
 }

@@ -99,7 +99,7 @@
   scroll-padding-block: calc(3 * var(--line)) var(--line);
 }
 
-.window-scroll > .page-ruled {
+.window-scroll > .page-body {
   flex: 1 0 auto;
 }
 
@@ -223,11 +223,13 @@
   font-variant-numeric: lining-nums tabular-nums;
 }
 
-/* The line of the page under a set is drawn over as far as the set is full. */
+/* A thin line under each set, in brass as far as the set is full. */
 .set-fill {
   position: absolute;
-  inset-block-end: calc(var(--drop) - 0.0625rem);
+  inset-block-end: 0.125rem;
   inset-inline: 1.75rem 1rem;
+  border-radius: 0.125rem;
+  background: var(--rule);
 }
 
 .set-fill::before {

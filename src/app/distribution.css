@@ -1,4 +1,4 @@
-/* The chart of the distribution. Its columns stand on the lines of the page, so the page itself is the grid. */
+/* The chart of the distribution. */
 
 /* The text changes under the pointer and must not move the chart. */
 .chart-text {

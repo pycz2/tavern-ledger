@@ -1,8 +1,9 @@
 // What can be wrong with the place of the texts. These functions run in the page.
 
 /**
- * The page is ruled, and the lines must run under the letters and never through them. Gives the texts that stand
- * wrong, with the distance from the baseline down to the next line. A text with its own ground covers the lines.
+ * Everything on a page is a whole number of lines of text high, so the texts of both leaves stand at one height. Gives
+ * the texts that are out of step, with the distance from the baseline down to the edge of the step. A text with its own
+ * ground has its own place.
  */
 export function textsOffTheLines() {
   const line = parseFloat(getComputedStyle(document.documentElement).fontSize) * 1.75;
@@ -12,16 +13,16 @@ export function textsOffTheLines() {
   };
   const wrong: string[] = [];
   for (const sheet of document.querySelectorAll('.page')) {
-    const ruled = sheet.querySelector('.page-ruled')!;
-    const top = ruled.getBoundingClientRect().top;
-    const texts = document.createTreeWalker(ruled, NodeFilter.SHOW_TEXT);
+    const body = sheet.querySelector('.page-body')!;
+    const top = body.getBoundingClientRect().top;
+    const texts = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
     while (texts.nextNode()) {
       const text = texts.currentNode as Text;
       const parent = text.parentElement!;
       if (!text.data.trim() || !parent.checkVisibility() || parent.closest('.visually-hidden, option')) continue;
       let ground: Element = parent;
-      while (ground !== ruled && isBare(ground)) ground = ground.parentElement!;
-      if (ground !== ruled) continue;
+      while (ground !== body && isBare(ground)) ground = ground.parentElement!;
+      if (ground !== body) continue;
       // An empty box stands on the baseline. It needs a common parent with the text, or a flex box parts them.
       const holder = document.createElement('span');
       const mark = document.createElement('span');

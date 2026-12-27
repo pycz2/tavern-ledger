@@ -127,9 +127,9 @@
   --text-number: 6rem;
 
   /*
-   * The page is ruled, so everything on it is a whole number of lines high. A line is drawn `--drop` above the lower
-   * edge of a line of text, just under its letters. A control is `--control` high and stands at the top of two lines:
-   * one line then runs behind its middle, and the next one through the middle of the gap under it.
+   * Everything on a page is a whole number of lines of text high, so the texts of both leaves stand at one height. What
+   * stands on a line has its lower edge `--drop` above the one of the line, just under the letters. A control is
+   * `--control` high and takes two lines together with the gap under it.
    */
   --line: 1.75rem;
   --drop: 0.375rem;
@@ -183,7 +183,7 @@
   --sans-of-system: 'Kohinoor Bangla', 'Nirmala UI', 'Noto Sans Bengali';
 }
 
-/* Urdu as well: the slanted letters of its books are too high for the lines of the page. */
+/* Urdu as well: the slanted letters of its books are too high for the lines of the other languages. */
 :root:lang(ar),
 :root:lang(ur) {
   --serif-of-system: 'Geeza Pro', 'Segoe UI', 'Noto Naskh Arabic';

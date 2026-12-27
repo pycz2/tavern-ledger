@@ -23,7 +23,7 @@ const en = {
   packs: ['Expansion packs', 'Golden packs', 'Standard packs', 'Packs of one class'],
   add: 'Add packs', reset: 'Start again',
   more: 'Seven more packs',
-  moreText: 'The rest of the plan stands here when somebody opens it, and every line of it is on a line of the page.',
+  moreText: 'The rest of the plan stands here when somebody opens it, and the page below it moves down by whole lines.',
   plan: 'Plan by set',
   planText: 'The sheet under the ledger is one more piece of the same paper. The plan and the sources stand on it.',
 };

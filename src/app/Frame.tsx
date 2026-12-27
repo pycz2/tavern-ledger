@@ -27,11 +27,11 @@ export function Frame({ timeline, goal, answer, details }: {
         <div class="book">
           <div class="page page-goal" id="goal" tabIndex={-1}>
             <div class="page-head"><h2>{t.value.goalTitle}</h2></div>
-            <div class="page-ruled">{goal}</div>
+            <div class="page-body">{goal}</div>
           </div>
           <AnswerPage>{answer}</AnswerPage>
         </div>
-        {details && <div class="page page-details"><div class="page-ruled">{details}</div></div>}
+        {details && <div class="page page-details"><div class="page-body">{details}</div></div>}
       </main>
       <Footer />
     </>
@@ -57,7 +57,7 @@ function AnswerPage({ children }: { children: ComponentChildren }) {
           <h2>{t.value.answerTitle}</h2>
           <PackOpening />
         </div>
-        <div class="page-ruled">{children}</div>
+        <div class="page-body">{children}</div>
       </div>
     </div>
   );

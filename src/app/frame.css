@@ -297,14 +297,11 @@ body::before {
   line-height: 2.25rem;
 }
 
-/* Everything in here stands on the lines. */
-.page-ruled {
+/* Everything in here keeps to the same step, so the texts of both leaves stand at one height. */
+.page-body {
   flex: 1;
   padding-block: var(--line) calc(2 * var(--line));
   padding-inline: calc(var(--before-margin) + var(--after-margin)) var(--before-edge);
-  background: linear-gradient(
-    transparent calc(100% - var(--drop) - 1px), var(--rule) 0 calc(100% - var(--drop)), transparent 0
-  ) 0 0 / 100% var(--line);
 }
 
 .answer-place {

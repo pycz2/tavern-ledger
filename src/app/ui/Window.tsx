@@ -42,7 +42,7 @@ export function Window({ title, class: name, footer, onClose, onKeyDown, childre
         <Button aria-label={t.value.collection.close} onClick={() => dialog.current!.close()}><Icon name="cross" /></Button>
       </div>
       <div class="window-scroll">
-        <div class="page-ruled">{children}</div>
+        <div class="page-body">{children}</div>
       </div>
       {footer}
     </dialog>

@@ -194,7 +194,7 @@
   stroke-dasharray: 5 4;
 }
 
-/* The commands. Their ground covers the lines of the page, and with it they are a whole number of lines high. */
+/* The commands. With their ground they are a whole number of lines high. */
 
 .commands {
   margin: 0 0 var(--line);

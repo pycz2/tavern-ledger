@@ -89,8 +89,7 @@
 }
 
 /*
- * Three lines high. Its ground covers the first two lines from one side of the column to the other, so that nothing
- * crosses the figures, and they stand on the third. No figure is wider than 0.64 of its size, and most are narrower,
+ * Three lines high, and the figures stand on the third. No figure is wider than 0.64 of its size, and most are narrower,
  * so the longest number fits too.
  */
 .number-figure {
@@ -98,7 +97,6 @@
   block-size: calc(3 * var(--line));
   margin-inline: calc(-1 * var(--from)) calc(-1 * var(--to));
   padding-inline: var(--from) var(--to);
-  background: linear-gradient(var(--page), var(--page)) 0 0 / 100% calc(100% - var(--drop) - 1px) no-repeat;
   color: var(--of-side);
   font: 800 min(var(--text-number), 100cqi / (var(--length) * 0.6)) / calc(3 * var(--line)) var(--serif);
   font-variant-numeric: lining-nums;
@@ -124,11 +122,8 @@
   font-size: var(--text-section);
 }
 
-/*
- * What belongs to earlier settings is pale until something newer comes. Of the large number only the letters are, because
- * their ground still has to cover the lines.
- */
-[aria-busy='true'] :is(.number-figure > span, .number-unit, .side > p, .trouble, .ledger, .chart, .plan-rows, .facts) {
+/* What belongs to earlier settings is pale until something newer comes. */
+[aria-busy='true'] :is(.number-figure, .number-unit, .side > p, .trouble, .ledger, .chart, .plan-rows, .facts) {
   opacity: 0.5;
 }
 
