@@ -199,8 +199,9 @@ test('alternative_only_below_100', async () => {
   const updates = await updatesOf(half, runner);
   const then = answerOf(updates.at(-1)!.then);
   assert.equal(then.built.fixed.length, 1);
-  assert.equal(then.alternative!.built.fixed.length, 0);
-  assert.deepEqual(packsIn(then.alternative!.batches), seedsUpTo(10_000));
+  assert.ok(then.alternative && then.alternative !== 'unreachable');
+  assert.equal(then.alternative.built.fixed.length, 0);
+  assert.deepEqual(packsIn(then.alternative.batches), seedsUpTo(10_000));
   // It is the last step: all other answers are already there.
   const before = updates.findLast(({ then }) => answerOf(then).alternative === null)!;
   assert.deepEqual([trialsOf(before.then), trialsOf(before.now)], [10_000, 10_000]);
@@ -215,6 +216,15 @@ test('alternative_only_below_100', async () => {
   const plain = await updatesOf({ ...frozenThrone, goal: { ...frozenThrone.goal, percent: 50 } }, packsOnly.runner);
   assert.equal(answerOf(plain.at(-1)!.then).alternative, null);
   assert.equal(packsOnly.calls.length, 4);
+});
+
+test('goal_that_needs_whole_sets_says_so', async () => {
+  const half = { ...withAdventure, goal: { ...withAdventure.goal, percent: 50 } };
+  // The adventure is bought before the engine starts, so the goal without it is another request.
+  const { runner } = fakeRunner((call) => (call.trials === 10_000 ? unreachable : seeds(call)));
+  const { status, then, now } = (await updatesOf(half, runner)).at(-1)!;
+  assert.equal(status, 'done');
+  assert.deepEqual([answerOf(then).alternative, answerOf(now).alternative], ['unreachable', 'unreachable']);
 });
 
 test('unreachable_goal_gets_ways_out', async () => {

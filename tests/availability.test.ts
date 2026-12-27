@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { type Availability, availabilityAt } from '../src/model/availability.ts';
+import { type Availability, availabilityAt, packsNotThere } from '../src/model/availability.ts';
 import { type Built, buildRequest, type Settings } from '../src/model/buildRequest.ts';
 import type { Data } from '../src/model/types.ts';
 import { loadData } from '../tools/data/load.ts';
@@ -115,4 +115,23 @@ test('switches_are_there_when_they_change_something', () => {
 
 test('availability_of_an_unknown_version', () => {
   assert.throws(() => availabilityAt(data, '2017-08-15'), /2017-08-15/);
+});
+
+test('missing_packs_are_named', () => {
+  const settings = (changes: Partial<Settings>): Settings => ({
+    version: '2020-11-17',
+    goal: { sets: 'all', rarities: ['common'], classes: 'all', quality: 'any', percent: 100 },
+    mainPack: 'expansion', packClass: null, extraPacks: [], dust: 'extras', buyAdventures: true, buyMiniSets: true,
+    countCore: false, collection: null, currencies: [],
+    ...changes,
+  });
+  const extraPacks = [{ id: 'be', count: 1 }, { id: 'gvg', count: 1 }];
+  assert.deepEqual(packsNotThere(data, settings({}), 'then'), { extra: [], main: null });
+  assert.deepEqual(packsNotThere(data, settings({ mainPack: 'standard', extraPacks }), 'then'), { extra: ['be'], main: 'not-there' });
+  assert.deepEqual(packsNotThere(data, settings({ mainPack: 'standard', extraPacks }), 'now'), { extra: [], main: null });
+  // Golden packs were gifts at first.
+  assert.deepEqual(packsNotThere(data, settings({ mainPack: 'golden' }), 'then'), { extra: [], main: 'not-sold' });
+  const ofDeathKnight = settings({ mainPack: 'class', packClass: 'DEATHKNIGHT' });
+  assert.deepEqual(packsNotThere(data, ofDeathKnight, 'then'), { extra: [], main: 'not-there' });
+  assert.deepEqual(packsNotThere(data, { ...ofDeathKnight, packClass: null }, 'then'), { extra: [], main: null });
 });

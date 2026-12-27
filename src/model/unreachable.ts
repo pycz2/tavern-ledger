@@ -35,6 +35,22 @@ export function cardsOutOfReach({ request, cardIds }: Built): number[] {
   });
 }
 
+/** The largest whole percent of the goal without the cards of `cardsOutOfReach`. Null if nothing is left. */
+export function percentInReach(built: Built): number | null {
+  const { cards, rules, goal, dust } = built.request;
+  const outOfReach = new Set(cardsOutOfReach(built));
+  let copies = 0;
+  let missing = 0;
+  cards.forEach((card, position) => {
+    if (!card.inGoal) return;
+    copies += playset(card);
+    if (outOfReach.has(built.cardIds[position])) {
+      missing += playset(card) - countedCopies(card, goal.quality, dust, rules);
+    }
+  });
+  return Math.floor(100 * (copies - missing) / copies) || null;
+}
+
 /** Whether a pack that holds the card can give a copy of this quality. */
 function gives(content: PackContent, { rarity, packQualities }: EngineCard, quality: Quality): boolean {
   if (!packQualities[QUALITIES.indexOf(quality)]) return false;

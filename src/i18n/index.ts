@@ -33,6 +33,7 @@ const formats = computed(() => {
   return {
     whole: new Intl.NumberFormat(tag, { maximumFractionDigits: 0 }),
     tenths: new Intl.NumberFormat(tag, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+    percent: new Intl.NumberFormat(tag, { style: 'percent' }),
     // A day has no time zone. In the zone of the player it could turn into the day before.
     date: new Intl.DateTimeFormat(tag, { dateStyle: 'long', timeZone: 'UTC' }),
   };
@@ -44,6 +45,11 @@ export function formatNumber(number: number): string {
 
 export function formatTenths(number: number): string {
   return formats.value.tenths.format(number);
+}
+
+/** `percent` is a whole number, 90 for 90%. Each language has its own place for the sign. */
+export function formatPercent(percent: number): string {
+  return formats.value.percent.format(percent / 100);
 }
 
 /**

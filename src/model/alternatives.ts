@@ -1,11 +1,12 @@
 // The same goal with other settings: what the player could do instead.
 
-import { type Built, buildRequest, type Settings } from './buildRequest.ts';
-import { packTypesOf } from './data.ts';
+import { WHOLE_GOAL } from './availability.ts';
+import { type Built, buildRequest, goalCards, type Settings } from './buildRequest.ts';
+import { momentOf, packTypesOf } from './data.ts';
 import type { Batch, EngineError } from './engine.ts';
 import type { EngineRunner } from './runner.ts';
 import type { Data, PackType } from './types.ts';
-import { cardsOutOfReach } from './unreachable.ts';
+import { cardsOutOfReach, percentInReach } from './unreachable.ts';
 
 type When = 'then' | 'now';
 
@@ -19,10 +20,14 @@ const pause = () => new Promise((resolve) => setTimeout(resolve));
 export interface WaysOut {
   /** Whether the goal can be reached with dust. Null if dust is on. */
   dustHelps: boolean | null;
+  /** Whether the goal can be reached with adventures. Null if the player buys them already. */
+  adventuresHelp: boolean | null;
   /** Other types of packs that reach the goal. */
   packsForGoal: PackType[];
   /** Other types of packs that give every card which the chosen ones lack, but still do not reach the goal. */
   packsForMissing: PackType[];
+  /** The largest part of the goal that can be reached, in percent. Null if one of the ways above leads to all of it. */
+  percentInReach: number | null;
 }
 
 /** Runs a goal. The settings are checked before, so a request that the engine rejects is a mistake in the program. */
@@ -60,14 +65,38 @@ export async function waysOut(
     return { isReached, outOfReach: new Set(cardsOutOfReach(built)) };
   };
   const otherTypes = packTypesOf(data).filter((type) => type !== settings.mainPack);
-  const [withDust, ...others] = await Promise.all([
+  const [withDust, withAdventures, ...others] = await Promise.all([
     settings.dust === 'off' ? attempt({ dust: 'extras' }) : null,
+    settings.buyAdventures ? null : attempt({ buyAdventures: true }),
     ...otherTypes.map((mainPack) => attempt({ mainPack, packClass: null })),
   ]);
+  const packsForGoal = otherTypes.filter((_, i) => others[i]?.isReached);
+  const partInReach = async () => {
+    if (withDust?.isReached || withAdventures?.isReached || packsForGoal.length > 0) return null;
+    const built = buildRequest(data, settings, when);
+    const percent = 'kind' in built ? null : percentInReach(built);
+    if (percent === null || percent >= settings.goal.percent) return null;
+    return (await attempt({ goal: { ...settings.goal, percent } }))?.isReached ? percent : null;
+  };
   return {
     dustHelps: withDust && withDust.isReached,
-    packsForGoal: otherTypes.filter((_, i) => others[i]?.isReached),
+    adventuresHelp: withAdventures && withAdventures.isReached,
+    packsForGoal,
     packsForMissing: otherTypes.filter((_, i) =>
       others[i] && !others[i].isReached && missing.length > 0 && missing.every((id) => !others[i]!.outOfReach.has(id))),
+    percentInReach: await partInReach(),
   };
+}
+
+const FILTERS = ['sets', 'classes', 'rarities', 'quality'] as const;
+/** A part of the goal that lets only some cards through. */
+export type Filter = (typeof FILTERS)[number];
+
+/**
+ * Filters of a goal without any cards. Each of them would let some cards through if it were as wide as possible. An
+ * empty list means that no single filter is to blame.
+ */
+export function filtersToWiden(data: Data, { version, goal }: Settings): Filter[] {
+  const moment = momentOf(data, version, 'then')!;
+  return FILTERS.filter((filter) => goalCards(data, { ...goal, [filter]: WHOLE_GOAL[filter] }, moment).size > 0);
 }

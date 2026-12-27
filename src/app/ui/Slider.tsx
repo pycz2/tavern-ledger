@@ -18,7 +18,8 @@ export function Slider({ label, min, max, step = 1, value, valueText, onChange, 
     <div class={classes('field', name)} {...rest}>
       <div class="slider-head">
         <label for={id} class="field-label">{label}</label>
-        <output for={id}>{valueText}</output>
+        {/* No `output`: it is a live region, and the slider itself says its value already. */}
+        <span class="slider-value" aria-hidden="true">{valueText}</span>
       </div>
       <div class="slider-row">
         <input

@@ -4,15 +4,17 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './ui/ui.css';
 import './frame.css';
+import './result.css';
 
 import { effect } from '@preact/signals';
 import { render } from 'preact';
 
 import { setGameNames, t } from '../i18n/index.ts';
-import { App, Failure } from './App.tsx';
+import { App } from './App.tsx';
 import { WorkerPool } from './calc/pool.ts';
 import { loadData, loadGameNames } from './data.ts';
 import { Frame } from './Frame.tsx';
+import { Failure } from './Note.tsx';
 import { locale, theme } from './state/preferences.ts';
 import { start } from './state/settings.ts';
 
