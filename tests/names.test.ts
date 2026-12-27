@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import type { CardNames, GameNames } from '../src/model/names.ts';
 import type { RawCard } from '../tools/data/fetch.ts';
 import { loadData } from '../tools/data/load.ts';
-import { cardNames, cleanName, gameNames } from '../tools/data/names.ts';
+import { cardCodes, cardNames, cleanName, gameNames } from '../tools/data/names.ts';
 
 const dir = fileURLToPath(new URL('../data/', import.meta.url));
 const data = loadData(dir);
@@ -82,16 +82,24 @@ test('a_set_without_a_short_name_uses_the_full_one', () => {
   assert.throws(() => gameNames(strings, [], ['MONK']), /MONK/);
 });
 
+test('a_new_set_takes_the_code_of_its_cards', () => {
+  const card = (code: string): RawCard => ({ id: 1, code, name: '', set: 'BIG_CITY', classes: ['MAGE'], mini: false });
+  const codes = cardCodes([card('CORE_BC_001'), card('BC_001'), card('BC_002t')]);
+  assert.deepEqual(codes, { BIG_CITY: 'BC' });
+  const strings = { GLOBAL_CARD_SET_BC: 'The Big City', GLOBAL_CARD_SET_BC_SHORT: 'City' };
+  assert.deepEqual(gameNames(strings, ['BIG_CITY'], [], codes).sets, { BIG_CITY: { name: 'The Big City', short: 'City' } });
+});
+
 test('a_card_that_left_gets_its_name_from_its_last_build', async () => {
   const raw = (id: number): RawCard => ({ id, code: `X_${id}`, name: '', classes: ['MAGE'], mini: false });
   const history = [[raw(1), raw(2), raw(3)], [raw(1), raw(2)], [raw(1)]];
-  const asked: (number | 'latest')[] = [];
-  const load = async (_locale: string, build: number | 'latest' = 'latest') => {
+  const asked: number[] = [];
+  const load = async (_locale: string, build: number) => {
     asked.push(build);
-    const ids = build === 'latest' ? [1] : history[[100, 200, 300].indexOf(build)].map((card) => card.id!);
+    const ids = history[[100, 200, 300].indexOf(build)].map((card) => card.id!);
     return new Map(ids.map((id) => [id, `${id} at ${build}`]));
   };
   assert.deepEqual(await cardNames('ruRU', [3, 1, 2, 1], [100, 200, 300], history, load),
-    { 1: '1 at latest', 2: '2 at 200', 3: '3 at 100' });
-  assert.deepEqual(asked, ['latest', 200, 100]);
+    { 1: '1 at 300', 2: '2 at 200', 3: '3 at 100' });
+  assert.deepEqual(asked, [300, 200, 100]);
 });

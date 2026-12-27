@@ -1,57 +1,18 @@
-// Names that people know, in place of the keys of the data files. Sets have their English names.
+// Names that people know, in place of the keys of the data files. Sets have the English names of the game,
+// except two that say too little.
 
+import { readFileSync } from 'node:fs';
+
+import type { GameNames } from '../../src/model/names.ts';
 import type { Pack, PackType, Quality, Rarity, RuleSet } from '../../src/model/types.ts';
 import type { DustMode } from '../../src/model/engine.ts';
 
+const { sets }: GameNames = JSON.parse(readFileSync(new URL('../../data/names/en.json', import.meta.url), 'utf8'));
+
 export const setNames: Record<string, string> = {
-  EXPERT1: 'Classic',
+  ...Object.fromEntries(Object.entries(sets).map(([id, { name }]) => [id, name])),
   REWARD: 'Reward',
-  PROMO: 'Promo',
   NAXX: 'Curse of Naxxramas',
-  GVG: 'Goblins vs Gnomes',
-  BRM: 'Blackrock Mountain',
-  TGT: 'The Grand Tournament',
-  LOE: 'The League of Explorers',
-  OG: 'Whispers of the Old Gods',
-  KARA: 'One Night in Karazhan',
-  GANGS: 'Mean Streets of Gadgetzan',
-  UNGORO: "Journey to Un'Goro",
-  HOF: 'Hall of Fame',
-  ICECROWN: 'Knights of the Frozen Throne',
-  LOOTAPALOOZA: 'Kobolds & Catacombs',
-  GILNEAS: 'The Witchwood',
-  BOOMSDAY: 'The Boomsday Project',
-  TROLL: "Rastakhan's Rumble",
-  DALARAN: 'Rise of Shadows',
-  ULDUM: 'Saviors of Uldum',
-  DRAGONS: 'Descent of Dragons',
-  YEAR_OF_THE_DRAGON: "Galakrond's Awakening",
-  BLACK_TEMPLE: 'Ashes of Outland',
-  DEMON_HUNTER_INITIATE: 'Demon Hunter Initiate',
-  SCHOLOMANCE: 'Scholomance Academy',
-  DARKMOON_FAIRE: 'Madness at the Darkmoon Faire',
-  LEGACY: 'Legacy',
-  THE_BARRENS: 'Forged in the Barrens',
-  STORMWIND: 'United in Stormwind',
-  ALTERAC_VALLEY: 'Fractured in Alterac Valley',
-  THE_SUNKEN_CITY: 'Voyage to the Sunken City',
-  REVENDRETH: 'Murder at Castle Nathria',
-  RETURN_OF_THE_LICH_KING: 'March of the Lich King',
-  PATH_OF_ARTHAS: 'Path of Arthas',
-  BATTLE_OF_THE_BANDS: 'Festival of Legends',
-  TITANS: 'TITANS',
-  WONDERS: 'Caverns of Time',
-  WILD_WEST: 'Showdown in the Badlands',
-  EVENT: 'Event',
-  WHIZBANGS_WORKSHOP: "Whizbang's Workshop",
-  ISLAND_VACATION: 'Perils in Paradise',
-  SPACE: 'The Great Dark Beyond',
-  EMERALD_DREAM: 'Into the Emerald Dream',
-  THE_LOST_CITY: "The Lost City of Un'Goro",
-  TIME_TRAVEL: 'Across the Timeways',
-  CATACLYSM: 'CATACLYSM',
-  ESCAPEFROM_VIOLET_HOLD: 'Escape from Violet Hold',
-  BE: 'Reign of the Black Empire',
 };
 
 export const packTypeNames: Record<PackType, string> = {

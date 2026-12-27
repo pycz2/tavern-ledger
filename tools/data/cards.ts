@@ -7,11 +7,15 @@ import { type BuildChanges, type Change, versionOf, versionOn } from './timeline
 
 /**
  * Sets with no card of a goal: free Core cards (see `core.ts`), copies for the Classic format and
- * hero skins. PLACEHOLDER_202204 is the former name of CORE_HIDDEN.
- * WILD_EVENT had free copies of 23 old cards from 8 October to 5 December 2019. They changed
+ * hero skins. WILD_EVENT had free copies of 23 old cards from 8 October to 5 December 2019. They changed
  * nothing in the packs, and the originals are in the data.
  */
-const LEFT_OUT = new Set(['CORE', 'CORE_HIDDEN', 'PLACEHOLDER_202204', 'VANILLA', 'HERO_SKINS', 'WILD_EVENT']);
+const LEFT_OUT = new Set(['CORE', 'CORE_HIDDEN', 'VANILLA', 'HERO_SKINS', 'WILD_EVENT']);
+
+/** PLACEHOLDER_202204 is the former name of CORE_HIDDEN, so another set with such a name is no expansion either. */
+export function isLeftOut(set: string): boolean {
+  return LEFT_OUT.has(set) || set.startsWith('PLACEHOLDER_');
+}
 
 /** A card in one set, as the newest build with it says. */
 export interface CardFacts {
@@ -38,7 +42,7 @@ export function readHistory(patches: Patch[], cards: RawCard[][]): History {
   const sets = cards.map((build) => {
     const setOf = new Map<number, string>();
     for (const card of build) {
-      if (card.set === undefined || LEFT_OUT.has(card.set)) continue;
+      if (card.set === undefined || isLeftOut(card.set)) continue;
       const id = card.id ?? idOf(card.code);
       setOf.set(id, card.set);
       facts.set(factsKey(id, card.set), { name: card.name, rarity: card.rarity, classes: card.classes, mini: card.mini });

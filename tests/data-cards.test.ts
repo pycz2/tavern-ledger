@@ -124,8 +124,9 @@ test('every_entry_has_source', () => {
     assert.ok(entry.source?.startsWith('https://'), name);
     assert.equal(typeof entry.estimate, 'boolean', name);
   }
-  // No page lists this build, so its date is inferred.
-  assert.deepEqual(builds.filter((build) => build.estimate).map((build) => build.build), [238003]);
+  // No page lists this build, so its date is inferred. The daily check for new cards adds others with a note.
+  const inferred = builds.filter(({ estimate, note }) => estimate && !note?.includes('the day is that of the check'));
+  assert.deepEqual(inferred.map((build) => build.build), [238003]);
 });
 
 test('sources_state_the_reason_of_a_version', () => {

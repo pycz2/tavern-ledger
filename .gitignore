@@ -5,3 +5,4 @@ crates/engine-wasm/pkg/
 dist/
 test-results/
 playwright-report/
+news.md

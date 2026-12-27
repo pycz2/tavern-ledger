@@ -3,7 +3,10 @@
 import type { CardNames, GameNames } from '../../src/model/names.ts';
 import { fetchCardNames, type RawCard } from './fetch.ts';
 
-/** The strings of the game use their own codes for the sets. These are the codes of our `SetInfo.id`. */
+/**
+ * The strings of the game use their own codes for the sets. These are the codes of our `SetInfo.id`.
+ * A new set needs no line here if its cards have the same code, see `cardCodes`.
+ */
 const SET_CODES: Record<string, string> = {
   ALTERAC_VALLEY: 'AV',
   BATTLE_OF_THE_BANDS: 'ETC',
@@ -64,8 +67,22 @@ export function cleanName(text: string): string {
   return text.replace(/<[^>]*>|\[x\]/g, '').replace(/\\n/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-/** Throws if the game has no name for a set or a class, for example for a new set without a code. */
-export function gameNames(strings: Record<string, string>, sets: string[], classes: string[]): GameNames {
+/** The code in the text ids of most cards of each set: BE for BE_001. In new sets the strings use the same one. */
+export function cardCodes(cards: RawCard[]): Record<string, string> {
+  const codes: Record<string, string> = {};
+  for (const [set, ofSet] of Map.groupBy(cards, (card) => card.set ?? '')) {
+    const byCode = [...Map.groupBy(ofSet, ({ code }) => code.split('_')[0])];
+    codes[set] = byCode.reduce((most, next) => (next[1].length > most[1].length ? next : most))[0];
+  }
+  return codes;
+}
+
+/**
+ * Throws if the game has no name for a set or a class. `codes` are the codes of the sets that are not in `SET_CODES`.
+ */
+export function gameNames(
+  strings: Record<string, string>, sets: string[], classes: string[], codes: Record<string, string> = {},
+): GameNames {
   const find = (key: string) => cleanName(strings[key] ?? '');
   const required = (key: string, id: string) => {
     const name = find(key);
@@ -74,7 +91,7 @@ export function gameNames(strings: Record<string, string>, sets: string[], class
   };
   return {
     sets: Object.fromEntries(sets.map((id) => {
-      const key = OTHER_KEYS[id] ?? `GLOBAL_CARD_SET_${SET_CODES[id]}`;
+      const key = OTHER_KEYS[id] ?? `GLOBAL_CARD_SET_${SET_CODES[id] ?? codes[id]}`;
       const name = required(key, id);
       return [id, { name, short: find(`${key}_SHORT`) || name }];
     })),
@@ -83,8 +100,8 @@ export function gameNames(strings: Record<string, string>, sets: string[], class
 }
 
 /**
- * Names of the cards `ids` from the latest build. A card that is not there gets its name from the
- * last build that had it. `history` has the cards of each build of `builds`, the oldest first.
+ * Names of the cards `ids`, each from the last build that had it. `history` has the cards of each build of
+ * `builds`, the oldest first.
  */
 export async function cardNames(
   locale: string,
@@ -103,7 +120,6 @@ export async function cardNames(
       missing.delete(id);
     }
   };
-  take(await load(locale));
   for (let index = history.length - 1; index >= 0 && missing.size > 0; index--) {
     if (history[index].some(({ id }) => id !== null && missing.has(id))) take(await load(locale, builds[index]));
   }

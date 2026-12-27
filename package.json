@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=24"
+    "node": ">=24.2"
   },
   "scripts": {
     "dev": "vite",
@@ -13,7 +13,8 @@
     "e2e": "playwright test",
     "check": "tsc && tsc --project src",
     "build:wasm": "export PATH=\"$PATH:$HOME/.cargo/bin\" && rustup target add wasm32-unknown-unknown --toolchain stable && rustc=\"$(rustup which rustc --toolchain stable)\" && PATH=\"$(dirname \"$rustc\"):$PATH\" wasm-pack build crates/engine-wasm --target web --release",
-    "data": "node tools/data/build.ts"
+    "data": "node tools/data/build.ts",
+    "new-cards": "node tools/data/newCards.ts"
   },
   "dependencies": {
     "@fontsource-variable/vollkorn": "^6.0.1",
