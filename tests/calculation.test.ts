@@ -12,6 +12,8 @@ import type { EngineRunner } from '../src/model/runner.ts';
 import { loadData } from '../tools/data/load.ts';
 
 const data = loadData(fileURLToPath(new URL('../data/', import.meta.url)));
+// The daily check for new cards proposes the newest version as an estimate. Then no two dates have the same answer.
+data.versions[data.versions.length - 1] = { ...data.versions.at(-1)!, estimate: false };
 const newest = defaultSettings(data);
 const frozenThrone: Settings = { ...newest, version: '2017-08-10', goal: { ...newest.goal, sets: ['ICECROWN'] } };
 /** One set and one adventure, both on sale in December 2014. */

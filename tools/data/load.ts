@@ -19,8 +19,11 @@ export function loadData(dir: string): Data {
   };
 }
 
+/** What people write. The daily check for new cards proposes some of it too. */
+export type Written = Pick<Data, 'versions' | 'sets' | 'rules' | 'packs' | 'prices'>;
+
 /** The files that people write. The other files are built from them and from the card data. */
-export function loadWritten(dir: string): Pick<Data, 'versions' | 'sets' | 'rules' | 'packs' | 'prices'> {
+export function loadWritten(dir: string): Written {
   return {
     versions: read(dir, 'timeline.json'),
     sets: read(dir, 'sets.json'),

@@ -23,7 +23,7 @@ function checkVersions({ versions, sets, cards }: Data): string[] {
     if (index > 0 && version.date <= versions[index - 1].date) report('is not in order');
     if (!isDate(version.date)) report('has no date like 2014-12-08');
     if (version.id !== version.date) report(`has the id ${version.id}`);
-    if (!version.patch.endsWith(`.${version.build}`)) report(`build ${version.build} is not in patch ${version.patch}`);
+    if (!`.${version.patch}`.endsWith(`.${version.build}`)) report(`build ${version.build} is not in patch ${version.patch}`);
     if (!version.source.startsWith('https://')) report('has no source');
     if (version.reasons.length === 0) report('has no reason');
 

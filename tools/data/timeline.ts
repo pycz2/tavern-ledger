@@ -32,7 +32,7 @@ export function versionOn(versions: Version[], date: string): number {
 }
 
 /** Position of the version that a patch of this date prepares, -1 if it comes too early for the next one. */
-function preparedVersion(versions: Version[], date: string): number {
+export function preparedVersion(versions: Version[], date: string): number {
   const next = versions.findIndex((version) => version.date >= date);
   return next >= 0 && daysBetween(date, versions[next].date) <= PATCH_LEAD_DAYS ? next : -1;
 }

@@ -145,7 +145,9 @@ test('calc_names_the_estimates', async () => {
     '--sets TROLL --currencies runestones', '--version 2014-12-08', '--version 2023-11-14',
     '--version 2014-07-22 --sets NAXX', '--sets TITANS',
   ].map((args) => answer(`${args} --trials 50`)))).map((out) =>
-    part(out, 'Оценки', 'Расчёт').split('\n').slice(1).filter((line) => line !== ''));
+    part(out, 'Оценки', 'Расчёт').split('\n').slice(1).filter((line) => line !== ''))
+    // The daily check for new cards proposes the newest version as an estimate, and it is part of every answer.
+    .map((lines) => lines.filter((line) => !/ версия /.test(line)));
   // The odds, the days and the prices are known here, but not how the chance grows.
   assert.equal(troll.length, 1);
   assert.match(troll[0], /^ +тогда и сейчас +как от пака к паку растёт шанс получить ценную карту: https:/);
