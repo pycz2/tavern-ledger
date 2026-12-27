@@ -26,6 +26,12 @@ body {
   word-break: keep-all;
 }
 
+/* Japanese has none. A line ends between phrases where the browser knows them, and never before a long sound mark. */
+:lang(ja) {
+  line-break: strict;
+  word-break: auto-phrase;
+}
+
 h1,
 h2,
 h3,
