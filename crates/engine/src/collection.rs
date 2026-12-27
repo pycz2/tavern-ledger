@@ -29,6 +29,20 @@ pub struct Collection {
     /// The craftable ones among them, by `price_index`.
     craftable: [u32; 8],
     prices: [u64; 8],
+    /// See `changed`. Short even if nobody reads it, because every card can
+    /// change only a few times.
+    changed: Vec<u32>,
+}
+
+/// What one more copy of a card brings.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Gain {
+    /// How many copies of the goal it adds: 0 or 1.
+    pub(crate) goal_copies: u8,
+    /// Dust for the copies that the player gives up, as if there were no
+    /// rerolls. A normal copy that pays for a golden upgrade is worth its craft
+    /// cost, so losing one makes this less, even below 0.
+    pub(crate) dust: i32,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -73,6 +87,29 @@ impl Holding {
     fn extra_copies(&self) -> u32 {
         self.copies()
             .saturating_sub(u32::from(self.rarity.max_copies()))
+    }
+
+    fn is_owned(&self) -> bool {
+        self.owned != [0; 3]
+    }
+
+    /// Whether another copy would bring the same, and the same copies may drop.
+    /// More copies of one quality than two make no difference.
+    fn is_like(&self, other: &Holding) -> bool {
+        let are_like =
+            |a: [u8; 3], b: [u8; 3]| a == b || a.map(|n| n.min(2)) == b.map(|n| n.min(2));
+        are_like(self.owned, other.owned) && are_like(self.collected, other.collected)
+    }
+
+    /// Takes copies away and returns the dust for them.
+    fn turn_to_dust(&mut self, quality: Quality, copies: u8) -> u64 {
+        self.owned[quality as usize] -= copies;
+        let [normal, golden] = DUST[self.rarity as usize];
+        let value = match quality {
+            Quality::Normal => normal,
+            Quality::Golden | Quality::Signature => golden,
+        };
+        u64::from(copies) * value
     }
 }
 
@@ -125,10 +162,12 @@ impl Collection {
             missing: 0,
             craftable: [0; 8],
             prices,
+            changed: Vec::new(),
         };
         for card in 0..cards.len() {
-            collection.settle(card);
+            collection.settle(card as u32, collection.cards[card]);
         }
+        collection.clear_changed();
         collection
     }
 
@@ -143,27 +182,125 @@ impl Collection {
     /// Pass an empty `pool` once all cards of the rarity are complete. Without
     /// `Rules::reroll` it is not read.
     pub fn add(&mut self, card: u32, quality: Quality, rng: &mut Rng, pool: &[u32]) {
-        let card = card as usize;
-        self.cards[card].gain(quality);
-        // This card is never chosen: it has an extra copy besides the new one, so
-        // it is complete.
-        let is_incomplete = |card: u32| {
-            let card = &self.cards[card as usize];
-            card.collected() < card.rarity.max_copies()
+        if quality == Quality::Normal {
+            // The usual cases late in a trial: the new copy is dusted at once, or it
+            // is one more of many. Nothing else changes, so the rest of the function
+            // would do the same, but slower.
+            let holding = &mut self.cards[card as usize];
+            let playset = u32::from(holding.rarity.max_copies());
+            let is_dusted = self.mode != DustMode::Off && holding.copies() >= playset;
+            let is_one_of_many =
+                self.mode == DustMode::Off && holding.owned[Quality::Normal as usize] >= 2;
+            if is_dusted || is_one_of_many {
+                if holding.collected[Quality::Normal as usize] < 2 {
+                    self.changed.push(card);
+                }
+                holding.gain(quality);
+                if is_dusted {
+                    self.dust += holding.turn_to_dust(quality, 1);
+                }
+                return;
+            }
+        }
+
+        let mut new = self.cards[card as usize];
+        new.gain(quality);
+        // This card is complete: it has an extra copy besides the new one.
+        let is_incomplete = |other: u32| {
+            let holding = &self.cards[other as usize];
+            other != card && holding.collected() < holding.rarity.max_copies()
         };
-        if let Some(extra) = self.rerolled_quality(card, quality)
+        if let Some(extra) = self.rerolled_quality(&new, quality)
             && let Some(replacement) = rng.pick(pool, is_incomplete)
         {
-            let replacement = replacement as usize;
+            new.owned[extra as usize] -= 1;
+            let mut other = self.cards[replacement as usize];
             debug_assert_eq!(
-                self.cards[replacement].rarity, self.cards[card].rarity,
+                other.rarity, new.rarity,
                 "a reroll gives a card of the same rarity"
             );
-            self.cards[card].owned[extra as usize] -= 1;
-            self.cards[replacement].gain(extra);
-            self.settle(replacement);
+            other.gain(extra);
+            self.settle(replacement, other);
         }
-        self.settle(card);
+        self.settle(card, new);
+    }
+
+    /// The cards that changed since `clear_changed` so that `gain` or the choice
+    /// of the next card in a pack may differ. A card may be there twice.
+    pub(crate) fn changed(&self) -> &[u32] {
+        &self.changed
+    }
+
+    pub(crate) fn clear_changed(&mut self) {
+        self.changed.clear();
+    }
+
+    /// What `add` would bring now.
+    pub(crate) fn gain(&self, card: u32, quality: Quality) -> Gain {
+        self.gain_for(&self.cards[card as usize], quality)
+    }
+
+    fn gain_for(&self, before: &Holding, quality: Quality) -> Gain {
+        let (after, dust) = self.with_copy(before, quality);
+        let (missing_before, upgrades_before) = self.count_missing(before);
+        let (missing, upgrades) = self.count_missing(&after);
+        let saved_by_upgrade = CRAFT[before.rarity as usize][Quality::Normal as usize] as i32;
+        Gain {
+            goal_copies: missing_before - missing,
+            dust: dust as i32
+                + (i32::from(upgrades) - i32::from(upgrades_before)) * saved_by_upgrade,
+        }
+    }
+
+    /// `gain` by `Quality` for a card with each `gain_key`. The same for all
+    /// states of a collection.
+    pub(crate) fn gains_by_key(&self) -> Vec<[Gain; 3]> {
+        let gains = |key: usize| {
+            let digit = |n: u32| (key / 3usize.pow(n) % 3) as u8;
+            let mut copies = Holding {
+                owned: [digit(0), digit(1), digit(2)],
+                locked: digit(3),
+                rarity: Rarity::ALL[key / 81 % 4],
+                in_goal: key / 324 == 1,
+                // The rest does not matter.
+                collected: [0; 3],
+                craftable: false,
+                missing: 0,
+                upgrades: 0,
+            };
+            self.dust_unwanted(&mut copies);
+            Quality::ALL.map(|quality| self.gain_for(&copies, quality))
+        };
+        (0..81 * 4 * 2).map(gains).collect()
+    }
+
+    /// Number of the state that decides `gain`. More copies of one quality than
+    /// two make no difference.
+    pub(crate) fn gain_key(&self, card: u32) -> usize {
+        let card = &self.cards[card as usize];
+        let [normal, golden, signature] = card.owned.map(|n| usize::from(n.min(2)));
+        let locked = usize::from(card.locked.min(2));
+        normal
+            + 3 * golden
+            + 9 * signature
+            + 27 * locked
+            + 81 * card.rarity as usize
+            + 324 * usize::from(card.in_goal)
+    }
+
+    /// Whether the player has the card right after `add`.
+    pub(crate) fn keeps_card(&self, card: u32, quality: Quality) -> bool {
+        self.with_copy(&self.cards[card as usize], quality)
+            .0
+            .is_owned()
+    }
+
+    /// The card after `add` without a reroll, and the dust from it.
+    fn with_copy(&self, card: &Holding, quality: Quality) -> (Holding, u64) {
+        let mut card = *card;
+        card.gain(quality);
+        let dust = self.dust_unwanted(&mut card);
+        (card, dust)
     }
 
     pub fn dust(&self) -> u64 {
@@ -184,6 +321,30 @@ impl Collection {
     /// Copies the player has now, without `locked` ones. Stops at 255.
     pub fn owned(&self, card: u32, quality: Quality) -> u8 {
         self.cards[card as usize].owned[quality as usize]
+    }
+
+    /// Whether the player has any copy that is not `locked`.
+    pub(crate) fn is_owned(&self, card: u32) -> bool {
+        self.cards[card as usize].is_owned()
+    }
+
+    /// Copies of the card that the goal asks for and the player does not have.
+    pub(crate) fn missing_of(&self, card: u32) -> u8 {
+        self.cards[card as usize].missing
+    }
+
+    /// Craft prices of the copies in `missing_of`, cheapest first. Empty if the
+    /// card cannot be crafted.
+    pub(crate) fn craft_prices(&self, card: u32) -> impl Iterator<Item = u64> {
+        let card = &self.cards[card as usize];
+        let copies = if card.craftable { card.missing } else { 0 };
+        (0..copies).map(|copy| self.prices[price_index(card.rarity, copy < card.upgrades)])
+    }
+
+    /// Craft price of a copy in the goal quality, for cards that cannot be
+    /// crafted too.
+    pub(crate) fn full_price(&self, rarity: Rarity) -> u64 {
+        self.prices[price_index(rarity, false)]
     }
 
     /// Copies still needed for the goal's percent, before any crafting.
@@ -208,6 +369,11 @@ impl Collection {
     /// The goal is met, or the dust is enough to craft the rest.
     pub fn is_done(&self) -> bool {
         self.craft_cost().is_some_and(|cost| cost <= self.dust)
+    }
+
+    /// Whether the dust that is still to come can pay for all that is missing.
+    pub(crate) fn can_dust_finish(&self) -> bool {
+        self.mode != DustMode::Off && self.craft_cost().is_some()
     }
 
     fn can_be_dusted(&self, quality: Quality) -> bool {
@@ -243,8 +409,7 @@ impl Collection {
 
     /// The quality of the copy that the arrival of a better one lets the player
     /// turn into another card.
-    fn rerolled_quality(&self, card: usize, arrived: Quality) -> Option<Quality> {
-        let card = &self.cards[card];
+    fn rerolled_quality(&self, card: &Holding, arrived: Quality) -> Option<Quality> {
         if !self.reroll || card.extra_copies() == 0 || self.dusts_all(card, arrived) {
             return None;
         }
@@ -254,41 +419,41 @@ impl Collection {
             .filter(|&extra| extra < arrived)
     }
 
-    /// Dusts what the mode does not keep and brings the counters up to date.
-    /// Must follow every change of the card's copies.
-    fn settle(&mut self, card: usize) {
-        if self.mode != DustMode::Off {
-            for quality in Quality::ALL {
-                let holding = &self.cards[card];
-                if self.dusts_all(holding, quality) {
-                    self.dust_copies(card, quality, holding.owned[quality as usize]);
-                }
-            }
-            for quality in Quality::ALL {
-                let holding = &self.cards[card];
-                let spare = self.spare_copies(holding, quality);
-                let copies = holding.extra_copies().min(u32::from(spare));
-                self.dust_copies(card, quality, copies as u8);
+    /// Replaces the copies of a card by `new`, dusts what the mode does not keep
+    /// and brings the counters up to date.
+    fn settle(&mut self, card: u32, mut new: Holding) {
+        self.dust += self.dust_unwanted(&mut new);
+        self.recount(&mut new);
+        let old = std::mem::replace(&mut self.cards[card as usize], new);
+        if !new.is_like(&old) {
+            self.changed.push(card);
+        }
+    }
+
+    /// Takes away what the mode does not keep and returns the dust for it.
+    fn dust_unwanted(&self, card: &mut Holding) -> u64 {
+        if self.mode == DustMode::Off {
+            return 0;
+        }
+        let mut dust = 0;
+        for quality in Quality::ALL {
+            if self.dusts_all(card, quality) {
+                dust += card.turn_to_dust(quality, card.owned[quality as usize]);
             }
         }
-        self.count_missing(card);
+        for quality in Quality::ALL {
+            let spare = self.spare_copies(card, quality);
+            let copies = card.extra_copies().min(u32::from(spare));
+            dust += card.turn_to_dust(quality, copies as u8);
+        }
+        dust
     }
 
-    fn dust_copies(&mut self, card: usize, quality: Quality, copies: u8) {
-        let card = &mut self.cards[card];
-        card.owned[quality as usize] -= copies;
-        let [normal, golden] = DUST[card.rarity as usize];
-        let value = match quality {
-            Quality::Normal => normal,
-            Quality::Golden | Quality::Signature => golden,
-        };
-        self.dust += u64::from(copies) * value;
-    }
-
-    fn count_missing(&mut self, card: usize) {
-        let card = &mut self.cards[card];
+    /// Copies of the goal that the player does not have, and how many of them can
+    /// be made by upgrading a normal one.
+    fn count_missing(&self, card: &Holding) -> (u8, u8) {
         if !card.in_goal {
-            return;
+            return (0, 0);
         }
         let counted = match self.goal_quality {
             Quality::Normal => card.copies(),
@@ -303,7 +468,12 @@ impl Collection {
         } else {
             0
         };
+        (missing, upgrades)
+    }
 
+    /// Brings the counters of the card and of the collection up to date.
+    fn recount(&mut self, card: &mut Holding) {
+        let (missing, upgrades) = self.count_missing(card);
         let replace = |total: &mut u32, old: u8, new: u8| {
             *total = *total + u32::from(new) - u32::from(old);
         };
@@ -971,6 +1141,67 @@ mod tests {
             picked.iter().all(|&n| n.abs_diff(10_000) < 400),
             "{picked:?}"
         );
+    }
+
+    #[test]
+    fn gain_is_what_a_copy_brings() {
+        let mut rng = Rng::new(8);
+        let mut brought = [0; 3];
+        for round in 0..3_000 {
+            let mut flip = || rng.below(2) == 1;
+            let rules = Rules {
+                golden_upgrade: flip(),
+                signature_dust: flip(),
+                ..RULES
+            };
+            let goal = all_of(Quality::ALL[round % 3]);
+            let mode = DustMode::ALL[round / 3 % 4];
+            let card = Card {
+                in_goal: rng.below(4) > 0,
+                craftable: true,
+                locked: rng.below(5).saturating_sub(2) as u8,
+                ..card(
+                    Rarity::ALL[rng.below(4) as usize],
+                    [0; 3].map(|_| rng.below(4).saturating_sub(1) as u8),
+                )
+            };
+            let before = Collection::new(std::slice::from_ref(&card), &rules, &goal, mode, 0);
+            let by_key = before.gains_by_key()[before.gain_key(0)];
+            for quality in Quality::ALL {
+                let gain = before.gain(0, quality);
+                assert_eq!(gain, by_key[quality as usize]);
+
+                let mut after = before.clone();
+                add(&mut after, quality);
+                let state = || format!("{quality:?} to {before:?}");
+                let copies = before.missing_of(0) - after.missing_of(0);
+                assert_eq!(gain.goal_copies, copies, "{}", state());
+                assert_eq!(
+                    after.is_owned(0),
+                    before.keeps_card(0, quality),
+                    "{}",
+                    state()
+                );
+                // The dust, and what the upgrades save on top of the full price.
+                let saved = |c: &Collection| {
+                    let full = u64::from(c.missing_of(0)) * c.full_price(card.rarity);
+                    c.dust() + full - c.craft_prices(0).sum::<u64>()
+                };
+                if goal.quality != Signature {
+                    let dust = saved(&after) as i64 - saved(&before) as i64;
+                    assert_eq!(i64::from(gain.dust), dust, "{}", state());
+                }
+
+                let is_noted = after.changed() == [0];
+                let gains = |c: &Collection| Quality::ALL.map(|q| c.gain(0, q));
+                assert!(is_noted || gains(&before) == gains(&after), "{}", state());
+                let results = [gain.goal_copies > 0, gain.dust > 0, gain.dust < 0];
+                for (count, result) in brought.iter_mut().zip(results) {
+                    *count += u32::from(result);
+                }
+            }
+        }
+        assert!(brought.iter().all(|&n| n > 50), "{brought:?}");
     }
 
     /// Missing copies and craft cost, counted card by card.

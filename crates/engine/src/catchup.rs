@@ -2,13 +2,13 @@
 //! have, and which cards these are.
 
 use crate::collection::Collection;
-use crate::drops::{DropRow, check_rare_share};
+use crate::drops::{Averages, DropRow, check_rare_share};
 use crate::pool::CardPool;
 use crate::rng::Rng;
 use crate::types::{Card, CatchUpPack, EngineError, Quality, Rarity, Rules, invalid};
 
-const FEWEST_CARDS: usize = 5;
-const MOST_CARDS: usize = 50;
+pub(crate) const FEWEST_CARDS: usize = 5;
+pub(crate) const MOST_CARDS: usize = 50;
 
 /// Shares of a set between which a slot shrinks from `cap` to one card.
 const SHRINKS_FROM: f64 = 0.25;
@@ -89,6 +89,26 @@ impl CatchUpOpener {
     pub fn reset(&mut self) {
         self.rows.iter_mut().for_each(DropRow::reset);
         self.slots.iter_mut().flatten().for_each(CardPool::reset);
+    }
+
+    /// The share of each kind among the cards of many packs.
+    pub(crate) fn averages(&self) -> Averages {
+        const QUALITY: usize = Quality::Normal as usize;
+        let mut averages = [[0.0; 3]; 4];
+        let mut left = 1.0;
+        for row in &self.rows {
+            averages[row.rarity as usize][QUALITY] = row.average();
+            left -= row.average();
+        }
+        let left = left.max(0.0);
+        let common =
+            averages[Rarity::Common as usize][QUALITY] + left * (1.0 - self.pack.rare_share);
+        // Five common cards in a row are not possible in the smallest packs. In
+        // large ones the rule changes less.
+        let replaced = common * common * common * common * common / 5.0;
+        averages[Rarity::Common as usize][QUALITY] = common - replaced;
+        averages[Rarity::Rare as usize][QUALITY] += left * self.pack.rare_share + replaced;
+        averages
     }
 
     /// Opens a pack and adds its cards to the collection, one after another.
@@ -496,6 +516,12 @@ mod tests {
             let rate = f64::from(counts[rarity as usize]) / total;
             assert_close(rate, expected, expected * 0.03);
         }
+        // Nearly all of these packs have five cards.
+        for (rarity, count) in Rarity::ALL.into_iter().zip(counts) {
+            let expected = opener.averages()[rarity as usize];
+            assert_close(f64::from(count) / total, expected[0], 0.002);
+            assert_eq!(expected[1..], [0.0; 2]);
+        }
     }
 
     /// Which cards, counted from 1, are the first two legendary ones, for 3,000
@@ -763,6 +789,53 @@ mod tests {
                 used.reset();
                 assert_eq!(series(&mut used), series(&mut opener(&pack, &cards)));
             }
+        }
+    }
+
+    #[test]
+    fn copies_stay_in_their_slot_and_rarity_with_rerolls() {
+        // Every card has a playset of random qualities or less.
+        let mut rng = Rng::new(13);
+        let mut cards = sets(3, [9, 7, 5, 4]);
+        for card in &mut cards {
+            card.owned = match card.rarity {
+                Legendary => [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0; 3]],
+                _ => [[2, 0, 0], [1, 1, 0], [0, 1, 1], [1, 0, 0]],
+            }[rng.below(4) as usize];
+        }
+        let pack = three_sets(&cards);
+        for protection in PROTECTIONS {
+            let [with, without] = [true, false].map(|reroll| Rules {
+                reroll,
+                ..protected(protection)
+            });
+            let mut opener = opener(&pack, &cards);
+            let mut series = |rules: &Rules| {
+                opener.reset();
+                let mut c = collection(&cards, rules, DustMode::Off);
+                let mut rng = Rng::new(14);
+                // Copies by slot and rarity: the start and the opened cards.
+                let mut expected = [[0u32; 4]; 3];
+                for (i, card) in cards.iter().enumerate() {
+                    let copies = card.owned.iter().map(|&n| u32::from(n)).sum::<u32>();
+                    expected[i / 25][card.rarity as usize] += copies;
+                }
+                let packs = [(); 40].map(|_| opener.open(&mut c, rules, &mut rng));
+                for &(card, _) in packs.iter().flatten() {
+                    expected[card as usize / 25][cards[card as usize].rarity as usize] += 1;
+                }
+                let mut owned = [[0u32; 4]; 3];
+                for (i, card) in cards.iter().enumerate() {
+                    let copies = Quality::ALL.map(|quality| u32::from(c.owned(i as u32, quality)));
+                    owned[i / 25][card.rarity as usize] += copies.iter().sum::<u32>();
+                }
+                assert_eq!(owned, expected, "{protection:?}");
+                packs
+            };
+            let first = series(&with);
+            assert_eq!(series(&with), first, "{protection:?}");
+            // No quality is lower than normal, so there is nothing to reroll.
+            assert_eq!(series(&without), first, "{protection:?}");
         }
     }
 

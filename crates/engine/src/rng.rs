@@ -3,6 +3,18 @@
 /// How many random items `pick` tries before it searches the whole list.
 const PICK_TRIES: u32 = 16;
 
+/// The step between the states of splitmix64.
+const GOLDEN_GAMMA: u64 = 0x9e3779b97f4a7c15;
+
+/// The first number of splitmix64 with this seed. Close seeds give results that
+/// have nothing in common.
+pub(crate) fn splitmix64(seed: u64) -> u64 {
+    let mut z = seed.wrapping_add(GOLDEN_GAMMA);
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
+    z ^ (z >> 31)
+}
+
 #[derive(Clone, Debug)]
 pub struct Rng {
     state: [u64; 4],
@@ -10,15 +22,10 @@ pub struct Rng {
 
 impl Rng {
     pub fn new(seed: u64) -> Rng {
-        let mut x = seed;
-        let state = std::array::from_fn(|_| {
-            x = x.wrapping_add(0x9e3779b97f4a7c15);
-            let mut z = x;
-            z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
-            z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
-            z ^ (z >> 31)
-        });
-        Rng { state }
+        let step = |i: usize| seed.wrapping_add(GOLDEN_GAMMA.wrapping_mul(i as u64));
+        Rng {
+            state: std::array::from_fn(|i| splitmix64(step(i))),
+        }
     }
 
     /// A uniform number in `[0, 1)`.

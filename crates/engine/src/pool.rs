@@ -153,14 +153,41 @@ impl CardPool {
             }
             // Not a lazy list: a card that was dusted can drop again.
             Protection::Legendary if self.rarity == Rarity::Legendary => {
-                let is_owned = |card| Quality::ALL.into_iter().any(|q| c.owned(card, q) > 0);
-                rng.pick(&self.all, |card| !is_owned(card) && fits(card))
+                rng.pick(&self.all, |card| !c.is_owned(card) && fits(card))
             }
             Protection::Legendary | Protection::None => None,
         };
         eligible
             .or_else(|| rng.pick(&self.all, fits))
             .map(|card| (card, quality))
+    }
+}
+
+/// The result of `place_in_queue` for a card that does not drop in this quality,
+/// or not any more.
+pub(crate) const NEVER: usize = 3;
+
+/// The place of a card in the queue for a copy of `quality`: 0, 1, 2 or `NEVER`.
+/// A pool gives one of the cards with the lowest number, as
+/// `CardPool::pick_card` does.
+#[inline]
+pub(crate) fn place_in_queue(
+    number: u32,
+    card: &Card,
+    quality: Quality,
+    c: &Collection,
+    protection: Protection,
+) -> usize {
+    if quality == Quality::Signature {
+        let is_new = card.has_signature && c.collected_of(number, quality) == 0;
+        return if is_new { 0 } else { NEVER };
+    }
+    let playset = card.rarity.max_copies();
+    match protection {
+        Protection::All if c.collected(number) < playset => 0,
+        Protection::All if c.collected_of(number, quality) < playset => 1,
+        Protection::Legendary if card.rarity == Rarity::Legendary && !c.is_owned(number) => 0,
+        _ => 2,
     }
 }
 

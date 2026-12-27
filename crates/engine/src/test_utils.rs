@@ -1,7 +1,11 @@
 //! What the tests of several modules share.
 
 use crate::collection::Collection;
-use crate::types::{Card, Drop, DustMode, Goal, Protection, Quality, Rarity, Rules};
+use crate::rng::Rng;
+use crate::types::{
+    Card, CatchUpPack, Drop, DustMode, FixedPack, Goal, PackContent, PackKind, Protection, Quality,
+    Rarity, Request, Rules,
+};
 
 pub const RULES: Rules = Rules {
     protection: Protection::All,
@@ -55,6 +59,164 @@ pub fn drop(rarity: Rarity, quality: Quality, average: f64, max_gap: u32) -> Dro
         average,
         max_gap,
         first_within: None,
+    }
+}
+
+/// A pack that can give all of `cards`.
+pub fn pack_of(cards: &[Card], drops: Vec<Drop>, filler: Quality, rare_share: f64) -> FixedPack {
+    FixedPack {
+        cards: (0..cards.len() as u32).collect(),
+        drops,
+        filler,
+        rare_share,
+    }
+}
+
+/// A pack with the official odds of a normal pack.
+pub fn normal_pack(cards: &[Card]) -> FixedPack {
+    use Quality::{Golden, Normal, Signature};
+    use Rarity::{Common, Epic, Legendary, Rare};
+    let drops = vec![
+        drop(Legendary, Signature, 0.006, 361),
+        drop(Legendary, Golden, 0.006, 361),
+        Drop {
+            first_within: Some(10),
+            ..drop(Legendary, Normal, 0.05, 40)
+        },
+        drop(Epic, Golden, 0.014, 142),
+        drop(Epic, Normal, 0.21, 10),
+        drop(Rare, Golden, 0.071, 29),
+        drop(Common, Golden, 0.081, 25),
+    ];
+    pack_of(cards, drops, Normal, 0.0986)
+}
+
+/// A kind of packs that the player buys.
+pub fn buy(pack: FixedPack) -> PackKind {
+    PackKind {
+        content: PackContent::Fixed(pack),
+        gift: None,
+        opened_before: 0,
+    }
+}
+
+/// Packs that the player already has.
+pub fn gift(count: u32, pack: FixedPack) -> PackKind {
+    PackKind {
+        gift: Some(count),
+        ..buy(pack)
+    }
+}
+
+/// All copies of any quality, with today's protection.
+pub fn request(cards: &[Card], packs: Vec<PackKind>, dust: DustMode) -> Request {
+    Request {
+        cards: cards.to_vec(),
+        packs,
+        rules: RULES,
+        goal: Goal {
+            quality: Quality::Normal,
+            percent: 100,
+        },
+        dust,
+        starting_dust: 0,
+        prices: vec![],
+    }
+}
+
+/// A small request with everything random.
+pub fn random_request(rng: &mut Rng) -> Request {
+    let mut cards = Vec::new();
+    let mut by_rarity = [const { Vec::new() }; 4];
+    for rarity in Rarity::ALL {
+        for _ in 0..2 + rng.below(5) {
+            by_rarity[rarity as usize].push(cards.len() as u32);
+            cards.push(Card {
+                rarity,
+                in_goal: rng.below(3) > 0,
+                craftable: rng.below(3) > 0,
+                has_signature: rng.below(3) > 0,
+                owned: [0; 3].map(|_| rng.below(5).saturating_sub(2) as u8),
+                locked: rng.below(6).saturating_sub(4) as u8,
+            });
+        }
+    }
+    cards[0].in_goal = true;
+
+    let mut packs = Vec::new();
+    while packs.is_empty() || (packs.len() < 4 && rng.below(3) > 0) {
+        packs.push(buy(random_pack(&cards, &by_rarity, rng)));
+    }
+    if rng.below(4) == 0 {
+        // The cards of each rarity go to the two slots in turn.
+        let slot = |first: usize| -> Vec<u32> {
+            by_rarity
+                .iter()
+                .flat_map(|numbers| numbers[first..].iter().copied().step_by(2))
+                .collect()
+        };
+        packs.push(PackKind {
+            content: PackContent::CatchUp(CatchUpPack {
+                slots: vec![slot(0), slot(1)],
+                drops: vec![
+                    drop(Rarity::Legendary, Quality::Normal, 0.1, 20),
+                    drop(Rarity::Epic, Quality::Normal, 0.2, 10),
+                ],
+                cap: 8.0,
+                base: 11.5,
+                slope: 14.0,
+                rare_share: 0.24,
+            }),
+            gift: None,
+            opened_before: 0,
+        });
+    }
+    if rng.below(2) == 0 {
+        packs.push(gift(rng.below(4), random_pack(&cards, &by_rarity, rng)));
+    }
+
+    let mut flip = || rng.below(2) == 0;
+    Request {
+        rules: Rules {
+            playset_cap_in_pack: flip(),
+            reroll: flip(),
+            golden_upgrade: flip(),
+            signature_dust: flip(),
+            protection: PROTECTIONS[rng.below(3) as usize],
+        },
+        goal: Goal {
+            quality: Quality::ALL[rng.below(3) as usize],
+            percent: [1, 50, 90, 100][rng.below(4) as usize],
+        },
+        dust: DustMode::ALL[rng.below(4) as usize],
+        starting_dust: [0, 500][rng.below(2) as usize],
+        ..request(&cards, packs, DustMode::Off)
+    }
+}
+
+/// Some of the cards, at least one of each rarity, with random odds.
+fn random_pack(cards: &[Card], by_rarity: &[Vec<u32>; 4], rng: &mut Rng) -> FixedPack {
+    let mut listed = Vec::new();
+    let mut drops = Vec::new();
+    for rarity in Rarity::ALL.into_iter().rev() {
+        let mut numbers = by_rarity[rarity as usize].clone();
+        rng.shuffle(&mut numbers);
+        numbers.truncate(1 + rng.below(numbers.len() as u32) as usize);
+        let has_signature = numbers
+            .iter()
+            .any(|&card| cards[card as usize].has_signature);
+        for quality in Quality::ALL {
+            if (quality != Quality::Signature || has_signature) && rng.below(4) == 0 {
+                drops.push(drop(rarity, quality, 0.4, 5));
+            }
+        }
+        listed.extend(numbers);
+    }
+    FixedPack {
+        cards: listed,
+        drops,
+        filler: [Quality::Normal, Quality::Golden][rng.below(2) as usize],
+        rare_share: f64::from(rng.below(3)) / 2.0,
     }
 }
 

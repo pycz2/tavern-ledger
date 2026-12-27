@@ -2,7 +2,7 @@
 //! a pack holds, and which cards these are.
 
 use crate::collection::Collection;
-use crate::drops::{DropRow, check_rare_share};
+use crate::drops::{Averages, DropRow, check_rare_share};
 use crate::pool::CardPool;
 use crate::rng::Rng;
 use crate::types::{Card, EngineError, FixedPack, Quality, Rarity, Rules, invalid};
@@ -69,6 +69,32 @@ impl Opener {
         self.pools.iter_mut().for_each(CardPool::reset);
     }
 
+    /// Cards in a pack on average over many packs, before a signature card turns
+    /// golden because no new one is left.
+    pub(crate) fn averages(&self) -> Averages {
+        let mut averages = [[0.0; 3]; 4];
+        let mut places = PACK_SIZE as f64;
+        // Close to the chance that no row gives a rare card or a better one.
+        let mut only_commons = 1.0;
+        for row in &self.rows {
+            let average = row.average();
+            averages[row.rarity as usize][row.quality as usize] = average;
+            places -= average;
+            if row.rarity != Rarity::Common {
+                only_commons *= 1.0 - average;
+            }
+        }
+        // The guarantee needs a pack where all these rows fail. If the rows take
+        // most of the places, one of them may always be due.
+        let has_guarantee = !self.pools[Rarity::Rare as usize].is_empty() && places > 2.0;
+        let guaranteed = if has_guarantee { only_commons } else { 0.0 };
+        let left = (places - guaranteed).max(0.0);
+        let filler = self.filler as usize;
+        averages[Rarity::Rare as usize][filler] += guaranteed + left * self.rare_share;
+        averages[Rarity::Common as usize][filler] += left * (1.0 - self.rare_share);
+        averages
+    }
+
     /// Opens a pack and adds its cards to the collection, one after another.
     pub fn open(
         &mut self,
@@ -115,37 +141,12 @@ impl Opener {
 mod tests {
     use super::*;
     use crate::test_utils::{
-        PROTECTIONS, RULES, assert_close, assert_even, card, cards, collection, drop, protected,
+        PROTECTIONS, RULES, assert_close, assert_even, card, cards, collection, drop, normal_pack,
+        pack_of, protected,
     };
-    use crate::types::{Drop, DustMode, Protection};
+    use crate::types::{DustMode, Protection};
     use Quality::{Golden, Normal, Signature};
     use Rarity::{Common, Epic, Legendary, Rare};
-
-    /// A pack that can give all of `cards`.
-    fn pack_of(cards: &[Card], drops: Vec<Drop>, filler: Quality, rare_share: f64) -> FixedPack {
-        FixedPack {
-            cards: (0..cards.len() as u32).collect(),
-            drops,
-            filler,
-            rare_share,
-        }
-    }
-
-    fn normal_pack(cards: &[Card]) -> FixedPack {
-        let drops = vec![
-            drop(Legendary, Signature, 0.006, 361),
-            drop(Legendary, Golden, 0.006, 361),
-            Drop {
-                first_within: Some(10),
-                ..drop(Legendary, Normal, 0.05, 40)
-            },
-            drop(Epic, Golden, 0.014, 142),
-            drop(Epic, Normal, 0.21, 10),
-            drop(Rare, Golden, 0.071, 29),
-            drop(Common, Golden, 0.081, 25),
-        ];
-        pack_of(cards, drops, Normal, 0.0986)
-    }
 
     fn golden_pack(cards: &[Card]) -> FixedPack {
         let drops = vec![
@@ -170,25 +171,24 @@ mod tests {
     }
 
     /// Cards per pack by rarity and quality.
-    fn rates(pack: impl Fn(&[Card]) -> FixedPack) -> [[f64; 3]; 4] {
-        const PACKS: u32 = 400_000;
+    fn rates(pack: impl Fn(&[Card]) -> FixedPack, packs: u32) -> Averages {
         // Enough legendary cards never to run out of new signature ones.
         let cards = cards([49, 36, 27, 70_000]);
         let mut opener = opener(&pack(&cards), &cards);
         let mut c = collection(&cards, &RULES, DustMode::Extras);
         let mut rng = Rng::new(1);
         let mut counts = [[0u32; 3]; 4];
-        for _ in 0..PACKS {
+        for _ in 0..packs {
             for (card, quality) in opener.open(&mut c, &RULES, &mut rng) {
                 counts[cards[card as usize].rarity as usize][quality as usize] += 1;
             }
         }
-        counts.map(|by_quality| by_quality.map(|n| f64::from(n) / f64::from(PACKS)))
+        counts.map(|by_quality| by_quality.map(|n| f64::from(n) / f64::from(packs)))
     }
 
     #[test]
     fn normal_pack_matches_official_rates() {
-        let [common, rare, epic, legendary] = rates(normal_pack);
+        let [common, rare, epic, legendary] = rates(normal_pack, 400_000);
         for (actual, expected, tolerance) in [
             (legendary[2], 0.006, 0.08),
             (legendary[1], 0.006, 0.08),
@@ -216,12 +216,46 @@ mod tests {
 
     #[test]
     fn golden_pack_matches_official_rates() {
-        assert_golden_rates(rates(golden_pack), 0.05);
+        assert_golden_rates(rates(golden_pack, 400_000), 0.05);
     }
 
     #[test]
     fn signature_pack_matches_official_rate() {
-        assert_golden_rates(rates(signature_pack), 0.151);
+        assert_golden_rates(rates(signature_pack, 400_000), 0.151);
+    }
+
+    #[test]
+    fn averages_match_opened_packs() {
+        let frequent = |cards: &[Card]| {
+            let drops = vec![
+                drop(Legendary, Golden, 0.3, 10),
+                drop(Rare, Normal, 0.2, 10),
+                drop(Common, Golden, 0.5, 4),
+            ];
+            pack_of(cards, drops, Normal, 0.4)
+        };
+        let only_commons = |cards: &[Card]| FixedPack {
+            cards: (0..49).collect(),
+            ..pack_of(cards, vec![], Golden, 0.0)
+        };
+        let packs: [fn(&[Card]) -> FixedPack; 5] = [
+            normal_pack,
+            golden_pack,
+            signature_pack,
+            frequent,
+            only_commons,
+        ];
+        for pack in packs {
+            let cards = cards([49, 36, 27, 23]);
+            let expected = opener(&pack(&cards), &cards).averages();
+            for (actual, expected) in rates(pack, 100_000)
+                .iter()
+                .flatten()
+                .zip(expected.iter().flatten())
+            {
+                assert_close(*actual, *expected, 0.01);
+            }
+        }
     }
 
     #[test]

@@ -1,4 +1,4 @@
-//! What the engine is asked: cards, rules and the goal.
+//! What the engine is asked, and what it answers.
 
 use serde::{Deserialize, Serialize};
 
@@ -164,6 +164,54 @@ pub struct CatchUpPack {
     pub rare_share: f64,
 }
 
+/// What a pack holds. In JSON the fields of the pack stand next to `kind`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "kebab-case")]
+pub enum PackContent {
+    Fixed(FixedPack),
+    CatchUp(CatchUpPack),
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PackKind {
+    pub content: PackContent,
+    /// How many of these packs the player already has. They are opened before
+    /// any other pack. `None` for packs that the player buys.
+    pub gift: Option<u32>,
+    /// Packs of this kind that the player opened before the trial.
+    pub opened_before: u32,
+}
+
+/// Prices of the packs in one currency.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PriceList {}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Request {
+    pub cards: Vec<Card>,
+    pub packs: Vec<PackKind>,
+    pub rules: Rules,
+    pub goal: Goal,
+    pub dust: DustMode,
+    pub starting_dust: u64,
+    pub prices: Vec<PriceList>,
+}
+
+/// The result of a series of trials.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Batch {
+    /// Bought packs in each trial.
+    pub packs: Vec<u32>,
+    /// Opened packs of each kind in all trials together, gifts too.
+    pub by_kind: Vec<u64>,
+    /// Price of the bought packs by currency and trial.
+    pub costs: Vec<Vec<Option<u64>>>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
     tag = "kind",
@@ -174,7 +222,7 @@ pub struct CatchUpPack {
 pub enum EngineError {
     /// Says what is wrong with the request.
     InvalidRequest(String),
-    /// Copies of the goal that no pack gives and no dust can craft.
+    /// Copies of the goal that the packs on sale and dust may never give.
     Unreachable { missing_copies: u32 },
 }
 
@@ -264,6 +312,71 @@ mod tests {
         };
         assert_eq!(serde_json::to_string(&pack).unwrap(), json);
         assert_eq!(serde_json::from_str::<CatchUpPack>(json).unwrap(), pack);
+    }
+
+    #[test]
+    fn request_and_batch_json_is_stable() {
+        let json = concat!(
+            r#"{"cards":[],"packs":["#,
+            r#"{"content":{"kind":"fixed","cards":[4],"drops":[],"filler":"golden","rareShare":0.5},"gift":null,"openedBefore":10},"#,
+            r#"{"content":{"kind":"catch-up","slots":[[4]],"drops":[],"cap":1.5,"base":1.5,"slope":0.5,"rareShare":0.5},"gift":3,"openedBefore":0}"#,
+            r#"],"rules":{"protection":"none","playsetCapInPack":false,"reroll":false,"goldenUpgrade":false,"signatureDust":false},"#,
+            r#""goal":{"quality":"golden","percent":1},"dust":"extras-and-premium","startingDust":7,"prices":[{}]}"#
+        );
+        let fixed = FixedPack {
+            cards: vec![4],
+            drops: vec![],
+            filler: Quality::Golden,
+            rare_share: 0.5,
+        };
+        let catch_up = CatchUpPack {
+            slots: vec![vec![4]],
+            drops: vec![],
+            cap: 1.5,
+            base: 1.5,
+            slope: 0.5,
+            rare_share: 0.5,
+        };
+        let request = Request {
+            cards: vec![],
+            packs: vec![
+                PackKind {
+                    content: PackContent::Fixed(fixed),
+                    gift: None,
+                    opened_before: 10,
+                },
+                PackKind {
+                    content: PackContent::CatchUp(catch_up),
+                    gift: Some(3),
+                    opened_before: 0,
+                },
+            ],
+            rules: Rules {
+                protection: Protection::None,
+                playset_cap_in_pack: false,
+                reroll: false,
+                golden_upgrade: false,
+                signature_dust: false,
+            },
+            goal: Goal {
+                quality: Quality::Golden,
+                percent: 1,
+            },
+            dust: DustMode::ExtrasAndPremium,
+            starting_dust: 7,
+            prices: vec![PriceList {}],
+        };
+        assert_eq!(serde_json::to_string(&request).unwrap(), json);
+        assert_eq!(serde_json::from_str::<Request>(json).unwrap(), request);
+
+        let json = r#"{"packs":[20,21],"byKind":[41,6],"costs":[[2000,null]]}"#;
+        let batch = Batch {
+            packs: vec![20, 21],
+            by_kind: vec![41, 6],
+            costs: vec![vec![Some(2000), None]],
+        };
+        assert_eq!(serde_json::to_string(&batch).unwrap(), json);
+        assert_eq!(serde_json::from_str::<Batch>(json).unwrap(), batch);
     }
 
     #[test]

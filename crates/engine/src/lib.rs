@@ -4,12 +4,15 @@
 //! WebAssembly, so floating-point code here uses only `+ - * /` and comparisons.
 
 pub mod catchup;
+mod choice;
 pub mod collection;
 mod drops;
+mod market;
 pub mod opening;
 pub mod pity;
 mod pool;
 pub mod rng;
+pub mod sim;
 #[cfg(test)]
 mod test_utils;
 pub mod types;
@@ -19,7 +22,8 @@ pub use collection::Collection;
 pub use opening::Opener;
 pub use pity::PityCurve;
 pub use rng::Rng;
+pub use sim::run;
 pub use types::{
-    Card, CatchUpPack, Drop, DustMode, EngineError, FixedPack, Goal, Protection, Quality, Rarity,
-    Rules,
+    Batch, Card, CatchUpPack, Drop, DustMode, EngineError, FixedPack, Goal, PackContent, PackKind,
+    PriceList, Protection, Quality, Rarity, Request, Rules,
 };

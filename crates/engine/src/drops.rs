@@ -7,6 +7,9 @@ use crate::types::{Drop, EngineError, Quality, Rarity, invalid};
 /// `PityCurve::fit` takes time and memory in proportion to the limit.
 const LONGEST_GAP: u32 = 100_000;
 
+/// Average number of cards by `Rarity` and `Quality`.
+pub(crate) type Averages = [[f64; 3]; 4];
+
 pub(crate) fn check_rare_share(rare_share: f64) -> Result<(), EngineError> {
     if !(0.0..=1.0).contains(&rare_share) {
         return invalid(format!("rare_share must be from 0 to 1, got {rare_share}"));
@@ -77,6 +80,11 @@ impl DropRow {
     pub(crate) fn reset(&mut self) {
         self.waited = 0;
         self.first_within = self.first_within_at_start;
+    }
+
+    /// Long-run drops per attempt.
+    pub(crate) fn average(&self) -> f64 {
+        self.curve.average()
     }
 
     /// Makes the next attempt and says whether it gives this drop. Without a
