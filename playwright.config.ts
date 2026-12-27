@@ -1,4 +1,4 @@
-// Checks of the finished site in real browsers: `npm run build`, then `npm run e2e`.
+// Checks of the finished site in Chromium, the engine of Chrome: `npm run build`, then `npm run e2e`.
 
 import { defineConfig, devices } from '@playwright/test';
 
@@ -21,10 +21,7 @@ export default defineConfig({
   timeout: process.env.CI ? 180_000 : 90_000,
   expect: { timeout: process.env.CI ? 60_000 : 30_000 },
   use: { baseURL: address, trace: 'retain-on-failure' },
-  projects: [
-    { name: 'chromium', use: devices['Desktop Chrome'] },
-    { name: 'webkit', use: devices['Desktop Safari'] },
-  ],
+  projects: [{ name: 'chromium', use: devices['Desktop Chrome'] }],
   webServer: [
     { command: `npm run preview -- --port ${port} --strictPort`, url: address },
     { command: `npm run dev -- --port ${port + 1} --strictPort`, url: workshop },

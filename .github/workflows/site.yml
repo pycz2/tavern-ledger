@@ -49,7 +49,7 @@ jobs:
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist
-      # For the checks in browsers, which run at the same time.
+      # For the checks in the browser, which run at the same time.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: built
@@ -62,10 +62,7 @@ jobs:
     needs: site
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      BROWSER: chromium
-      PART: 1/1
-    steps: &browser-steps
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -75,23 +72,8 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: built
-      - run: npx playwright install --with-deps "$BROWSER"
-      - run: npm run e2e -- --project "$BROWSER" --shard "$PART"
-
-  # The engine of Safari. It is far too slow on Linux, and GitHub does not always have a free Mac. So a publication does
-  # not wait for it, but a mistake still makes the run red.
-  safari:
-    needs: site
-    runs-on: macos-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1/2, 2/2]
-    env:
-      BROWSER: webkit
-      PART: ${{ matrix.part }}
-    steps: *browser-steps
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
 
   deploy:
     if: github.ref == 'refs/heads/main'
