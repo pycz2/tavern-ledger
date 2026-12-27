@@ -52,6 +52,10 @@ const TEXTS = {
   'zh-CN': () => import('./zh-CN.ts').then(({ zhCN }) => zhCN),
   'zh-TW': () => import('./zh-TW.ts').then(({ zhTW }) => zhTW),
   th: () => import('./th.ts').then(({ th }) => th),
+  hi: () => import('./hi.ts').then(({ hi }) => hi),
+  bn: () => import('./bn.ts').then(({ bn }) => bn),
+  ar: () => import('./ar.ts').then(({ ar }) => ar),
+  ur: () => import('./ur.ts').then(({ ur }) => ur),
 } satisfies Partial<Record<LanguageCode, () => Promise<Messages>>>;
 
 /** A language that the player can choose. */
