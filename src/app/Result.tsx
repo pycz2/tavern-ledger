@@ -2,17 +2,16 @@
 
 import { useComputed } from '@preact/signals';
 
-import { formatPercent, t } from '../i18n/index.ts';
+import { t } from '../i18n/index.ts';
 import { summarize } from '../model/summary.ts';
 import type { Data } from '../model/types.ts';
 import { Answer } from './Answer.tsx';
+import { Distribution } from './Distribution.tsx';
 import { Failure } from './Note.tsx';
 import { Prices } from './Prices.tsx';
 import { answeredSides, sidesOf } from './sides.ts';
-import { LEAST_CONFIDENCE, MOST_CONFIDENCE } from './state/link.ts';
 import { calculation, confidence, retry, stale } from './state/settings.ts';
 import { EmptyGoal } from './Trouble.tsx';
-import { Slider } from './ui/Slider.tsx';
 
 export function Result({ data }: { data: Data }) {
   const { emptyGoal } = calculation.value;
@@ -24,12 +23,7 @@ export function Result({ data }: { data: Data }) {
         </div>
       )}
       <Progress data={data} />
-      {answeredSides(data).length > 0 && (
-        <Slider
-          label={t.value.probability} min={LEAST_CONFIDENCE} max={MOST_CONFIDENCE} value={confidence.value}
-          valueText={formatPercent(confidence.value)} onChange={(percent) => { confidence.value = percent; }}
-        />
-      )}
+      <Distribution data={data} />
       <Prices data={data} />
     </div>
   );

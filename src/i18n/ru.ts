@@ -54,7 +54,6 @@ export const ru: Messages = {
   packs: (number) => count(number, 'пак', 'пака', 'паков'),
   packsWord: (number) => form(number, 'пак', 'пака', 'паков'),
   enough: (percent) => `хватит с вероятностью ${percent}`,
-  probability: 'Вероятность',
   trials: (number) => `посчитано за ${count(number, 'попытку', 'попытки', 'попыток')}`,
   emptyGoal: 'В этой версии нет карт, которые подходят для вашей цели.',
   unreachable: (copies) => `Этой цели не достичь: ${count(copies, 'копию', 'копии', 'копий')} взять неоткуда.`,
@@ -69,6 +68,15 @@ export const ru: Messages = {
     ready: (answers) => `Ответ готов. ${answers}`,
     emptyGoal: 'Цель пустая.',
     noAnswer: 'цели не достичь',
+  },
+  chart: {
+    title: 'Сколько зависит от удачи',
+    label: 'График: сколько паков нужно игрокам. Числа есть в таблице под ним.',
+    explanation: 'Чем выше столбец, тем большему числу игроков нужно столько паков.',
+    within: (packs, share) => `За ${packs} цель собрана у ${share} игроков.`,
+    withinBoth: (packs, then, now) => `За ${packs} цель собрана у ${then} игроков тогда и у ${now} сейчас.`,
+    probability: 'Вероятность',
+    table: 'То же в таблице',
   },
   trouble: {
     filters: {

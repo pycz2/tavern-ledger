@@ -54,7 +54,6 @@ export const en = {
   /** The word alone, for a number that is drawn apart from it. */
   packsWord: (number: number) => form(number, 'pack', 'packs'),
   enough: (percent: string) => `enough with ${percent} probability`,
-  probability: 'Probability',
   trials: (number: number) => `based on ${count(number, 'trial', 'trials')}`,
   emptyGoal: 'This version has no cards that fit your goal.',
   unreachable: (copies: number) => `You cannot reach this goal: there is no way to get ${count(copies, 'copy', 'copies')}.`,
@@ -71,6 +70,17 @@ export const en = {
     ready: (answers: string) => `The answer is ready. ${answers}`,
     emptyGoal: 'The goal is empty.',
     noAnswer: 'the goal is out of reach',
+  },
+  chart: {
+    title: 'How much depends on luck',
+    /** For who hears the page. */
+    label: 'A chart of how many packs players need. The table under it has the numbers.',
+    explanation: 'The taller a column, the more players need that many packs.',
+    within: (packs: string, share: string) => `With ${packs}, the goal is complete for ${share} of players.`,
+    withinBoth: (packs: string, then: string, now: string) =>
+      `With ${packs}, the goal is complete for ${then} of players then and ${now} now.`,
+    probability: 'Probability',
+    table: 'The same as a table',
   },
   trouble: {
     filters: {

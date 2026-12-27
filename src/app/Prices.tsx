@@ -34,7 +34,7 @@ export function Prices({ data }: { data: Data }) {
   return (
     <Section title={texts.title} class="prices" aria-busy={stale.value}>
       <p class="hint">{texts.note(formatPercent(confidence.value))}</p>
-      <table>
+      <table class="ledger">
         {/* The only column of the newest version needs no name. */}
         {sidesOf(data).length > 1 && (
           <thead>
