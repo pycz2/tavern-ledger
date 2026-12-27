@@ -2,7 +2,7 @@
 //! a pack holds, and which cards these are.
 
 use crate::collection::Collection;
-use crate::drops::{Averages, DropRow, check_rare_share};
+use crate::drops::{Averages, DropRow, LEAST_LEFT, check_rare_share};
 use crate::pool::CardPool;
 use crate::rng::Rng;
 use crate::types::{Card, EngineError, FixedPack, Quality, Rarity, Rules, invalid};
@@ -56,7 +56,7 @@ impl Opener {
         }
 
         Ok(Opener {
-            rows: DropRow::for_pack(&pack.drops, opened_before)?,
+            rows: DropRow::for_pack(&pack.drops, opened_before, PACK_SIZE)?,
             pools,
             filler: pack.filler,
             rare_share: pack.rare_share,
@@ -84,15 +84,27 @@ impl Opener {
                 only_commons *= 1.0 - average;
             }
         }
-        // The guarantee needs a pack where all these rows fail. If the rows take
-        // most of the places, one of them may always be due.
-        let has_guarantee = !self.pools[Rarity::Rare as usize].is_empty() && places > 2.0;
-        let guaranteed = if has_guarantee { only_commons } else { 0.0 };
-        let left = (places - guaranteed).max(0.0);
+        let guaranteed = if self.needs_guarantee() {
+            only_commons
+        } else {
+            0.0
+        };
+        let left = (places - guaranteed).max(LEAST_LEFT);
         let filler = self.filler as usize;
         averages[Rarity::Rare as usize][filler] += guaranteed + left * self.rare_share;
         averages[Rarity::Common as usize][filler] += left * (1.0 - self.rare_share);
         averages
+    }
+
+    /// Whether packs where no row gives a rare card or a better one keep coming.
+    ///
+    /// None of these rows may be due in such a pack. A row can always drop before
+    /// it is due, so this only takes a place for each of them shortly before. The
+    /// rows with `max_gap` 2 all need it in the one pack before.
+    fn needs_guarantee(&self) -> bool {
+        let is_tight = |row: &&DropRow| row.rarity != Rarity::Common && row.max_gap == 2;
+        let has_rares = !self.pools[Rarity::Rare as usize].is_empty();
+        has_rares && self.rows.iter().filter(is_tight).count() <= PACK_SIZE
     }
 
     /// Opens a pack and adds its cards to the collection, one after another.
@@ -256,6 +268,54 @@ mod tests {
                 assert_close(*actual, *expected, 0.01);
             }
         }
+    }
+
+    #[test]
+    fn averages_name_all_that_keeps_coming() {
+        let mut cards = cards([5, 5, 5, 5]);
+        cards.iter_mut().for_each(|card| card.has_signature = true);
+        let mut rng = Rng::new(20);
+        let mut without_guarantee = 0;
+        for round in 0..400 {
+            let mut kinds = Vec::new();
+            for rarity in Rarity::ALL {
+                kinds.extend(Quality::ALL.map(|quality| (rarity, quality)));
+            }
+            // In half of the rounds a rare card comes only from the guarantee, and
+            // the rows take as many places as they can.
+            let is_tight = round % 2 == 0;
+            let (rows, rare_share) = if is_tight {
+                kinds.retain(|&kind| kind != (Rare, Normal));
+                (5 + rng.below(3), 0.0)
+            } else {
+                (rng.below(8), [0.0, 0.3, 1.0][rng.below(3) as usize])
+            };
+            rng.shuffle(&mut kinds);
+            kinds.truncate(rows as usize);
+            let mut row = |(rarity, quality)| {
+                let max_gap = 2 + if is_tight { 0 } else { rng.below(6) };
+                let lowest = 2.0 / f64::from(max_gap + 1);
+                drop(rarity, quality, lowest + 0.001, max_gap)
+            };
+            let drops = kinds.into_iter().map(&mut row).collect();
+            let pack = pack_of(&cards, drops, Normal, rare_share);
+            let mut opener = opener(&pack, &cards);
+            let mut counts = [[0u32; 3]; 4];
+            for i in 0..6_000 {
+                for (rarity, quality) in opener.choose_kinds(&mut rng) {
+                    // What comes only at the start does not count.
+                    counts[rarity as usize][quality as usize] += u32::from(i >= 1_000);
+                }
+            }
+            let averages = opener.averages();
+            without_guarantee += u32::from(averages[Rare as usize][Normal as usize] == 0.0);
+            for (count, average) in counts.iter().flatten().zip(averages.iter().flatten()) {
+                assert!(*average >= 0.0, "{averages:?}: {pack:?}");
+                assert!(*count == 0 || *average > 0.0, "{averages:?}: {pack:?}");
+                assert!(*count > 0 || *average < 0.005, "{averages:?}: {pack:?}");
+            }
+        }
+        assert!(without_guarantee > 10, "{without_guarantee}");
     }
 
     #[test]
@@ -807,6 +867,10 @@ mod tests {
             }
         }
         assert!(overdue > 100, "{overdue}");
+        // Rows that wait leave places, although the averages add up to five.
+        let commons = (0..5).map(|card| u32::from(c.collected_of(card, Normal)));
+        assert!(commons.sum::<u32>() > 100);
+        assert!(opener.averages()[Common as usize][Normal as usize] > 0.0);
     }
 
     #[test]
@@ -872,8 +936,16 @@ mod tests {
             ..normal_pack(&cards)
         };
         type Change = fn(&mut FixedPack);
-        let accepted: [Change; 6] = [
+        /// The same odds for all seven rows.
+        fn change_rows(pack: &mut FixedPack, average: f64, max_gap: u32) {
+            for row in &mut pack.drops {
+                (row.average, row.max_gap) = (average, max_gap);
+            }
+        }
+        let accepted: [Change; 7] = [
             |_| {},
+            // Seven rows for five places, but not all of them in every pack.
+            |pack| change_rows(pack, 0.71, 2),
             |pack| pack.rare_share = 0.0,
             |pack| pack.rare_share = 1.0,
             |pack| pack.drops[2].first_within = Some(1),
@@ -891,7 +963,8 @@ mod tests {
             assert!(Opener::new(&pack, &cards, 0).is_ok(), "accepted {i}");
         }
 
-        let rejected: [(Change, &str); 20] = [
+        let rejected: [(Change, &str); 21] = [
+            (|pack| change_rows(pack, 0.72, 2), "places"),
             (|pack| pack.cards.push(9), "9"),
             (|pack| pack.cards.push(3), "3"),
             // A row without a card for it: rarity, then signature quality.

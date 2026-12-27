@@ -19,6 +19,7 @@ pub struct Collection {
     mode: DustMode,
     goal_quality: Quality,
     reroll: bool,
+    /// Whether the goal can use golden upgrades.
     golden_upgrade: bool,
     signature_dust: bool,
     /// Copies in the goal, and how many of them the percent asks for.
@@ -155,7 +156,7 @@ impl Collection {
             mode,
             goal_quality: goal.quality,
             reroll: rules.reroll,
-            golden_upgrade: rules.golden_upgrade,
+            golden_upgrade: rules.golden_upgrade && goal.quality == Quality::Golden,
             signature_dust: rules.signature_dust,
             goal_copies,
             needed_copies: (goal_copies * u32::from(goal.percent)).div_ceil(100).max(1),
@@ -334,11 +335,24 @@ impl Collection {
     }
 
     /// Craft prices of the copies in `missing_of`, cheapest first. Empty if the
-    /// card cannot be crafted.
-    pub(crate) fn craft_prices(&self, card: u32) -> impl Iterator<Item = u64> {
+    /// card cannot be crafted. `more_upgrades` counts upgrades that normal copies
+    /// still to come will make possible.
+    pub(crate) fn craft_prices(&self, card: u32, more_upgrades: u8) -> impl Iterator<Item = u64> {
         let card = &self.cards[card as usize];
         let copies = if card.craftable { card.missing } else { 0 };
-        (0..copies).map(|copy| self.prices[price_index(card.rarity, copy < card.upgrades)])
+        let upgrades = card.upgrades + more_upgrades;
+        (0..copies).map(move |copy| self.prices[price_index(card.rarity, copy < upgrades)])
+    }
+
+    /// How many more upgrades of the card would help, if the player had enough
+    /// normal copies.
+    pub(crate) fn missing_upgrades(&self, card: u32) -> u8 {
+        let card = &self.cards[card as usize];
+        if self.golden_upgrade && card.craftable {
+            card.missing - card.upgrades
+        } else {
+            0
+        }
     }
 
     /// Craft price of a copy in the goal quality, for cards that cannot be
@@ -463,7 +477,7 @@ impl Collection {
         };
         let max_copies = card.rarity.max_copies();
         let missing = max_copies - counted.min(u32::from(max_copies)) as u8;
-        let upgrades = if self.golden_upgrade && self.goal_quality == Quality::Golden {
+        let upgrades = if self.golden_upgrade {
             missing.min(card.owned[Quality::Normal as usize])
         } else {
             0
@@ -1185,7 +1199,7 @@ mod tests {
                 // The dust, and what the upgrades save on top of the full price.
                 let saved = |c: &Collection| {
                     let full = u64::from(c.missing_of(0)) * c.full_price(card.rarity);
-                    c.dust() + full - c.craft_prices(0).sum::<u64>()
+                    c.dust() + full - c.craft_prices(0, 0).sum::<u64>()
                 };
                 if goal.quality != Signature {
                     let dust = saved(&after) as i64 - saved(&before) as i64;

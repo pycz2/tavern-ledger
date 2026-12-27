@@ -23,6 +23,9 @@ pub(crate) struct Choice<'a> {
     gains: Vec<[Gain; 3]>,
     /// What is out of date in `State::worths`.
     stale: Vec<(u32, Rarity)>,
+    /// The last result of `Market::first_useful`, to search only once the card does
+    /// not help any more.
+    wanted: Option<(usize, u32)>,
     start: State,
     now: State,
 }
@@ -93,6 +96,7 @@ impl<'a> Choice<'a> {
             }),
             gains: start.gains_by_key(),
             stale: Vec::new(),
+            wanted: None,
             market,
             start: state.clone(),
             now: state,
@@ -109,6 +113,7 @@ impl<'a> Choice<'a> {
     /// Back to the state after `new`, for the next trial.
     pub(crate) fn reset(&mut self) {
         self.now = self.start.clone();
+        self.wanted = None;
     }
 
     /// Takes in all that changed in the collection since the last call.
@@ -136,16 +141,22 @@ impl<'a> Choice<'a> {
 
     /// The position in `Request::packs` of the pack to buy now. `None` if no pack
     /// is sure to bring the goal closer.
-    pub(crate) fn next(&self, c: &Collection) -> Option<usize> {
+    pub(crate) fn next(&mut self, c: &Collection) -> Option<usize> {
         let (best, value) = self.now.values.best();
         // If dust can finish the goal, every pack helps sooner or later.
         let kind = if value > 0.0 || self.now.dust_counts {
-            &self.market.kinds[best]
+            best
         } else {
-            // The cards that the goal needs may have to wait for others.
-            self.market.first_useful(c)?
+            // The cards that the goal needs may have to wait for others, or need an
+            // upgrade with the dust that is there.
+            let market = &self.market;
+            let wanted = self
+                .wanted
+                .filter(|&(slot, card)| market.is_useful(slot, card, c));
+            self.wanted = wanted.or_else(|| market.first_useful(c));
+            market.slots[self.wanted?.0].kind
         };
-        Some(kind.position)
+        Some(self.market.kinds[kind].position)
     }
 
     pub(crate) fn out_of_reach(&self, c: &Collection) -> u32 {
@@ -343,8 +354,12 @@ mod tests {
     fn kept_values_match_a_fresh_start() {
         let mut rng = Rng::new(1);
         let (mut dust_began_to_count, mut with_catch_up) = (0, 0);
-        for _ in 0..200 {
+        for _ in 0..300 {
             let req = random_request(&mut rng);
+            let is_accepted = |kind| PackOpener::new(kind, &req.cards).is_ok();
+            if !req.packs.iter().all(is_accepted) {
+                continue;
+            }
             let mut openers = openers(&req);
             let mut c = start(&req);
             let mut kept = choice(&req, &c);

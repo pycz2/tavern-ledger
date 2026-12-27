@@ -82,13 +82,33 @@ impl<'a> Market<'a> {
         }
     }
 
-    /// The first kind that is sure to give a copy for the goal, sooner or later.
-    pub(crate) fn first_useful(&self, c: &Collection) -> Option<&Kind<'a>> {
-        self.kinds.iter().find(|kind| {
-            kind.slots.clone().any(|slot| {
-                let mut cards = self.slots[slot].cards.iter();
-                cards.any(|&card| self.copies_from(slot, card, c) > 0)
+    /// A slot and a card in it that is sure to help, sooner or later: with a copy
+    /// for the goal, or else with a normal copy for one of the cheapest upgrades.
+    /// The first of several.
+    ///
+    /// The cheapest upgrades are enough, because `out_of_reach` counts on them
+    /// first.
+    pub(crate) fn first_useful(&self, c: &Collection) -> Option<(usize, u32)> {
+        self.first(|slot, card| self.copies_from(slot, card, c) > 0)
+            .or_else(|| {
+                Rarity::ALL.into_iter().find_map(|rarity| {
+                    self.first(|slot, card| {
+                        self.cards[card as usize].rarity == rarity
+                            && self.upgrades_from(slot, card, c) > 0
+                    })
+                })
             })
+    }
+
+    /// Whether the card would still help as in `first_useful`.
+    pub(crate) fn is_useful(&self, slot: usize, card: u32, c: &Collection) -> bool {
+        self.copies_from(slot, card, c) > 0 || self.upgrades_from(slot, card, c) > 0
+    }
+
+    fn first(&self, passes: impl Fn(usize, u32) -> bool) -> Option<(usize, u32)> {
+        self.slots.iter().enumerate().find_map(|(i, slot)| {
+            let mut cards = slot.cards.iter().copied();
+            cards.find(|&card| passes(i, card)).map(|card| (i, card))
         })
     }
 
@@ -101,11 +121,15 @@ impl<'a> Market<'a> {
         let mut needed = c.missing_copies();
         let mut prices = Vec::new();
         for (card, slots) in (0..).zip(&self.slots_of) {
-            let from = |&slot: &u32| self.copies_from(slot as usize, card, c);
-            let dropped = slots.iter().map(from).max().unwrap_or(0);
+            let most = |from: &dyn Fn(usize) -> u8| {
+                let slots = slots.iter().map(|&slot| from(slot as usize));
+                slots.max().unwrap_or(0)
+            };
+            let dropped = most(&|slot| self.copies_from(slot, card, c));
             needed = needed.saturating_sub(u32::from(dropped));
             let left = c.missing_of(card) - dropped;
-            prices.extend(c.craft_prices(card).take(usize::from(left)));
+            let upgrades = most(&|slot| self.upgrades_from(slot, card, c));
+            prices.extend(c.craft_prices(card, upgrades).take(usize::from(left)));
         }
         // Without a dust mode there is only the dust from the start.
         let mut dust = match self.mode {
@@ -140,6 +164,18 @@ impl<'a> Market<'a> {
         } else {
             // A signature copy drops only once.
             u8::from(counts(Quality::Signature))
+        }
+    }
+
+    /// How many upgrades of the card the slot is sure to make possible with normal
+    /// copies, sooner or later.
+    fn upgrades_from(&self, slot: usize, card: u32, c: &Collection) -> u8 {
+        // With a dust mode there is dust for the full price too. Without one the
+        // player keeps every card, so that no card waits forever for the others.
+        if self.mode == DustMode::Off && self.can_give(slot, card, Quality::Normal, c) {
+            c.missing_upgrades(card)
+        } else {
+            0
         }
     }
 

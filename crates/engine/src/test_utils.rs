@@ -124,7 +124,9 @@ pub fn request(cards: &[Card], packs: Vec<PackKind>, dust: DustMode) -> Request 
     }
 }
 
-/// A small request with everything random.
+/// A small request with everything random. Some have so frequent drop rows that
+/// openers reject the pack. Golden goals and `DustMode::Off` come more often than
+/// others, because upgrades with the dust from the start need both.
 pub fn random_request(rng: &mut Rng) -> Request {
     let mut cards = Vec::new();
     let mut by_rarity = [const { Vec::new() }; 4];
@@ -144,35 +146,21 @@ pub fn random_request(rng: &mut Rng) -> Request {
     cards[0].in_goal = true;
 
     let mut packs = Vec::new();
-    while packs.is_empty() || (packs.len() < 4 && rng.below(3) > 0) {
+    for _ in 0..rng.below(4) {
         packs.push(buy(random_pack(&cards, &by_rarity, rng)));
     }
-    if rng.below(4) == 0 {
-        // The cards of each rarity go to the two slots in turn.
-        let slot = |first: usize| -> Vec<u32> {
-            by_rarity
-                .iter()
-                .flat_map(|numbers| numbers[first..].iter().copied().step_by(2))
-                .collect()
-        };
+    if packs.is_empty() || rng.below(3) == 0 {
         packs.push(PackKind {
-            content: PackContent::CatchUp(CatchUpPack {
-                slots: vec![slot(0), slot(1)],
-                drops: vec![
-                    drop(Rarity::Legendary, Quality::Normal, 0.1, 20),
-                    drop(Rarity::Epic, Quality::Normal, 0.2, 10),
-                ],
-                cap: 8.0,
-                base: 11.5,
-                slope: 14.0,
-                rare_share: 0.24,
-            }),
+            content: PackContent::CatchUp(random_catch_up_pack(&by_rarity, rng)),
             gift: None,
             opened_before: 0,
         });
     }
     if rng.below(2) == 0 {
         packs.push(gift(rng.below(4), random_pack(&cards, &by_rarity, rng)));
+    }
+    for kind in &mut packs {
+        kind.opened_before = rng.below(2);
     }
 
     let mut flip = || rng.below(2) == 0;
@@ -185,11 +173,11 @@ pub fn random_request(rng: &mut Rng) -> Request {
             protection: PROTECTIONS[rng.below(3) as usize],
         },
         goal: Goal {
-            quality: Quality::ALL[rng.below(3) as usize],
+            quality: Quality::ALL[[0, 1, 1, 2][rng.below(4) as usize]],
             percent: [1, 50, 90, 100][rng.below(4) as usize],
         },
-        dust: DustMode::ALL[rng.below(4) as usize],
-        starting_dust: [0, 500][rng.below(2) as usize],
+        dust: DustMode::ALL[[0, 0, 1, 2, 3][rng.below(5) as usize]],
+        starting_dust: u64::from(rng.below(2) * rng.below(30_000)),
         ..request(&cards, packs, DustMode::Off)
     }
 }
@@ -198,6 +186,9 @@ pub fn random_request(rng: &mut Rng) -> Request {
 fn random_pack(cards: &[Card], by_rarity: &[Vec<u32>; 4], rng: &mut Rng) -> FixedPack {
     let mut listed = Vec::new();
     let mut drops = Vec::new();
+    let one_in = 1 + rng.below(8);
+    // All rows together must be too much for a pack.
+    let max_gap = (one_in == 1).then_some(2);
     for rarity in Rarity::ALL.into_iter().rev() {
         let mut numbers = by_rarity[rarity as usize].clone();
         rng.shuffle(&mut numbers);
@@ -206,8 +197,8 @@ fn random_pack(cards: &[Card], by_rarity: &[Vec<u32>; 4], rng: &mut Rng) -> Fixe
             .iter()
             .any(|&card| cards[card as usize].has_signature);
         for quality in Quality::ALL {
-            if (quality != Quality::Signature || has_signature) && rng.below(4) == 0 {
-                drops.push(drop(rarity, quality, 0.4, 5));
+            if (quality != Quality::Signature || has_signature) && rng.below(one_in) == 0 {
+                drops.push(random_drop(rarity, quality, max_gap, rng));
             }
         }
         listed.extend(numbers);
@@ -216,8 +207,54 @@ fn random_pack(cards: &[Card], by_rarity: &[Vec<u32>; 4], rng: &mut Rng) -> Fixe
         cards: listed,
         drops,
         filler: [Quality::Normal, Quality::Golden][rng.below(2) as usize],
-        rare_share: f64::from(rng.below(3)) / 2.0,
+        rare_share: random_rare_share(rng),
     }
+}
+
+/// All cards, in one slot or two, with random sizes and odds.
+fn random_catch_up_pack(by_rarity: &[Vec<u32>; 4], rng: &mut Rng) -> CatchUpPack {
+    // The cards of each rarity go to the slots in turn.
+    let count = 1 + rng.below(2) as usize;
+    let slot = |first: usize| -> Vec<u32> {
+        by_rarity
+            .iter()
+            .flat_map(|numbers| numbers[first..].iter().copied().step_by(count))
+            .collect()
+    };
+    let one_in = 1 + rng.below(5);
+    let mut drops = Vec::new();
+    for rarity in Rarity::ALL.into_iter().rev() {
+        if rng.below(one_in) == 0 {
+            drops.push(random_drop(rarity, Quality::Normal, None, rng));
+        }
+    }
+    // Sizes at 25% and at 75%. Halves leave no rounding errors.
+    let large = 1.0 + f64::from(rng.below(20)) / 2.0;
+    let small = (1.0 + f64::from(rng.below(20)) / 2.0).min(large);
+    let slope = 2.0 * (large - small);
+    CatchUpPack {
+        slots: (0..count).map(slot).collect(),
+        drops,
+        cap: large + f64::from(rng.below(4)),
+        base: large + slope / 4.0,
+        slope,
+        rare_share: random_rare_share(rng),
+    }
+}
+
+/// From rare drops to the most frequent ones that the limit allows.
+fn random_drop(rarity: Rarity, quality: Quality, max_gap: Option<u32>, rng: &mut Rng) -> Drop {
+    let max_gap = max_gap.unwrap_or([2, 3, 5, 6, 7, 20][rng.below(6) as usize]);
+    let lowest = 2.0 / f64::from(max_gap + 1);
+    let above_it = [0.001, 0.2, 0.5][rng.below(3) as usize];
+    Drop {
+        first_within: [None, Some(3)][rng.below(2) as usize],
+        ..drop(rarity, quality, lowest + (1.0 - lowest) * above_it, max_gap)
+    }
+}
+
+fn random_rare_share(rng: &mut Rng) -> f64 {
+    [0.0, 0.0, 0.24, 1.0][rng.below(4) as usize]
 }
 
 pub fn assert_close(actual: f64, expected: f64, tolerance: f64) {

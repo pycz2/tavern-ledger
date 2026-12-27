@@ -2,7 +2,7 @@
 //! have, and which cards these are.
 
 use crate::collection::Collection;
-use crate::drops::{Averages, DropRow, check_rare_share};
+use crate::drops::{Averages, DropRow, LEAST_LEFT, ROUNDING, check_rare_share};
 use crate::pool::CardPool;
 use crate::rng::Rng;
 use crate::types::{Card, CatchUpPack, EngineError, Quality, Rarity, Rules, invalid};
@@ -60,6 +60,9 @@ impl CatchUpOpener {
             ));
         }
 
+        let rows = DropRow::for_pack(&pack.drops, opened_before, 1)?;
+        check_rares(pack, &rows)?;
+
         let dropped = pack.drops.iter().map(|drop| drop.rarity);
         let needed: Vec<Rarity> = [Rarity::Common, Rarity::Rare]
             .into_iter()
@@ -80,7 +83,7 @@ impl CatchUpOpener {
 
         Ok(CatchUpOpener {
             pack: pack.clone(),
-            rows: DropRow::for_pack(&pack.drops, opened_before)?,
+            rows,
             slots,
         })
     }
@@ -100,7 +103,7 @@ impl CatchUpOpener {
             averages[row.rarity as usize][QUALITY] = row.average();
             left -= row.average();
         }
-        let left = left.max(0.0);
+        let left = left.max(LEAST_LEFT);
         let common =
             averages[Rarity::Common as usize][QUALITY] + left * (1.0 - self.pack.rare_share);
         // Five common cards in a row are not possible in the smallest packs. In
@@ -208,6 +211,24 @@ fn check_sizes(pack: &CatchUpPack) -> Result<(), EngineError> {
                 "{name} must be from 1 to {MOST_CARDS} cards, got {size}"
             ));
         }
+    }
+    Ok(())
+}
+
+/// Rare cards must keep coming. Without a share or a row of their own they come
+/// only in packs where less than a fifth of the cards is better. If the rows give
+/// more better cards than that, such packs are next to impossible or never come.
+fn check_rares(pack: &CatchUpPack, rows: &[DropRow]) -> Result<(), EngineError> {
+    if pack.rare_share > 0.0 || rows.iter().any(|row| row.rarity == Rarity::Rare) {
+        return Ok(());
+    }
+    let better = rows.iter().filter(|row| row.rarity != Rarity::Common);
+    let share: f64 = better.map(DropRow::average).sum();
+    if share > 0.2 + ROUNDING {
+        return invalid(format!(
+            "rare_share is 0, but {share} of the cards are better than rare, so a pack \
+             may never need a rare card"
+        ));
     }
     Ok(())
 }
@@ -522,6 +543,64 @@ mod tests {
             assert_close(f64::from(count) / total, expected[0], 0.002);
             assert_eq!(expected[1..], [0.0; 2]);
         }
+    }
+
+    #[test]
+    fn averages_name_all_that_keeps_coming() {
+        let cards = sets(2, [5, 5, 5, 5]);
+        let mut rng = Rng::new(20);
+        let (mut accepted, mut only_guaranteed) = (0, 0);
+        for _ in 0..300 {
+            let mut drops = Vec::new();
+            for rarity in Rarity::ALL {
+                if rng.below(3) == 0 {
+                    let max_gap = 2 + rng.below(30);
+                    let lowest = 2.0 / f64::from(max_gap + 1);
+                    drops.push(drop(rarity, Normal, lowest + 0.001, max_gap));
+                }
+            }
+            rng.shuffle(&mut drops);
+            let pack = CatchUpPack {
+                rare_share: [0.0, 0.0, 0.24, 1.0][rng.below(4) as usize],
+                ..pack_of(&cards, 2, SIZES[0].1, drops)
+            };
+            let Ok(mut opener) = CatchUpOpener::new(&pack, &cards, 0) else {
+                continue;
+            };
+            accepted += 1;
+            let has_rare_row = pack.drops.iter().any(|drop| drop.rarity == Rare);
+            only_guaranteed += u32::from(pack.rare_share == 0.0 && !has_rare_row);
+            for size in [5, 10, 30] {
+                let mut counts = [0u32; 4];
+                for i in 0..2_000 {
+                    for rarity in opener.choose_rarities(size, &mut rng) {
+                        counts[rarity as usize] += u32::from(i >= 500);
+                    }
+                }
+                for (count, average) in counts.iter().zip(opener.averages()) {
+                    assert_eq!(*count > 0, average[0] > 0.0, "{size} {counts:?}: {pack:?}");
+                    assert_eq!(average[1..], [0.0; 2]);
+                }
+            }
+        }
+        assert!(accepted > 100 && only_guaranteed > 20);
+    }
+
+    #[test]
+    fn rows_that_wait_leave_cards_to_other_rarities() {
+        // The averages add up to all cards of a pack.
+        let cards = sets(2, SET);
+        let drops = vec![drop(Legendary, Normal, 0.5, 4), drop(Epic, Normal, 0.5, 4)];
+        let mut opener = opener(&pack_of(&cards, 2, SIZES[0].1, drops), &cards);
+        let mut rng = Rng::new(21);
+        let mut counts = [0; 4];
+        for _ in 0..1_000 {
+            for rarity in opener.choose_rarities(5, &mut rng) {
+                counts[rarity as usize] += 1;
+            }
+        }
+        assert!(counts.iter().all(|&n| n > 100), "{counts:?}");
+        assert!(opener.averages().iter().all(|average| average[0] > 0.0));
     }
 
     /// Which cards, counted from 1, are the first two legendary ones, for 3,000
@@ -846,8 +925,18 @@ mod tests {
         cards.push(card(Common, [0; 3]));
         let good = three_sets(&cards[..24]);
         type Change = fn(&mut CatchUpPack);
-        let accepted: [Change; 8] = [
+        fn set_rows(pack: &mut CatchUpPack, rows: &[(Rarity, f64, u32)], rare_share: f64) {
+            let row = |&(rarity, average, max_gap)| drop(rarity, Normal, average, max_gap);
+            pack.drops = rows.iter().map(row).collect();
+            pack.rare_share = rare_share;
+        }
+        let accepted: [Change; 11] = [
             |_| {},
+            // All cards can come from the rows.
+            |pack| set_rows(pack, &[(Legendary, 0.5, 4), (Epic, 0.5, 4)], 0.24),
+            // Without a share, the rows leave the guaranteed rare card some packs.
+            |pack| set_rows(pack, &[(Legendary, 0.08, 30), (Epic, 0.12, 20)], 0.0),
+            |pack| set_rows(pack, &[(Epic, 0.4, 5), (Rare, 0.1, 40)], 0.0),
             |pack| pack.slots.truncate(1),
             |pack| pack.slots[1].push(24),
             |pack| pack.rare_share = 0.0,
@@ -866,7 +955,16 @@ mod tests {
             assert!(CatchUpOpener::new(&pack, &cards, 0).is_ok(), "accepted {i}");
         }
 
-        let rejected: [(Change, &str); 30] = [
+        let rejected: [(Change, &str); 33] = [
+            (
+                |pack| set_rows(pack, &[(Legendary, 0.67, 2), (Epic, 0.67, 2)], 0.24),
+                "places",
+            ),
+            (|pack| set_rows(pack, &[(Epic, 0.4, 5)], 0.0), "rare_share"),
+            (
+                |pack| set_rows(pack, &[(Legendary, 0.08, 30), (Epic, 0.121, 20)], 0.0),
+                "rare_share",
+            ),
             (|pack| pack.slots.clear(), "slots"),
             (|pack| pack.slots = vec![vec![0, 2]; 51], "slots"),
             (|pack| pack.slots[1].clear(), "slot 1"),

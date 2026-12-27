@@ -9,6 +9,12 @@ use crate::opening::Opener;
 use crate::rng::{Rng, splitmix64};
 use crate::types::{Batch, Card, EngineError, PackContent, PackKind, Request, Rules, invalid};
 
+/// A goal that needs more cards than this from bought packs is out of reach. This
+/// ends a trial that waits for something with next to no chance, such as a rare card
+/// with a `rare_share` of 1e-12. The hardest real goal, all golden cards of all sets
+/// without dust, takes about a million cards.
+const MOST_CARDS: usize = 20_000_000;
+
 /// Runs `trials` independent trials. Trial `i` depends only on `seed + i`, so one
 /// series can be split: 50 trials from `seed` and 50 from `seed + 50` are the
 /// same as 100 from `seed`.
@@ -16,7 +22,63 @@ use crate::types::{Batch, Card, EngineError, PackContent, PackKind, Request, Rul
 /// A trial opens all gifts, then buys packs one by one, each time the kind that
 /// brings the most, until the goal is met.
 pub fn run(req: &Request, trials: u32, seed: u64) -> Result<Batch, EngineError> {
-    check(req, trials)?;
+    run_with_limit(req, trials, seed, MOST_CARDS)
+}
+
+/// `run` where a trial buys no more packs after `most_cards`.
+fn run_with_limit(
+    req: &Request,
+    trials: u32,
+    seed: u64,
+    most_cards: usize,
+) -> Result<Batch, EngineError> {
+    if trials == 0 {
+        return invalid("there must be at least one trial".to_string());
+    }
+    let (mut openers, start, mut choice) = prepare(req)?;
+
+    let mut batch = Batch {
+        packs: Vec::new(),
+        by_kind: vec![0; req.packs.len()],
+        costs: Vec::new(),
+    };
+    for trial in 0..trials {
+        let mut rng = Rng::new(splitmix64(seed.wrapping_add(u64::from(trial))));
+        let mut c = start.clone();
+        openers.iter_mut().for_each(PackOpener::reset);
+        choice.reset();
+
+        for (i, kind) in req.packs.iter().enumerate() {
+            for _ in 0..kind.gift.unwrap_or(0) {
+                openers[i].open(&mut c, &req.rules, &mut rng);
+                batch.by_kind[i] += 1;
+            }
+        }
+        let (mut bought, mut cards) = (0, 0);
+        while !c.is_done() {
+            if cards >= most_cards {
+                let missing_copies = c.missing_copies();
+                return Err(EngineError::Unreachable { missing_copies });
+            }
+            choice.update(&mut c);
+            // A gift or a reroll can take the goal out of reach after all.
+            let Some(kind) = choice.next(&c) else {
+                let missing_copies = choice.out_of_reach(&c);
+                return Err(EngineError::Unreachable { missing_copies });
+            };
+            cards += openers[kind].open(&mut c, &req.rules, &mut rng);
+            batch.by_kind[kind] += 1;
+            bought += 1;
+        }
+        batch.packs.push(bought);
+    }
+    Ok(batch)
+}
+
+/// Checks the request and returns what every trial starts with. An error if the
+/// packs on sale may never reach the goal.
+fn prepare(req: &Request) -> Result<(Vec<PackOpener>, Collection, Choice<'_>), EngineError> {
+    check(req)?;
     let mut openers = Vec::new();
     for (i, kind) in req.packs.iter().enumerate() {
         openers.push(
@@ -36,51 +98,16 @@ pub fn run(req: &Request, trials: u32, seed: u64) -> Result<Batch, EngineError> 
         req.starting_dust,
     );
     let averages: Vec<Averages> = openers.iter().map(PackOpener::averages).collect();
-    let mut choice = Choice::new(Market::new(req, &averages), &start);
+    let choice = Choice::new(Market::new(req, &averages), &start);
     let missing_copies = choice.out_of_reach(&start);
     if missing_copies > 0 {
         return Err(EngineError::Unreachable { missing_copies });
     }
-
-    let mut batch = Batch {
-        packs: Vec::new(),
-        by_kind: vec![0; req.packs.len()],
-        costs: Vec::new(),
-    };
-    for trial in 0..trials {
-        let mut rng = Rng::new(splitmix64(seed.wrapping_add(u64::from(trial))));
-        let mut c = start.clone();
-        openers.iter_mut().for_each(PackOpener::reset);
-        choice.reset();
-
-        for (i, kind) in req.packs.iter().enumerate() {
-            for _ in 0..kind.gift.unwrap_or(0) {
-                openers[i].open(&mut c, &req.rules, &mut rng);
-                batch.by_kind[i] += 1;
-            }
-        }
-        let mut bought = 0;
-        while !c.is_done() {
-            choice.update(&mut c);
-            // A gift or a reroll can take the goal out of reach after all.
-            let Some(kind) = choice.next(&c) else {
-                let missing_copies = choice.out_of_reach(&c);
-                return Err(EngineError::Unreachable { missing_copies });
-            };
-            openers[kind].open(&mut c, &req.rules, &mut rng);
-            batch.by_kind[kind] += 1;
-            bought += 1;
-        }
-        batch.packs.push(bought);
-    }
-    Ok(batch)
+    Ok((openers, start, choice))
 }
 
 /// Finds mistakes that `PackOpener::new` does not see.
-fn check(req: &Request, trials: u32) -> Result<(), EngineError> {
-    if trials == 0 {
-        return invalid("there must be at least one trial".to_string());
-    }
+fn check(req: &Request) -> Result<(), EngineError> {
     let percent = req.goal.percent;
     if !(1..=100).contains(&percent) {
         return invalid(format!("percent must be from 1 to 100, got {percent}"));
@@ -126,14 +153,11 @@ impl PackOpener {
         }
     }
 
-    pub(crate) fn open(&mut self, c: &mut Collection, rules: &Rules, rng: &mut Rng) {
+    /// Adds the cards of a pack to the collection and returns their number.
+    pub(crate) fn open(&mut self, c: &mut Collection, rules: &Rules, rng: &mut Rng) -> usize {
         match self {
-            PackOpener::Fixed(opener) => {
-                opener.open(c, rules, rng);
-            }
-            PackOpener::CatchUp(opener) => {
-                opener.open(c, rules, rng);
-            }
+            PackOpener::Fixed(opener) => opener.open(c, rules, rng).len(),
+            PackOpener::CatchUp(opener) => opener.open(c, rules, rng).len(),
         }
     }
 }
@@ -142,7 +166,7 @@ impl PackOpener {
 mod tests {
     use super::*;
     use crate::test_utils::{
-        RULES, assert_close, buy, card, cards, drop, gift, normal_pack, pack_of, protected,
+        assert_close, buy, card, cards, drop, gift, normal_pack, pack_of, protected,
         random_request, request,
     };
     use crate::types::{CatchUpPack, Drop, DustMode, FixedPack, Protection, Quality, Rarity};
@@ -245,21 +269,30 @@ mod tests {
             gift: None,
             ..packs[0].clone()
         });
-        let req = Request {
-            rules: Rules {
-                reroll: true,
-                ..RULES
-            },
-            ..request(&cards, packs, DustMode::ExtrasAndPremium)
-        };
+        let mut with_dust = request(&cards, packs, DustMode::ExtrasAndPremium);
+        with_dust.rules.reroll = true;
+        // Here the packs only give normal copies for upgrades.
+        let packs = [0..25, 25..43].map(|numbers| {
+            let rows = [Legendary, Epic].map(|rarity| drop(rarity, Normal, 0.4, 5));
+            buy(FixedPack {
+                cards: numbers.collect(),
+                ..pack_of(&cards, rows.to_vec(), Normal, 0.2)
+            })
+        });
+        let copies = |card: &Card| u64::from(card.rarity.max_copies());
+        let price = |card: &Card| copies(card) * [360, 700, 1200, 1600][card.rarity as usize];
+        let with_upgrades = upgrades(&cards, packs.to_vec(), cards.iter().map(price).sum());
+
         // The last seed goes over the largest number.
         for seed in [0, 42, u64::MAX - 60] {
-            let whole = run(&req, 100, seed).unwrap();
-            let [first, second] =
-                [seed, seed.wrapping_add(50)].map(|seed| run(&req, 50, seed).unwrap());
-            assert_eq!(whole.packs, [first.packs, second.packs].concat());
-            let both = first.by_kind.iter().zip(&second.by_kind);
-            assert_eq!(whole.by_kind, both.map(|(a, b)| a + b).collect::<Vec<_>>());
+            for req in [&with_dust, &with_upgrades] {
+                let whole = run(req, 100, seed).unwrap();
+                let [first, second] =
+                    [seed, seed.wrapping_add(50)].map(|seed| run(req, 50, seed).unwrap());
+                assert_eq!(whole.packs, [first.packs, second.packs].concat());
+                let both = first.by_kind.iter().zip(&second.by_kind);
+                assert_eq!(whole.by_kind, both.map(|(a, b)| a + b).collect::<Vec<_>>());
+            }
         }
     }
 
@@ -671,6 +704,104 @@ mod tests {
         assert_unreachable(&req, 2);
     }
 
+    /// A golden goal of all cards, with upgrades and without a dust mode.
+    fn upgrades(cards: &[Card], packs: Vec<PackKind>, starting_dust: u64) -> Request {
+        let mut req = request(cards, packs, DustMode::Off);
+        req.goal.quality = Golden;
+        req.rules.golden_upgrade = true;
+        req.starting_dust = starting_dust;
+        req
+    }
+
+    #[test]
+    fn starting_dust_upgrades_copies_that_are_still_to_come() {
+        // An upgrade costs 360 dust, a golden copy without one 400.
+        let mut cards = cards([10, 0, 0, 0]);
+        let packs = vec![buy(commons_only(&cards, Normal))];
+        let mut req = upgrades(&cards, packs.clone(), 20 * 360);
+        assert_eq!(run(&req, 3, 1).unwrap().packs, [4; 3]);
+        // With more dust some copies need no upgrade: 15 normal ones are enough.
+        req.starting_dust = 15 * 360 + 5 * 400;
+        assert_eq!(run(&req, 3, 1).unwrap().packs, [3; 3]);
+        req.starting_dust = 20 * 400;
+        assert_eq!(run(&req, 3, 1).unwrap().packs, [0; 3]);
+        for (starting_dust, missing) in [(20 * 360 - 1, 1), (19 * 360 - 1, 2), (0, 20)] {
+            req.starting_dust = starting_dust;
+            assert_unreachable(&req, missing);
+        }
+        req.starting_dust = 20 * 360;
+        req.rules.golden_upgrade = false;
+        assert_unreachable(&req, 2);
+        cards[0].craftable = false;
+        assert_unreachable(&upgrades(&cards, packs, 20 * 360), 2);
+    }
+
+    #[test]
+    fn only_cards_with_normal_copies_can_be_upgraded() {
+        // The first pack gives golden common cards. It lists the epic ones, but has
+        // no row for them. An upgrade costs 1200 dust, a golden copy 1600.
+        let cards = cards([5, 0, 2, 0]);
+        let first = buy(commons_only(&cards, Golden));
+        let mut req = upgrades(&cards, vec![first], 4 * 1200);
+        assert_unreachable(&req, 1);
+        req.starting_dust = 4 * 1600;
+        assert_eq!(run(&req, 3, 1).unwrap().packs, [2; 3]);
+        // The second one gives normal epic cards.
+        let drops = vec![drop(Epic, Normal, 0.9, 2)];
+        req.packs.push(buy(pack_of(&cards, drops, Normal, 0.0)));
+        req.starting_dust = 4 * 1200;
+        let by_kind = run(&req, 1, 1).unwrap().by_kind;
+        assert!(by_kind[0] == 2 && by_kind[1] >= 4, "{by_kind:?}");
+        req.starting_dust = 4 * 1200 - 1;
+        assert_unreachable(&req, 1);
+    }
+
+    #[test]
+    fn catch_up_packs_give_the_copies_for_upgrades() {
+        let (cards, _) = sets(&[[49, 36, 27, 23]; 3]);
+        let mut req = upgrades(&cards, vec![catch_up(&cards)], 0);
+        // The dust for all upgrades, and almost enough to do without them.
+        let mut last = u32::MAX;
+        for starting_dust in [561_840, 600_000, 770_399, 770_400] {
+            req.starting_dust = starting_dust;
+            let batch = run(&req, 1, 1).unwrap();
+            assert!(batch.packs[0] < last, "{starting_dust}: {:?}", batch.packs);
+            last = batch.packs[0];
+        }
+        assert_eq!(last, 0);
+        req.starting_dust = 561_839;
+        assert_unreachable(&req, 1);
+    }
+
+    #[test]
+    fn the_cheapest_upgrades_come_first() {
+        // The goal needs 20 of 32 copies: those of cards 0 to 9. The five common
+        // cards after them cannot be crafted, and the legendary ones cost more.
+        let mut cards = cards([15, 0, 0, 2]);
+        cards[10..15]
+            .iter_mut()
+            .for_each(|card| card.craftable = false);
+        let commons = |first: u32| FixedPack {
+            cards: (first..first + 5).collect(),
+            ..commons_only(&cards, Normal)
+        };
+        let mut second = FixedPack {
+            drops: vec![drop(Legendary, Normal, 0.1, 40)],
+            ..commons(0)
+        };
+        second.cards.extend([15, 16]);
+        let packs = [commons(10), second, commons(5)].map(buy).to_vec();
+        let mut req = upgrades(&cards, packs, 20 * 360);
+        req.goal.percent = 62;
+        for seed in 0..50 {
+            let by_kind = run(&req, 1, seed).unwrap().by_kind;
+            assert!(
+                by_kind[0] == 0 && by_kind[1] <= 3 && by_kind[2] == 2,
+                "{by_kind:?}"
+            );
+        }
+    }
+
     #[test]
     fn dust_is_worth_nothing_while_it_cannot_finish_the_goal() {
         // The first kind gives 25 dust in each pack. Only the second one has
@@ -708,6 +839,84 @@ mod tests {
         let batch = run(&req, 50, 1).unwrap();
         assert_eq!(batch.by_kind[0], 0);
         assert!(batch.packs.iter().all(|&n| n == 2), "{:?}", batch.packs);
+    }
+
+    /// Only the first rare card is in the goal, and it cannot be crafted.
+    fn needs_a_rare(counts: [usize; 4]) -> Vec<Card> {
+        let mut cards = cards(counts);
+        cards.iter_mut().for_each(|card| card.in_goal = false);
+        cards[counts[0]] = Card {
+            craftable: false,
+            ..card(Rare, [0; 3])
+        };
+        cards
+    }
+
+    fn assert_rejected(req: &Request, reason: &str) {
+        match run(req, 1, 1) {
+            Err(EngineError::InvalidRequest(message)) => {
+                assert!(message.contains(reason), "{message}");
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_catch_up_pack_must_be_able_to_give_a_rare() {
+        // An epic card in every fifth is always the better one that a pack of five
+        // needs.
+        let one_card = ([4, 4, 4, 0], 1, [1.0, 1.0, 0.0]);
+        let official = ([12, 12, 12, 0], 3, [17.0, 25.0, 32.0]);
+        for (counts, slots, [cap, base, slope]) in [one_card, official] {
+            let cards = needs_a_rare(counts);
+            let slot = |first: usize| (first..cards.len()).step_by(slots).map(|n| n as u32);
+            let with = |average, max_gap, rare_share| {
+                let pack = CatchUpPack {
+                    slots: (0..slots).map(|first| slot(first).collect()).collect(),
+                    drops: vec![drop(Epic, Normal, average, max_gap)],
+                    cap,
+                    base,
+                    slope,
+                    rare_share,
+                };
+                let kind = PackKind {
+                    content: PackContent::CatchUp(pack),
+                    ..buy(commons_only(&cards, Normal))
+                };
+                request(&cards, vec![kind], DustMode::Off)
+            };
+            assert_rejected(&with(0.4, 5, 0.0), "rare_share");
+            assert!(run(&with(0.2, 10, 0.0), 20, 1).is_ok());
+            assert!(run(&with(0.4, 5, 0.1), 20, 1).is_ok());
+        }
+    }
+
+    #[test]
+    fn rows_must_leave_a_place_for_each_other() {
+        // Two rows fill every card of a Catch-Up pack, ten rows a normal pack.
+        let mut cards = needs_a_rare([4, 4, 4, 4]);
+        cards.iter_mut().for_each(|card| card.has_signature = true);
+        let mut catch_up = catch_up(&cards[..15]);
+        let PackContent::CatchUp(pack) = &mut catch_up.content else {
+            unreachable!()
+        };
+        pack.slots = vec![(0..16).collect()];
+        pack.drops = [Legendary, Epic, Rare]
+            .map(|rarity| drop(rarity, Normal, 0.67, 2))
+            .to_vec();
+        pack.rare_share = 0.0;
+        assert_rejected(&request(&cards, vec![catch_up], DustMode::Off), "places");
+
+        let rows = [Legendary, Epic, Common, Rare]
+            .into_iter()
+            .flat_map(|rarity| {
+                let row = move |quality| drop(rarity, quality, 0.67, 2);
+                Quality::ALL.map(row)
+            });
+        // The last one is the normal rare card.
+        let drops = rows.take(10).collect();
+        let pack = buy(pack_of(&cards, drops, Golden, 0.0));
+        assert_rejected(&request(&cards, vec![pack], DustMode::Off), "places");
     }
 
     #[test]
@@ -822,32 +1031,95 @@ mod tests {
         };
         req.packs.push(gift(2, only_normal));
         assert_unreachable(&req, 1);
+        // Normal copies of the first card would allow upgrades, but they are extra
+        // and dusted at once. It is no use to wait for them.
+        req.rules.golden_upgrade = true;
+        req.cards[0] = Card {
+            locked: 2,
+            ..card(Common, [0; 3])
+        };
+        assert_unreachable(&req, 1);
+    }
+
+    #[test]
+    fn a_trial_gives_up_after_too_many_cards() {
+        // Protection makes 20 packs exactly enough, and three of them are gifts.
+        let cards = cards([49, 0, 0, 0]);
+        let req = request(
+            &cards,
+            vec![
+                gift(3, commons_only(&cards, Normal)),
+                buy(commons_only(&cards, Normal)),
+            ],
+            DustMode::Off,
+        );
+        assert_eq!(run_with_limit(&req, 5, 1, 81).unwrap().packs, [17; 5]);
+        let missing_copies = 98 - 19 * 5;
+        let result = run_with_limit(&req, 5, 1, 80);
+        assert_eq!(result, Err(EngineError::Unreachable { missing_copies }));
+
+        // The chance of the rare card is above 0, but too low to wait for it.
+        let mut cards = needs_a_rare([4, 4, 4, 4]);
+        cards.iter_mut().for_each(|card| card.has_signature = true);
+        let rows = [Legendary, Epic].into_iter().flat_map(|rarity| {
+            let row = move |quality| drop(rarity, quality, 0.67, 2);
+            Quality::ALL.map(row)
+        });
+        let pack = buy(pack_of(&cards, rows.collect(), Normal, 1e-12));
+        let req = request(&cards, vec![pack], DustMode::Off);
+        let result = run_with_limit(&req, 1, 1, 50_000);
+        assert_eq!(result, Err(EngineError::Unreachable { missing_copies: 2 }));
     }
 
     #[test]
     fn every_trial_ends() {
         let mut rng = Rng::new(1);
-        let (mut finished, mut unreachable) = (0, 0);
-        for round in 0..2_000 {
+        let (mut finished, mut unreachable, mut rejected) = (0, 0, 0);
+        for round in 0..6_000 {
             let req = random_request(&mut rng);
             match run(&req, 3, round) {
                 Ok(_) => finished += 1,
                 Err(EngineError::Unreachable { missing_copies }) => {
                     assert!(missing_copies > 0);
+                    // No trial gives up after it has begun.
+                    assert!(prepare(&req).is_err(), "{req:?}");
                     unreachable += 1;
                     assert_never_finishes(&req, missing_copies);
                 }
-                Err(error) => panic!("{error:?}: {req:?}"),
+                Err(EngineError::InvalidRequest(reason)) => {
+                    let is_expected = ["places", "rare_share"].iter().any(|s| reason.contains(s));
+                    assert!(is_expected, "{reason}: {req:?}");
+                    rejected += 1;
+                }
             }
         }
-        assert!(finished > 500 && unreachable > 500);
+        let counts = [finished, unreachable, rejected];
+        assert!(counts.iter().all(|&n| n > 1_000), "{counts:?}");
     }
 
-    /// Opens a lot of packs of all kinds in turn.
+    /// Copies of the goal that are missing after the dust is spent.
+    fn missing_after_crafting(c: &Collection, cards: &[Card]) -> u32 {
+        let numbers = 0..cards.len() as u32;
+        let mut prices: Vec<u64> = numbers.flat_map(|card| c.craft_prices(card, 0)).collect();
+        prices.sort_unstable();
+        let mut dust = c.dust();
+        let can_pay = |&price: &u64| {
+            let is_enough = price <= dust;
+            dust = dust.saturating_sub(price);
+            is_enough
+        };
+        let crafted = prices.into_iter().take_while(can_pay).count();
+        c.missing_copies().saturating_sub(crafted as u32)
+    }
+
+    /// Opens a lot of packs of all kinds in turn. It never finishes the goal, and
+    /// without a dust mode it comes as close as `missing_copies` says.
     fn assert_never_finishes(req: &Request, missing_copies: u32) {
-        // A card that may drop only before another one, and a reroll into a card
-        // that never comes from a pack, are possible but not certain.
-        if req.rules.protection == Protection::Legendary || req.rules.reroll {
+        // A card that may drop only before another one that is always dusted, and a
+        // reroll into a card that never comes from a pack, are possible but not
+        // certain.
+        let may_wait = req.rules.protection == Protection::Legendary && req.dust != DustMode::Off;
+        if may_wait || req.rules.reroll {
             return;
         }
         let bought = req.packs.iter().filter(|kind| kind.gift.is_none());
@@ -862,14 +1134,18 @@ mod tests {
         } = req;
         let mut c = Collection::new(cards, rules, goal, *dust, req.starting_dust);
         let mut rng = Rng::new(1);
-        for _ in 0..300 {
+        let mut is_as_close = false;
+        for round in 0..100_000 {
+            if round >= 500 && is_as_close {
+                return;
+            }
             for opener in &mut openers {
                 opener.open(&mut c, rules, &mut rng);
                 assert!(!c.is_done(), "{req:?}");
             }
+            is_as_close =
+                *dust != DustMode::Off || missing_after_crafting(&c, cards) == missing_copies;
         }
-        if *dust == DustMode::Off && req.starting_dust == 0 {
-            assert_eq!(c.missing_copies(), missing_copies, "{req:?}");
-        }
+        panic!("{missing_copies} of {c:?}: {req:?}");
     }
 }

@@ -7,7 +7,16 @@ use crate::types::{Drop, EngineError, Quality, Rarity, invalid};
 /// `PityCurve::fit` takes time and memory in proportion to the limit.
 const LONGEST_GAP: u32 = 100_000;
 
-/// Average number of cards by `Rarity` and `Quality`.
+/// Rounding errors in sums of averages stay below this.
+pub(crate) const ROUNDING: f64 = 1e-9;
+
+/// The fewest cards on average that drop rows leave to other kinds. Even rows that
+/// add up to all places leave some: a row that has to wait for a place drops less
+/// often than its average.
+pub(crate) const LEAST_LEFT: f64 = 0.001;
+
+/// Average number of cards by `Rarity` and `Quality`. Above 0 for those that keep
+/// coming, however long the player opens packs, and 0 for all others.
 pub(crate) type Averages = [[f64; 3]; 4];
 
 pub(crate) fn check_rare_share(rare_share: f64) -> Result<(), EngineError> {
@@ -22,6 +31,7 @@ pub(crate) fn check_rare_share(rare_share: f64) -> Result<(), EngineError> {
 pub(crate) struct DropRow {
     pub(crate) rarity: Rarity,
     pub(crate) quality: Quality,
+    pub(crate) max_gap: u32,
     curve: PityCurve,
     /// Attempts since the last success. An attempt is a pack, or a card of a
     /// Catch-Up pack.
@@ -35,10 +45,11 @@ pub(crate) struct DropRow {
 
 impl DropRow {
     /// The rows of a pack. `opened_before` is how many packs of its kind the
-    /// player has opened before.
+    /// player has opened before, `places` how many rows can drop in one attempt.
     pub(crate) fn for_pack(
         drops: &[Drop],
         opened_before: u32,
+        places: usize,
     ) -> Result<Vec<DropRow>, EngineError> {
         for (i, drop) in drops.iter().enumerate() {
             let is_same = |d: &Drop| d.rarity == drop.rarity && d.quality == drop.quality;
@@ -49,10 +60,20 @@ impl DropRow {
                 ));
             }
         }
-        drops
+        let rows = drops
             .iter()
             .map(|drop| DropRow::new(drop, opened_before))
-            .collect()
+            .collect::<Result<Vec<DropRow>, EngineError>>()?;
+        // No row has to drop more often than once in `max_gap` attempts, which is
+        // at most 3/4 of its average. So the rows that pass this check leave a
+        // place for each other and for other cards again and again.
+        let sum: f64 = rows.iter().map(DropRow::average).sum();
+        if sum > places as f64 + ROUNDING {
+            return invalid(format!(
+                "the averages of the drop rows add up to {sum}, more than the places: {places}"
+            ));
+        }
+        Ok(rows)
     }
 
     fn new(drop: &Drop, opened_before: u32) -> Result<DropRow, EngineError> {
@@ -70,6 +91,7 @@ impl DropRow {
         Ok(DropRow {
             rarity: drop.rarity,
             quality: drop.quality,
+            max_gap: drop.max_gap,
             curve,
             waited: 0,
             first_within,
