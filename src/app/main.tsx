@@ -10,6 +10,7 @@ import './forms.css';
 import './result.css';
 import './distribution.css';
 import './details.css';
+import './collection.css';
 
 import { effect } from '@preact/signals';
 import { type ComponentChildren, render } from 'preact';
@@ -21,6 +22,7 @@ import { WorkerPool } from './calc/pool.ts';
 import { loadData, loadGameNames } from './data.ts';
 import { Frame } from './Frame.tsx';
 import { Failure } from './Note.tsx';
+import { openCollection } from './state/collection.ts';
 import { loadFirstMessages } from './state/language.ts';
 import { locale, theme } from './state/preferences.ts';
 import { start } from './state/settings.ts';
@@ -47,7 +49,7 @@ async function openPage(pool: WorkerPool) {
     const language = locale.peek();
     const [data, names] = await Promise.all([loading, loadGameNames(language)]);
     setGameNames({ [language]: names });
-    start(data, pool);
+    start(data, pool, openCollection());
     render(<App data={data} />, root);
   } catch (error) {
     console.error(error);

@@ -2,7 +2,7 @@
 
 import { batch, computed, effect, type ReadonlySignal, signal } from '@preact/signals';
 
-import type { Settings } from '../../model/buildRequest.ts';
+import type { Collection, Settings } from '../../model/buildRequest.ts';
 import type { EngineRunner } from '../../model/runner.ts';
 import type { Data } from '../../model/types.ts';
 import { type Calculation, calculate } from '../calc/calculation.ts';
@@ -53,13 +53,13 @@ let running: { cancel(): void } | undefined;
 let nextRun: ReturnType<typeof setTimeout> | undefined;
 let nextLink: ReturnType<typeof setTimeout> | undefined;
 
-/** Reads the address and starts the first calculation. The page calls it once. */
-export function start(gameData: Data, engine: EngineRunner) {
+/** Reads the address and starts the first calculation. The page calls it once. `collection` is from an earlier visit. */
+export function start(gameData: Data, engine: EngineRunner, collection: Collection | null = null) {
   data = gameData;
   runner = engine;
-  readAddress();
+  readAddress(collection);
   run();
-  addEventListener('hashchange', readAddress);
+  addEventListener('hashchange', () => readAddress());
   // The page sets the confidence without `update`.
   effect(() => {
     if (confidence.value !== linkConfidence) hasLinkFlaws.value = false;
@@ -131,7 +131,7 @@ function isHalf({ status, emptyGoal, then, now }: Calculation): boolean {
 }
 
 /** Also when the player pastes another link into the address bar. */
-function readAddress() {
+function readAddress(collection = settings.value?.collection ?? null) {
   const isPlaceOnly = isPlace(location.hash);
   if (isPlaceOnly && settings.value !== null) {
     // The browser has already gone there. The address must say again what the page shows.
@@ -141,7 +141,7 @@ function readAddress() {
   const link = fromLink(data, isPlaceOnly ? '' : location.hash);
   batch(() => {
     // A link never has a collection.
-    apply({ ...link.settings, collection: settings.value?.collection ?? null });
+    apply({ ...link.settings, collection });
     linkConfidence = confidence.value = link.confidence;
     hasLinkFlaws.value = link.ignored.length > 0;
   });

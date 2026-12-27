@@ -78,7 +78,8 @@ test('sources_are_safe_links', async ({ page }) => {
   expect(links.length).toBeGreaterThan(10);
   for (const [address, rel] of links) {
     expect(address).toMatch(/^https:\/\//);
-    expect(rel, address!).toBe('noopener');
+    // The links to HSReplay hide this page too.
+    expect(rel, address!).toMatch(/^noopener( noreferrer)?$/);
   }
 });
 

@@ -29,20 +29,36 @@ async function openForms(page: Page) {
   await expect(page.getByRole('button', { name: /^(Add packs|Добавить паки)$/ })).toBeVisible();
 }
 
+/** The window over the page, with a file loaded and the cards of a set open. */
+async function openCollection(page: Page) {
+  await page.goto('about:blank');
+  await openCalculator(page);
+  const cards = { 42338: [1, 0, 0, 0], 42394: [5, 1, 1, 0], 43419: [0, 0, 0, 1] };
+  await page.locator('.collection input[type=file]').setInputFiles({
+    name: 'collection.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ collection: cards, dust: 100 })),
+  });
+  await page.getByRole('button', { name: /^(Open the collection|Открыть коллекцию)$/ }).click();
+  await page.getByRole('switch', { name: /^(Only sets of the goal|Только наборы из цели)$/ }).click();
+  await page.getByRole('button', { name: /^(Knights of the Frozen Throne|Рыцари Ледяного Трона)/, expanded: false }).click();
+  await expect(page.locator('.card-row')).toHaveCount(135);
+  await expect(page.locator('.card-row').first()).not.toContainText('…');
+}
+
 async function openGallery(page: Page) {
   await page.goto(GALLERY);
   await expect(page.locator('.gallery')).toBeVisible();
 }
 
+// Each part alone: together they need longer than one test may take.
 for (const colorScheme of SCHEMES) {
-  test(`both_themes_pass_axe, ${colorScheme}`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme });
-    for (const open of [openCalculator, openForms, openGallery]) {
+  for (const open of [openCalculator, openForms, openCollection, openGallery]) {
+    test(`both_themes_pass_axe, ${colorScheme}, ${open.name}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme });
       await open(page);
       const { violations } = await new AxeBuilder({ page }).analyze();
       expect(violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html)])).toEqual([]);
-    }
-  });
+    });
+  }
 }
 
 test('theme_choice_is_kept', async ({ page }) => {
@@ -153,7 +169,7 @@ test('keyboard_works', async ({ page, browserName }) => {
 for (const width of [320, 768, 1440]) {
   test(`no_sideways_scroll, ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
-    for (const open of [openCalculator, openForms, openGallery]) {
+    for (const open of [openCalculator, openForms, openCollection, openGallery]) {
       await open(page);
       for (const language of ['ru', 'en']) {
         await page.getByLabel(/^(Language|Язык)$/).selectOption(language);
@@ -165,7 +181,7 @@ for (const width of [320, 768, 1440]) {
 
 test('large_letters_fit', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
-  for (const open of [openCalculator, openForms, openGallery]) {
+  for (const open of [openCalculator, openForms, openCollection, openGallery]) {
     await open(page);
     await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
     await page.getByLabel(/^(Language|Язык)$/).selectOption('ru');
@@ -181,7 +197,7 @@ test('large_letters_fit', async ({ page }) => {
 for (const width of [390, 1440]) {
   test(`text_stands_on_the_lines, ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    for (const open of [openCalculator, openForms, openGallery]) {
+    for (const open of [openCalculator, openForms, openCollection, openGallery]) {
       await open(page);
       await page.evaluate(() => document.fonts.ready);
       expect(await page.locator('.page-ruled').count()).toBeGreaterThan(1);
@@ -192,7 +208,7 @@ for (const width of [390, 1440]) {
 
 test('targets_are_large_enough', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
-  for (const open of [openCalculator, openForms, openGallery]) {
+  for (const open of [openCalculator, openForms, openCollection, openGallery]) {
     await open(page);
     const small = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('input, select, button, summary, a')]
       .filter((el) => el.checkVisibility() && !el.matches('.skip-link'))

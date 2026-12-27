@@ -9,3 +9,6 @@ export interface GameNames {
 
 /** Names of the cards by their number (dbfId). */
 export type CardNames = Record<number, string>;
+
+/** Text ids of the cards by their number, for example EX1_279. The pictures of the cards have these names. */
+export type CardCodes = Record<number, string>;

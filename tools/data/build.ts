@@ -16,7 +16,7 @@ import {
   fetchBuilds, fetchGifts, fetchNoPack, fetchPatches, fetchSignatures, fetchStrings, type Patch, type RawCard,
 } from './fetch.ts';
 import { loadBuildChanges, loadWritten, type Written } from './load.ts';
-import { cardCodes, cardNames, gameNames } from './names.ts';
+import { cardCodes, cardNames, gameNames, textIds } from './names.ts';
 import { signatureCards } from './signature.ts';
 import { type BuildChanges, correctedChanges } from './timeline.ts';
 import { mismatchedVersions, unexplainedChanges, validate } from './validate.ts';
@@ -90,6 +90,7 @@ export async function buildFiles(written: Written, { patches, raw }: History, fr
   const codes = cardCodes(raw.at(-1)!);
   const files: Record<string, string> = {
     'builds.json': lines(builds), 'cards.json': lines(cards), 'core.json': lines(core), 'signature.json': lines(signature),
+    'names/codes.json': byCard(textIds(cardIds, raw)),
   };
   const untranslated: Built['untranslated'] = {};
   const english: { strings?: Record<string, string>; cards?: CardNames } = {};
@@ -106,9 +107,7 @@ export async function buildFiles(written: Written, { patches, raw }: History, fr
     english.strings ??= strings;
     english.cards ??= names;
     files[`names/${language}.json`] = `${JSON.stringify(game, null, 2)}\n`;
-    // Number keys come in ascending order.
-    const entries = Object.entries(names).map(([id, name]) => `${JSON.stringify(id)}:${JSON.stringify(name)}`);
-    files[`names/cards-${language}.json`] = `{\n${entries.join(',\n')}\n}\n`;
+    files[`names/cards-${language}.json`] = byCard(names);
   }
   return { problems, data, builds, files, withoutOriginal, untranslated };
 }
@@ -116,6 +115,13 @@ export async function buildFiles(written: Written, { patches, raw }: History, fr
 /** One entry per line, so that a new card is one new line in the diff. */
 export function lines(entries: object[]): string {
   return `[\n${entries.map((entry) => JSON.stringify(entry)).join(',\n')}\n]\n`;
+}
+
+/** The same for an object with a text for each card. */
+function byCard(texts: Record<number, string>): string {
+  // Number keys come in ascending order.
+  const entries = Object.entries(texts).map(([id, text]) => `${JSON.stringify(id)}:${JSON.stringify(text)}`);
+  return `{\n${entries.join(',\n')}\n}\n`;
 }
 
 /** What the game itself has not translated yet. */

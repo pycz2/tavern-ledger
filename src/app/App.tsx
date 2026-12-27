@@ -5,6 +5,7 @@ import { useMemo } from 'preact/hooks';
 import { t } from '../i18n/index.ts';
 import { availabilityAt } from '../model/availability.ts';
 import type { Data } from '../model/types.ts';
+import { CollectionSection } from './collection/CollectionSection.tsx';
 import { DustForm } from './DustForm.tsx';
 import { Frame } from './Frame.tsx';
 import { GoalForm } from './GoalForm.tsx';
@@ -30,6 +31,7 @@ export function App({ data }: { data: Data }) {
           <>
             {hasLinkFlaws.value && <Note>{t.value.linkFlaws}</Note>}
             <GoalForm data={data} available={available} />
+            <CollectionSection data={data} />
             <PacksForm data={data} available={available} />
             <DustForm available={available} />
             {!isUsual.value && <Button class="reset" onClick={startAgain}>{t.value.reset}</Button>}

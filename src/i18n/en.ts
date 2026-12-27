@@ -293,6 +293,76 @@ export const en = {
     },
   },
 
+  // The collection of the player. Numbers and names come as finished texts, unless the type says something else.
+  collection: {
+    title: 'Your collection',
+    invitation: 'Mark the cards that you already have, and you will need fewer packs.',
+    summary: (copies: string, most: string, dust: string) => `${copies} of ${most} copies, ${dust} dust`,
+    open: 'Open the collection',
+    load: 'Load a file',
+    save: 'Save to a file',
+    clear: 'Clear',
+    /** Beside a file that the player holds over the page. */
+    drop: 'Drop the file here',
+    link: 'Paste the link to your HSReplay collection',
+    paste: 'Paste',
+    linkHelp: 'A button on your collection page there copies the link.',
+    linkHelpPage: 'Your collection on HSReplay',
+    openData: 'Open the collection data',
+    copyHelp: 'Select all, copy, come back and paste it here.',
+    /** `key` is Ctrl or Cmd. */
+    copyKeys: (key: string) => `On a keyboard: ${key}+A, ${key}+C, then ${key}+V on this page.`,
+    /** Firefox shows such data in its own way. */
+    copyFirefox: 'Press “Copy” over the data, come back and paste it here.',
+    noneYet: 'No collection on HSReplay yet',
+    noneYetHelp: 'Install Hearthstone Deck Tracker, log in to HSReplay in it, and open “My Collection” in the game once.',
+    noneYetPage: 'Download Hearthstone Deck Tracker',
+    notKept: 'This browser does not keep data. Save the collection to a file, or it will be gone when you close the page.',
+    news: {
+      loaded: 'The collection is loaded.',
+      ignored: (number: number) => `${count(number, 'entry', 'entries')} made no sense and ${form(number, 'is', 'are')} left out.`,
+      all: (cards: string) => `All marked: ${cards}.`,
+      none: (cards: string) => `Marks removed: ${cards}.`,
+      cleared: 'The collection is empty now.',
+      saved: 'The file is saved.',
+      back: 'Everything is as it was.',
+      link: 'The site remembers the link. Now open the data and copy it.',
+      noNumber: 'This link has no account number. Copy the address with the button on that page.',
+      closed: 'HSReplay did not show the collection. Log in there or set “Collection visibility” to “Public” in your account, then open the data again.',
+      unreadable: 'There is no collection in it. The site needs a link to HSReplay or the data from there.',
+      nothingInside: 'There are no cards in it. Your collection stays as it was.',
+      pasteRefused: 'The browser did not allow it. Paste into the field yourself.',
+      otherTab: 'The collection was changed in another tab. This is the new one.',
+    },
+    takeBack: 'Take it back',
+
+    // The window
+    close: 'Close',
+    dust: 'Dust',
+    search: 'Find a card or a set',
+    onlyGoal: 'Only sets of the goal',
+    howTo: 'Write how many copies you have, and the site spreads them over the cards. Open a set to mark single cards.',
+    /** After a field with a number, very short. */
+    of: (most: string) => `of ${most}`,
+    copiesOf: (copies: string, most: string) => `${copies} of ${most} copies`,
+    all: 'All',
+    none: 'None',
+    kinds: { normal: 'regular', golden: 'golden', diamond: 'diamond', signature: 'signature' },
+    keys: 'On a keyboard, the arrows move between the cards and the digits set the number of copies.',
+    notFound: 'There is no such card or set.',
+    moreFound: (number: number) => `${count(number, 'more card', 'more cards')}. Write a longer part of the name.`,
+
+    // Beside the answer
+    counted: 'Your collection is counted.',
+    notThere: (number: number) => `This version does not have ${count(number, 'card', 'cards')} of it yet.`,
+    unknown: (number: number) => `The site does not know ${count(number, 'card', 'cards')} of it and leaves ${form(number, 'it', 'them')} out.`,
+    isEnough: 'Your collection and dust are enough.',
+    wholeSetsAreEnough: 'The whole sets have all the cards that you miss.',
+
+    // The footer
+    pictures: 'The pictures of the cards belong to Blizzard Entertainment and come from HearthstoneJSON.',
+  },
+
   about: 'Tavern Ledger is an unofficial fan project. Hearthstone is a trademark of Blizzard Entertainment, which also owns the names of the cards and sets.',
   reportNumber: 'Report a wrong number',
   reportNumberTitle: 'Wrong number: ',

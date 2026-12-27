@@ -2,10 +2,15 @@
 
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { buildRequest } from '../src/model/buildRequest.ts';
+import { cardsToMark, NO_COLLECTION, withCopies, writeCollection } from '../src/model/collection.ts';
+import { momentOf } from '../src/model/data.ts';
 import type { EngineRequest } from '../src/model/engine.ts';
 import { classNames, packTypeNames, setNames } from '../tools/calc/names.ts';
 import { parseOptions } from '../tools/calc/options.ts';
@@ -247,6 +252,34 @@ test('calc_explains_special_answers', async () => {
   assert.match(free, /из них бесплатных 20\n/);
 });
 
+test('calc_counts_the_collection', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'tavern-ledger-'));
+  try {
+    const file = (name: string, text: string) => {
+      const path = join(folder, name);
+      writeFileSync(path, text);
+      return path;
+    };
+    const set = cardsToMark(data, momentOf(data, '2017-08-10', 'now')!).filter((card) => card.set === 'ICECROWN');
+    const { cards } = withCopies(NO_COLLECTION, set, 1000);
+    const newest = data.cards.find((card) => card.set === 'BE')!.id;
+    const whole = file('whole.json', writeCollection({ cards: { ...cards, [newest]: [1, 0, 0, 0] }, dust: 1500 }));
+    const out = await answer(`--version 2017-08-10 --sets ICECROWN --trials 50 --collection ${whole}`);
+    assert.match(out, /Коллекция: +248 копий карт и 1 500 пыли/);
+    assert.match(part(out, 'Тогда:', 'Сейчас:'), /Хватит с вероятностью 90%: 0 паков\n(.*\n)+.*не учтены: 1\n/);
+    assert.doesNotMatch(part(out, 'Сейчас:'), /не учтены/);
+
+    const odd = await run(`--version 2017-08-10 --sets ICECROWN --trials 50 --collection ${file('odd.json', '{"collection":{"9":[2,0],"1":"?"}}')}`);
+    assert.equal(odd.code, 0);
+    assert.match(odd.errors, /^--collection: .*Таких записей: 1\./);
+    for (const path of [join(folder, 'nothing.json'), file('empty.json', '')]) {
+      assert.throws(() => parseOptions(['--collection', path], data), { name: 'OptionError', message: /^--collection/ });
+    }
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+});
+
 test('calc_rejects_wrong_options', async () => {
   const cases: [args: string[], message: RegExp][] = [
     [['--trails', '10'], /--trails/],
@@ -334,7 +367,7 @@ test('calc_takes_all_settings', () => {
 test('calc_help_lists_all_options', async () => {
   const out = await answer('--help');
   for (const name of [
-    'version', 'sets', 'rarities', 'classes', 'quality', 'percent', 'packs', 'class', 'extra', 'dust', 'no-adventures', 'no-mini-sets',
+    'version', 'sets', 'rarities', 'classes', 'quality', 'percent', 'packs', 'class', 'extra', 'dust', 'collection', 'no-adventures', 'no-mini-sets',
     'core', 'currencies', 'confidence', 'trials', 'seed', 'threads', 'help',
   ]) assert.match(out, new RegExp(`--${name}\\b`), name);
   assert.match(out, /ICECROWN +Knights of the Frozen Throne/);

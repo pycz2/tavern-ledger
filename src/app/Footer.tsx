@@ -11,7 +11,7 @@ const REPOSITORY = 'https://github.com/pycz2/tavern-ledger';
 export function Footer() {
   const {
     about, reportNumber, reportNumberTitle, reportNumberBody, reportTranslation, reportTranslationTitle,
-    reportTranslationBody, sourceCode, dataSources,
+    reportTranslationBody, sourceCode, dataSources, collection,
   } = t.value;
   const links = [
     [reportNumber, newIssue(reportNumberTitle, reportNumberBody(pageLink.value))],
@@ -22,7 +22,7 @@ export function Footer() {
   return (
     <footer class="footer">
       <div class="footer-inner">
-        <p>{about}</p>
+        <p>{about} {collection.pictures}</p>
         <ul>
           {links.map(([text, address]) => <li key={text}><a href={address} rel="noopener">{text}</a></li>)}
         </ul>

@@ -1,20 +1,18 @@
 // Why there is no number, and the changes that would give one.
 
 import type { ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
 
 import { formatPercent, gameNames, inSentence, listOf, t } from '../i18n/index.ts';
 import { filtersToWiden, filtersToWidenTogether, type Filter } from '../model/alternatives.ts';
 import { packsNotThere, WHOLE_GOAL } from '../model/availability.ts';
 import type { Settings } from '../model/buildRequest.ts';
-import type { CardNames } from '../model/names.ts';
 import type { Data } from '../model/types.ts';
 import type { SideState } from './calc/calculation.ts';
-import { loadCardNames } from './data.ts';
+import { CardName } from './CardName.tsx';
+import { useCardNames } from './cardNames.ts';
 import { Note } from './Note.tsx';
 import { packName } from './packName.ts';
 import { SettingsButton } from './SettingsButton.tsx';
-import { type Locale, locale } from './state/preferences.ts';
 import { calculatedSettings, settings as presentSettings } from './state/settings.ts';
 import { Button } from './ui/Button.tsx';
 import { Disclosure } from './ui/Disclosure.tsx';
@@ -150,10 +148,10 @@ function TroubleText({ text, buttons, children }: { text: string; buttons: Compo
 }
 
 function Cards({ ids }: { ids: number[] }) {
-  const { names, isFailed, retry } = useCardNames();
+  const { isFailed, retry } = useCardNames();
   const { trouble, retry: again } = t.value;
   if (isFailed) return <p>{trouble.cardNamesFailed}{' '}<Button onClick={retry}>{again}</Button></p>;
-  const list = (ids: number[]) => <ul class="card-names">{ids.map((id) => <li key={id}><bdi>{names?.[id] ?? '…'}</bdi></li>)}</ul>;
+  const list = (ids: number[]) => <ul class="card-names">{ids.map((id) => <li key={id}><CardName id={id} /></li>)}</ul>;
   const rest = ids.slice(FIRST_CARDS);
   return (
     <div class="missing-cards">
@@ -162,24 +160,4 @@ function Cards({ ids }: { ids: number[] }) {
       {rest.length > 0 && <Disclosure summary={trouble.moreCards(rest.length)}>{list(rest)}</Disclosure>}
     </div>
   );
-}
-
-/** The names come only for a page that needs them. */
-function useCardNames() {
-  const language = locale.value;
-  const [loaded, setLoaded] = useState<{ language: Locale; names: CardNames | null } | null>(null);
-  const load = () => {
-    setLoaded(null);
-    let isWanted = true;
-    const finish = (names: CardNames | null) => {
-      if (isWanted) setLoaded({ language, names });
-    };
-    loadCardNames(language).then(finish, () => finish(null));
-    return () => {
-      isWanted = false;
-    };
-  };
-  useEffect(load, [language]);
-  const current = loaded?.language === language ? loaded : null;
-  return { names: current?.names, isFailed: current?.names === null, retry: () => void load() };
 }

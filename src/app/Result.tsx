@@ -12,7 +12,7 @@ import { Failure } from './Note.tsx';
 import { areNumbersInSight } from './NumbersBar.tsx';
 import { Prices } from './Prices.tsx';
 import { answeredSides, sidesOf } from './sides.ts';
-import { calculation, confidence, retry, stale } from './state/settings.ts';
+import { calculatedSettings, calculation, confidence, retry, stale } from './state/settings.ts';
 import { EmptyGoal } from './Trouble.tsx';
 
 export function Result({ data }: { data: Data }) {
@@ -47,8 +47,22 @@ function Answers({ data }: { data: Data }) {
   return (
     <div ref={place} class="answers">
       <div class="sides">{sidesOf(data).map((side) => <Answer key={side.which} data={data} side={side} />)}</div>
+      <CollectionNote data={data} />
     </div>
   );
+}
+
+/** The numbers are for this player, and some of the cards may be missing in them. */
+function CollectionNote({ data }: { data: Data }) {
+  if (!calculatedSettings.value?.collection) return null;
+  const { counted, notThere, unknown } = t.value.collection;
+  const skipped = (when: 'then' | 'now') => {
+    const { state } = sidesOf(data).find((side) => side.when === when) ?? {};
+    return state && 'built' in state ? state.built.skippedCards : 0;
+  };
+  // What the site does not know at all was not there in an older version either.
+  const [then, now] = [skipped('then') - skipped('now'), skipped('now')];
+  return <p class="hint collection-note">{[counted, then > 0 && notThere(then), now > 0 && unknown(now)].filter(Boolean).join(' ')}</p>;
 }
 
 function Progress({ data }: { data: Data }) {
