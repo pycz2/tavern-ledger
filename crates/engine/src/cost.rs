@@ -24,6 +24,24 @@ fn extend(table: &mut Vec<u64>, len: usize, bundles: &[Bundle]) {
     }
 }
 
+/// How many times to buy each of the bundles to get `packs` or more packs for the
+/// lowest price, the one in `cost_table`.
+pub(crate) fn cheapest_bundles(packs: u32, bundles: &[Bundle]) -> Vec<u32> {
+    let table = cost_table(packs, bundles);
+    let mut times = vec![0; bundles.len()];
+    let mut left = packs as usize;
+    while left > 0 {
+        let rest = |bundle: &Bundle| left.saturating_sub(bundle.packs as usize);
+        let next = bundles
+            .iter()
+            .position(|bundle| bundle.price.saturating_add(table[rest(bundle)]) == table[left])
+            .expect("one of the bundles gave this price");
+        times[next] += 1;
+        left = rest(&bundles[next]);
+    }
+    times
+}
+
 /// Checks the price lists of a request with `kinds` pack kinds, where a trial
 /// buys at most `most_packs` packs.
 pub(crate) fn check_prices(

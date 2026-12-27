@@ -368,7 +368,7 @@ mod tests {
                 // Some packs in a row without an update, as with gifts.
                 for _ in 0..1 + rng.below(3) {
                     let kind = rng.below(openers.len() as u32) as usize;
-                    openers[kind].open(&mut c, &req.rules, &mut rng);
+                    openers[kind].open(&mut c, &req.rules, &mut rng, &mut ());
                 }
                 kept.update(&mut c);
                 assert_eq!(kept.now, choice(&req, &c).now, "{req:?}");
@@ -421,7 +421,7 @@ mod tests {
         for _ in 0..packs {
             opener.reset();
             let mut c = start.clone();
-            opener.open(&mut c, &req.rules, &mut rng);
+            opener.open(&mut c, &req.rules, &mut rng, &mut ());
             brought += worth(&c) - worth(&start);
         }
         let (_, value) = choice(req, &start).now.values.best();
