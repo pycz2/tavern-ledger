@@ -4,13 +4,11 @@ import { existsSync } from 'node:fs';
 import { Worker } from 'node:worker_threads';
 
 import type { Batch, EngineError, EngineRequest } from '../../src/model/engine.ts';
+import { splitTrials } from '../../src/model/trials.ts';
 import type { Task } from '../worker.ts';
 
 /** So many parts for each thread, so that a slow thread does not keep the others waiting. */
 const PARTS_PER_THREAD = 4;
-
-/** Each part reads the request again, which takes as long as a few trials. */
-const FEWEST_TRIALS_IN_PART = 50;
 
 interface Job {
   task: Task;
@@ -40,16 +38,8 @@ export class EngineThreads {
   /** The batches in the order of their trials: together they are the answer of one long series. */
   async run(request: EngineRequest, trials: number, seed: bigint): Promise<Batch[] | EngineError> {
     const text = JSON.stringify(request);
-    const size = Math.max(Math.ceil(trials / (this.#threads.length * PARTS_PER_THREAD)), FEWEST_TRIALS_IN_PART);
-    const parts: Promise<string>[] = [];
-    for (let done = 0; done < trials; done += size) {
-      parts.push(this.#do({
-        request: text,
-        trials: Math.min(size, trials - done),
-        // The engine takes 64 bits, and after the last number comes 0.
-        seed: BigInt.asUintN(64, seed + BigInt(done)),
-      }));
-    }
+    const parts = splitTrials(trials, seed, this.#threads.length * PARTS_PER_THREAD)
+      .map((part) => this.#do({ request: text, ...part }));
     const answers: (Batch | { error: EngineError })[] = (await Promise.all(parts)).map((part) => JSON.parse(part));
     // The first failed trial decides, as in one long series.
     const batches: Batch[] = [];
