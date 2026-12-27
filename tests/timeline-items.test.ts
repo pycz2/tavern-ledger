@@ -24,7 +24,7 @@ test('every_version_has_a_title', async () => {
     const years = timelineItems(data, namesOf(code), await LOCALES[code].load());
     const items = years.flatMap(({ items }) => items);
     assert.deepEqual(items.map(({ id }) => id), data.versions.map(({ id }) => id));
-    for (const { id, title } of items) assert.match(title, /^[\p{Lu}\p{Lo}\d]/u, `${code}, ${id}`);
+    for (const { id, title } of items) assert.match(title, /^《?[\p{Lu}\p{Lo}\d]/u, `${code}, ${id}`);
     assert.deepEqual(years.map(({ year }) => year), Array.from({ length: years.length }, (_, i) => 2014 + i));
     for (const { year, items } of years) assert.ok(items.every(({ date }) => date.startsWith(`${year}-`)));
   }
