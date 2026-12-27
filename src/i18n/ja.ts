@@ -55,7 +55,7 @@ export const ja: Messages = {
 
   // The left page
   sets: 'セット',
-  setChoices: { all: 'すべて', standard: 'スタンダード', chosen: '選択' },
+  setChoices: { all: 'すべて', standard: 'スタンダード', chosen: '選択', cards: 'カード指定' },
   standardSince: (date) => `${date}に登場`,
   wholeYear: (year) => `${year}年分`,
   rarities: 'レア度',
@@ -75,6 +75,32 @@ export const ja: Messages = {
   share: '集める割合',
   shareText: (percent) => `全枚数の${percent}`,
   keepOne: '少なくとも1つは選んでください。',
+
+  goalCards: {
+    choose: 'カードを選ぶ',
+    change: 'カードを個別に追加・除外',
+    noneYet: 'カードを1枚ずつ選ぶか、デッキコードを貼り付けてください。',
+    chosen: (cards, copies) => `${count(cards, '種類')}、計${count(copies, '枚')}`,
+    added: (cards) => `個別に追加したカード：${count(cards, '種類')}。`,
+    leftOut: (cards) => `個別に除外したカード：${count(cards, '種類')}。`,
+    undo: '個別の変更を取り消す',
+    deck: 'デッキコード',
+    deckHint: 'ゲームやほかのサイトでデッキをコピーして、ここに貼り付けてください。',
+    news: {
+      deck: (cards) => `デッキのうち${count(cards, '種類')}が目標に入っています。`,
+      free: (cards) => `${count(cards, '種類')}は無料のコアセットのカードです。`,
+      others: (cards) => `${count(cards, '種類')}は、選んだバージョンや仕様に合いません。`,
+      notDeck: 'デッキコードが見つかりません。',
+      all: (cards) => `目標に追加しました：${cards}。`,
+      none: (cards) => `目標から外しました：${cards}。`,
+      undone: '個別の変更をすべて取り消しました。',
+    },
+    // The window
+    title: '目標のカード',
+    howTo: '集めたい枚数をカードごとに指定してください。セットを開くとカードが表示されます。',
+    onlyGoal: '目標のカードだけ',
+    cardsOf: (cards, most) => `${most}種類中${cards}種類`,
+  },
 
   packsTitle: '開けるパック',
   mainPack: 'メインのパック',
@@ -145,7 +171,8 @@ export const ja: Messages = {
   },
   trouble: {
     filters: {
-      sets: { reason: (names) => `目標は次のセットのカードだけです：${names}。`, none: '目標にセットが選ばれていません。', fix: 'すべてのセット' },
+      sets: { reason: (names) => `目標は次のセットのカードだけです：${names}。`, none: '目標にセットもカードも選ばれていません。', fix: 'すべてのセット' },
+      cards: { reason: 'ほかの条件に合うカードが、すべて除外されています。', fix: '除外の取り消し' },
       classes: { reason: (names) => `目標は次のクラスのカードだけです：${names}。`, none: '目標にクラスが選ばれていません。', fix: 'すべてのクラス' },
       rarities: { reason: '選んだレア度には、該当するカードがありません。', none: '目標にレア度が選ばれていません。', fix: 'すべてのレア度' },
       quality: {
@@ -275,6 +302,8 @@ export const ja: Messages = {
       title: 'あと何枚必要？',
       text: (cards, copies) =>
         `目標のカードは${count(cards, '種類')}です。デッキに入るのはレジェンドが1枚、ほかのカードが2枚までなので、全部で${count(copies, '枚')}になります。`,
+      textOfChosen: (cards, copies) =>
+        `目標のカードは${count(cards, '種類')}です。選んだ枚数で数えると、全部で${count(copies, '枚')}になります。`,
       copies: '目標の枚数',
       owned: '所持済み',
       fromSets: '一括購入で入手',
@@ -408,6 +437,57 @@ export const ja: Messages = {
       engine: '計算のソースコード',
       checks: '既知のデータとの比較',
     },
+  },
+
+  // Which pack to open next, and the window where the player records opened packs.
+  helper: {
+    title: '次に開けるパック',
+    open: '開けたパックを記録',
+    explanation: 'パックを記録するたびに、おすすめを計算し直します。',
+    nextPack: (chance, copies, dust) =>
+      `必要なカードが出る確率は${chance}です。平均すると、目標のカード${copies}枚と魔素${dust}が手に入ります。`,
+    own: (packs) => `このパックはすでに${count(packs, '個')}持っています。`,
+    equal: (kinds) => `ほか${count(kinds, '種類')}のパックも、同じくらいおすすめです。`,
+    legendary: (packs) => `レジェンドは、あと${count(packs, 'パック')}以内に必ず出ます。`,
+    reached: 'これ以上パックは必要ありません。手持ちのカードと魔素で目標に届きます。',
+    craft: '作成するカード：',
+    useless: 'この中に、目標に役立つパックはありません。',
+    notThere: 'これらのパックは現在購入できません。',
+    failed: 'おすすめを計算できませんでした。',
+
+    compare: '比較するパック',
+    ofSettings: '設定で選んだパック',
+    ofShop: (inCurrency) => `ショップの全パック（${inCurrency}価格）`,
+    comparison: '比較',
+    perPack: '1パックで目標にどれだけ近づくかを比べます。最も良いパックが100%です。',
+    perPrice: '同じ金額で目標にどれだけ近づくかを比べます。最も良いパックが100%です。',
+    price: (price) => `1パックあたり${price}`,
+
+    record: 'パックから出たカード',
+    card: '出たカード',
+    cardHint: '名前の一部を入力してください。Enterキーで先頭のカードを追加します。',
+    notInPack: 'このパックに該当するカードはありません。',
+    adds: (card, kind) => `追加：${card}、${kind}`,
+    needed: '必要',
+    save: 'コレクションに追加',
+    saveEmpty: 'カードなしで記録',
+    hint: '不要なカードは省いてもかまいませんが、その分の魔素は計算に入りません。',
+    recorded: (pack) => `記録しました：${pack}。`,
+    copies: (copies) => `目標のカードは${count(copies, '枚')}でした。`,
+    sinceLegendary: '前回のレジェンドから開けたパック数',
+    sinceLegendaryHint: 'この数がわかれば、おすすめがより正確になります。',
+
+    state: '目標達成まで',
+    missing: '残りの枚数',
+    dust: '手持ちの魔素',
+    cost: '残りをすべて作成するのに必要な魔素',
+    missingCards: (cards) => `足りないカード：${count(cards, '種類')}`,
+
+    how: 'おすすめの決め方',
+    howText: 'プログラムが、あなたの目標、コレクション、魔素の設定をもとに計算します。種類ごとに最大40パックを続けて開ける計算を何千回も繰り返し、目標にどれだけ近づくかを比べます。',
+    howTimers: 'エピックやレジェンドが何パック出ていないかを数え、各セットの最初の10パックで出る確定のレジェンドも計算に入れます。',
+    howSets: '購入する設定のミニセットとアドベンチャーは、購入済みとして数えます。',
+    howReload: 'たくさん開けたときは、コレクションを読み込み直すほうが、1枚ずつ記録するより早く済みます。',
   },
 
   // The collection of the player.

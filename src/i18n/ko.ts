@@ -55,7 +55,7 @@ export const ko: Messages = {
 
   // The left page
   sets: '세트',
-  setChoices: { all: '모두', standard: '정규', chosen: '선택' },
+  setChoices: { all: '모두', standard: '정규', chosen: '선택', cards: '개별 카드' },
   standardSince: (date) => `${date}에 추가됨`,
   wholeYear: (year) => `${year}년 전체`,
   rarities: '등급',
@@ -75,6 +75,32 @@ export const ko: Messages = {
   share: '모을 비율',
   shareText: (percent) => `전체 카드의 ${percent}`,
   keepOne: '적어도 하나는 선택해야 해요.',
+
+  goalCards: {
+    choose: '카드 선택',
+    change: '개별 카드 추가·제외',
+    noneYet: '카드를 한 장씩 선택하거나 덱 코드를 붙여넣으세요.',
+    chosen: (cards, copies) => `카드 ${count(cards, '종')}, 모두 ${count(copies, '장')}`,
+    added: (cards) => `카드 ${count(cards, '종')}을 개별로 추가했어요.`,
+    leftOut: (cards) => `카드 ${count(cards, '종')}을 개별로 뺐어요.`,
+    undo: '개별 변경 취소',
+    deck: '덱 코드',
+    deckHint: '게임이나 다른 사이트에서 덱을 복사해 여기에 붙여넣으세요.',
+    news: {
+      deck: (cards) => `덱의 카드 중 ${count(cards, '종')}이 목표에 들어 있어요.`,
+      free: (cards) => `${count(cards, '종')}은 무료로 쓰는 핵심 세트 카드예요.`,
+      others: (cards) => `${count(cards, '종')}은 선택한 게임 버전이나 카드 종류에 맞지 않아요.`,
+      notDeck: '덱 코드를 찾을 수 없어요.',
+      all: (cards) => `목표에 추가했어요: ${cards}.`,
+      none: (cards) => `목표에서 뺐어요: ${cards}.`,
+      undone: '개별 변경을 모두 취소했어요.',
+    },
+    // The window
+    title: '목표 카드',
+    howTo: '카드마다 모을 장수를 정하세요. 세트를 열면 카드가 보여요.',
+    onlyGoal: '목표에 있는 카드만',
+    cardsOf: (cards, most) => `${most}종 중 ${cards}종`,
+  },
 
   packsTitle: '개봉할 팩',
   mainPack: '주로 살 팩',
@@ -145,7 +171,8 @@ export const ko: Messages = {
   },
   trouble: {
     filters: {
-      sets: { reason: (names) => `목표에 이 세트의 카드만 있어요: ${names}.`, none: '목표에 선택한 세트가 없어요.', fix: '모든 세트' },
+      sets: { reason: (names) => `목표에 이 세트의 카드만 있어요: ${names}.`, none: '목표에 선택한 세트도 카드도 없어요.', fix: '모든 세트' },
+      cards: { reason: '나머지 조건에 맞는 카드를 모두 뺐어요.', fix: '뺀 카드 되돌리기' },
       classes: { reason: (names) => `목표에 이 직업의 카드만 있어요: ${names}.`, none: '목표에 선택한 직업이 없어요.', fix: '모든 직업' },
       rarities: { reason: '선택한 등급에는 그런 카드가 없어요.', none: '목표에 선택한 등급이 없어요.', fix: '모든 등급' },
       quality: {
@@ -273,6 +300,8 @@ export const ko: Messages = {
       title: '더 모아야 할 카드',
       text: (cards, copies) =>
         `목표 카드는 ${count(cards, '종')}이에요. 덱에는 전설 카드를 1장, 다른 카드를 2장까지 넣을 수 있으니 모두 ${count(copies, '장')}이 필요해요.`,
+      textOfChosen: (cards, copies) =>
+        `목표 카드는 ${count(cards, '종')}이에요. 선택한 장수대로 모으려면 모두 ${count(copies, '장')}이 필요해요.`,
       copies: '목표 카드 수',
       owned: '이미 보유',
       fromSets: '세트 구매로 획득',
@@ -406,6 +435,57 @@ export const ko: Messages = {
       engine: '계산 코드',
       checks: '알려진 데이터와 비교',
     },
+  },
+
+  // Which pack to open next, and the window where the player records opened packs.
+  helper: {
+    title: '다음에 개봉할 팩',
+    open: '개봉한 팩 기록',
+    explanation: '팩을 기록할 때마다 추천을 다시 계산해요.',
+    nextPack: (chance, copies, dust) =>
+      `필요한 카드가 나올 확률은 ${chance}예요. 목표 카드는 평균 ${copies}장, 가루는 평균 ${dust}만큼 얻을 수 있어요.`,
+    own: (packs) => `이 팩을 이미 ${count(packs, '개')} 가지고 있어요.`,
+    equal: (kinds) => `다른 팩 ${count(kinds, '종류')}도 똑같이 좋아요.`,
+    legendary: (packs) => `전설 카드는 앞으로 ${count(packs, '팩')} 안에 반드시 나와요.`,
+    reached: '팩이 더 필요 없어요. 가진 카드와 가루로 목표를 달성할 수 있어요.',
+    craft: '제작할 카드:',
+    useless: '이 중에는 목표에 도움이 되는 팩이 없어요.',
+    notThere: '이 팩은 현재 구매할 수 없어요.',
+    failed: '추천을 계산하지 못했어요.',
+
+    compare: '비교할 팩',
+    ofSettings: '설정에서 선택한 팩',
+    ofShop: (inCurrency) => `상점의 모든 팩(${inCurrency} 가격 기준)`,
+    comparison: '비교',
+    perPack: '팩 하나로 목표에 얼마나 가까워지는지 보여 줘요. 가장 좋은 팩이 100%예요.',
+    perPrice: '같은 금액으로 목표에 얼마나 가까워지는지 보여 줘요. 가장 좋은 팩이 100%예요.',
+    price: (price) => `팩당 ${price}`,
+
+    record: '팩에서 나온 카드',
+    card: '나온 카드',
+    cardHint: '이름의 일부를 입력하세요. Enter 키를 누르면 첫 번째 카드가 추가돼요.',
+    notInPack: '이 팩에는 그런 카드가 없어요.',
+    adds: (card, kind) => `추가: ${card}, ${kind}`,
+    needed: '필요',
+    save: '수집품에 추가',
+    saveEmpty: '카드 없이 기록',
+    hint: '필요 없는 카드는 입력하지 않아도 되지만, 그 카드의 가루는 계산에 들어가지 않아요.',
+    recorded: (pack) => `기록했어요: ${pack}.`,
+    copies: (copies) => `목표 카드가 ${count(copies, '장')} 나왔어요.`,
+    sinceLegendary: '마지막 전설 카드 이후 개봉한 팩 수',
+    sinceLegendaryHint: '이 수를 알면 추천이 더 정확해져요.',
+
+    state: '목표 달성까지',
+    missing: '남은 카드 수',
+    dust: '가진 가루',
+    cost: '남은 카드를 모두 제작하는 데 필요한 가루',
+    missingCards: (cards) => `부족한 카드 ${count(cards, '종')}`,
+
+    how: '추천을 계산하는 방법',
+    howText: '프로그램이 여러분의 목표, 수집품, 가루 설정을 바탕으로 계산해요. 종류마다 팩을 최대 40개까지 연달아 개봉하는 과정을 수천 번 되풀이하고, 목표에 얼마나 가까워지는지 비교해요.',
+    howTimers: '특급이나 전설 카드가 몇 팩째 나오지 않았는지 세고, 세트마다 첫 10팩 안에 나오는 전설 카드도 계산에 넣어요.',
+    howSets: '구매하기로 선택한 미니 세트와 모험은 이미 산 것으로 쳐요.',
+    howReload: '팩을 많이 개봉했다면 수집품을 다시 불러오세요. 카드를 하나하나 기록하는 것보다 빨라요.',
   },
 
   // The collection of the player.

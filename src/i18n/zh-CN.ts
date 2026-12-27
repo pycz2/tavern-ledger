@@ -55,7 +55,7 @@ export const zhCN: Messages = {
 
   // The left page
   sets: '系列',
-  setChoices: { all: '全部', standard: '标准', chosen: '自选' },
+  setChoices: { all: '全部', standard: '标准', chosen: '自选', cards: '指定卡牌' },
   standardSince: (date) => `${date}推出`,
   wholeYear: (year) => `${year}全年`,
   rarities: '稀有度',
@@ -75,6 +75,32 @@ export const zhCN: Messages = {
   share: '收集比例',
   shareText: (percent) => `全部张数的${percent}`,
   keepOne: '至少要选一项。',
+
+  goalCards: {
+    choose: '选择卡牌',
+    change: '增减单张卡牌',
+    noneYet: '请逐张选择卡牌，或粘贴套牌代码。',
+    chosen: (cards, copies) => `${count(cards, '种')}卡牌，共${count(copies, '张')}`,
+    added: (cards) => `单独添加了${count(cards, '种')}卡牌。`,
+    leftOut: (cards) => `单独排除了${count(cards, '种')}卡牌。`,
+    undo: '撤销这些改动',
+    deck: '套牌代码',
+    deckHint: '在游戏或其他网站里复制套牌，然后粘贴到这里。',
+    news: {
+      deck: (cards) => `这副套牌有${count(cards, '种')}卡牌在目标里。`,
+      free: (cards) => `有${count(cards, '种')}属于免费的核心系列。`,
+      others: (cards) => `有${count(cards, '种')}不符合所选的游戏版本或卡牌版本。`,
+      notDeck: '这里面没有套牌代码。',
+      all: (cards) => `已加入目标：${cards}。`,
+      none: (cards) => `已移出目标：${cards}。`,
+      undone: '单张卡牌的改动已全部撤销。',
+    },
+    // The window
+    title: '目标卡牌',
+    howTo: '标记每种卡牌想要几张。要查看卡牌，请展开系列。',
+    onlyGoal: '只看目标卡牌',
+    cardsOf: (cards, most) => `${cards}/${most}种`,
+  },
 
   packsTitle: '开什么包',
   mainPack: '主要开的包',
@@ -145,7 +171,8 @@ export const zhCN: Messages = {
   },
   trouble: {
     filters: {
-      sets: { reason: (names) => `目标只包含这些系列的卡牌：${names}。`, none: '目标没有选择系列。', fix: '全部系列' },
+      sets: { reason: (names) => `目标只包含这些系列的卡牌：${names}。`, none: '目标没有选择系列，也没有指定卡牌。', fix: '全部系列' },
+      cards: { reason: '符合其他条件的卡牌都被你排除了。', fix: '恢复排除的卡牌' },
       classes: { reason: (names) => `目标只包含这些职业的卡牌：${names}。`, none: '目标没有选择职业。', fix: '全部职业' },
       rarities: { reason: '所选稀有度里没有这样的卡牌。', none: '目标没有选择稀有度。', fix: '全部稀有度' },
       quality: {
@@ -273,6 +300,8 @@ export const zhCN: Messages = {
       title: '还缺多少张',
       text: (cards, copies) =>
         `目标里有${count(cards, '种')}卡牌。一副套牌里，同一张传说牌只能带一张，其他牌可以带两张，所以一共要${count(copies, '张')}。`,
+      textOfChosen: (cards, copies) =>
+        `目标里有${count(cards, '种')}卡牌。按你选择的张数，一共要${count(copies, '张')}。`,
       copies: '目标张数',
       owned: '已经拥有',
       fromSets: '整套购买获得',
@@ -406,6 +435,57 @@ export const zhCN: Messages = {
       engine: '计算部分的代码',
       checks: '与已知数据的对比',
     },
+  },
+
+  // Which pack to open next, and the window where the player records opened packs.
+  helper: {
+    title: '下一包开什么',
+    open: '记录开包结果',
+    explanation: '每记录一包，都会重新计算建议。',
+    nextPack: (chance, copies, dust) =>
+      `有${chance}的概率开出你需要的卡牌，平均能得到${copies}张目标卡牌和${dust}点奥术之尘。`,
+    own: (packs) => `这种卡牌包你已有${count(packs, '个')}。`,
+    equal: (kinds) => `另外${count(kinds, '种')}卡牌包也同样值得开。`,
+    legendary: (packs) => `最多再开${count(packs, '包')}，必出传说牌。`,
+    reached: '不用再开包了，你的卡牌和奥术之尘已经够完成目标。',
+    craft: '请制作这些卡牌：',
+    useless: '这些卡牌包对目标都没有帮助。',
+    notThere: '现在买不到这些卡牌包。',
+    failed: '无法算出建议。',
+
+    compare: '对比哪些卡牌包',
+    ofSettings: '设置中选的卡牌包',
+    ofShop: (inCurrency) => `商店全部卡牌包（按${inCurrency}价格）`,
+    comparison: '对比',
+    perPack: '开一包对目标的帮助有多大，最好的一种算作100%。',
+    perPrice: '花同样的钱对目标的帮助有多大，最好的一种算作100%。',
+    price: (price) => `每包${price}`,
+
+    record: '这包开出了什么',
+    card: '开出的卡牌',
+    cardHint: '输入名称的一部分，按 Enter 键添加第一张卡牌。',
+    notInPack: '这种包里没有这样的卡牌。',
+    adds: (card, kind) => `添加：${card}，${kind}`,
+    needed: '需要',
+    save: '添加到我的收藏',
+    saveEmpty: '不填卡牌，直接记录',
+    hint: '不需要的卡牌可以不填，但分解它们所得的奥术之尘就不会计入。',
+    recorded: (pack) => `已记录：${pack}。`,
+    copies: (copies) => `其中目标卡牌有${count(copies, '张')}。`,
+    sinceLegendary: '上次开出传说牌后又开了几包',
+    sinceLegendaryHint: '如果你知道这个数字，填上后建议会更准确。',
+
+    state: '离目标还差多少',
+    missing: '还缺张数',
+    dust: '已有的奥术之尘',
+    cost: '制作所有缺的卡牌需要的奥术之尘',
+    missingCards: (cards) => `还缺${count(cards, '种')}卡牌`,
+
+    how: '这个建议是怎么算的',
+    howText: '程序会根据你的目标、收藏和奥术之尘设置来计算。它对每种卡牌包都连续模拟开包，最多40包，重复几千次，再比较它们让你离目标近了多少。',
+    howTimers: '程序会统计已经有多少包没开出史诗或传说，也会算上每个系列前10包必出的传说牌。',
+    howSets: '你选择购买的迷你系列和冒险模式，都算作已经买了。',
+    howReload: '开了很多包之后，重新读取收藏比逐张记录更快。',
   },
 
   // The collection of the player.
