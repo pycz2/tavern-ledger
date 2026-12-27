@@ -1,6 +1,6 @@
 // The words of the gallery in `src/app/Gallery.tsx`. The finished site does not have them.
 
-import type { Locale } from '../app/state/preferences.ts';
+import type { LanguageCode } from './locales.ts';
 
 const en = {
   rarities: 'Rarities',
@@ -54,4 +54,5 @@ const ru: typeof en = {
   planText: 'Лист под книгой из той же бумаги. На нём стоят план и источники.',
 };
 
-export const GALLERY_TEXTS: Record<Locale, typeof en> = { en, ru };
+/** English stands for the other languages: only the authors of the site see the gallery. */
+export const GALLERY_TEXTS: Partial<Record<LanguageCode, typeof en>> & { en: typeof en } = { en, ru };

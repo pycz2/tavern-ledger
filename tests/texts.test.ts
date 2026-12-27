@@ -1,27 +1,27 @@
 // The names of the packs and the texts of the estimates, both in every language.
 
 import assert from 'node:assert/strict';
-import { beforeEach, test } from 'node:test';
+import { before, beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { estimateText, linkName } from '../src/app/estimateText.ts';
 import { packName } from '../src/app/packName.ts';
 import { defaultSettings } from '../src/app/state/link.ts';
-import { type Locale, locale } from '../src/app/state/preferences.ts';
-import { gameNames, setGameNames, t } from '../src/i18n/index.ts';
+import { locale } from '../src/app/state/preferences.ts';
+import { gameNames, t } from '../src/i18n/index.ts';
+import { LOCALE_CODES } from '../src/i18n/locales.ts';
 import { buildRequest } from '../src/model/buildRequest.ts';
 import { momentOf, packsAt } from '../src/model/data.ts';
 import { estimateKey } from '../src/model/estimates.ts';
 import type { RuleSet } from '../src/model/types.ts';
 import { loadData } from '../tools/data/load.ts';
-import enNames from '../data/names/en.json' with { type: 'json' };
-import ruNames from '../data/names/ru.json' with { type: 'json' };
+import { loadLanguages } from './languages.ts';
 
 const data = loadData(fileURLToPath(new URL('../data/', import.meta.url)));
-const LOCALES: Locale[] = ['en', 'ru'];
+
+before(loadLanguages);
 
 beforeEach(() => {
-  setGameNames({ en: enNames, ru: ruNames });
   locale.value = 'en';
 });
 
@@ -31,7 +31,7 @@ function assertReadable(text: string, about: string) {
 
 test('every_pack_has_a_name', () => {
   const dates = [...data.versions.map(({ date }) => date), momentOf(data, data.versions[0].id, 'now')!.date];
-  for (locale.value of LOCALES) {
+  for (locale.value of LOCALE_CODES) {
     const nameOf = (pack: (typeof data.packs)[number]) => packName(pack, gameNames.value, t.value);
     for (const pack of data.packs) assertReadable(nameOf(pack), pack.id);
     for (const date of dates) {
@@ -64,7 +64,7 @@ test('every_estimate_has_a_text', () => {
     }
   }
 
-  for (locale.value of LOCALES) {
+  for (locale.value of LOCALE_CODES) {
     for (const key of keys) {
       const text = estimateText(key, data, gameNames.value, t.value);
       assertReadable(text, key);

@@ -6,8 +6,10 @@ import { fileURLToPath } from 'node:url';
 
 import { timelineItems } from '../src/app/timelineItems.ts';
 import { en } from '../src/i18n/en.ts';
+import { LOCALE_CODES, LOCALES } from '../src/i18n/locales.ts';
 import { ru } from '../src/i18n/ru.ts';
 import { loadData } from '../tools/data/load.ts';
+import { namesOf } from './languages.ts';
 import enNames from '../data/names/en.json' with { type: 'json' };
 import ruNames from '../data/names/ru.json' with { type: 'json' };
 
@@ -17,11 +19,12 @@ const russian = timelineItems(data, ruNames, ru);
 
 const itemOf = (years: typeof english, id: string) => years.flatMap(({ items }) => items).find((item) => item.id === id)!;
 
-test('every_version_has_a_title', () => {
-  for (const years of [english, russian]) {
+test('every_version_has_a_title', async () => {
+  for (const code of LOCALE_CODES) {
+    const years = timelineItems(data, namesOf(code), await LOCALES[code].load());
     const items = years.flatMap(({ items }) => items);
     assert.deepEqual(items.map(({ id }) => id), data.versions.map(({ id }) => id));
-    for (const { id, title } of items) assert.match(title, /^\p{Lu}|^\d/u, id);
+    for (const { id, title } of items) assert.match(title, /^[\p{Lu}\p{Lo}\d]/u, `${code}, ${id}`);
     assert.deepEqual(years.map(({ year }) => year), Array.from({ length: years.length }, (_, i) => 2014 + i));
     for (const { year, items } of years) assert.ok(items.every(({ date }) => date.startsWith(`${year}-`)));
   }

@@ -18,6 +18,12 @@
   rotate: 5deg;
 }
 
+/* On the other corner of the page everything leans the other way, the cards too. */
+:root[dir='rtl'] .pack {
+  scale: -1 1;
+  rotate: -5deg;
+}
+
 .pack img {
   inline-size: 100%;
   block-size: auto;

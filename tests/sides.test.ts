@@ -1,7 +1,7 @@
 // The columns of the answer.
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import type { SideState } from '../src/app/calc/calculation.ts';
@@ -9,10 +9,13 @@ import { sidesOf } from '../src/app/sides.ts';
 import { defaultSettings } from '../src/app/state/link.ts';
 import { calculatedSettings, calculation } from '../src/app/state/settings.ts';
 import { loadData } from '../tools/data/load.ts';
+import { loadLanguages } from './languages.ts';
 
 const data = loadData(fileURLToPath(new URL('../data/', import.meta.url)));
 const then: SideState = { kind: 'missing-packs' };
 const now: SideState = { kind: 'missing-packs' };
+
+before(loadLanguages);
 
 function columns(version: string, same: boolean) {
   calculatedSettings.value = { ...defaultSettings(data), version };

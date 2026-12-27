@@ -42,6 +42,12 @@
         The page is still loading. If nothing else comes, open it in a newer browser with JavaScript turned on.<br />
         <span lang="ru">Страница ещё загружается. Если ничего не появится, откройте её в более новом браузере с включённым JavaScript.</span>
       </p>
+      <!-- `main.tsx` shows them if neither the texts of the player's language nor the English ones came. -->
+      <div id="no-texts" class="no-texts" hidden>
+        <p>The page did not load. Check your internet connection and try again.</p>
+        <p lang="ru">Страница не загрузилась. Проверьте интернет и попробуйте ещё раз.</p>
+        <button type="button" class="button button-solid">Try again / <span lang="ru">Повторить</span></button>
+      </div>
     </div>
     <script type="module" src="/src/app/main.tsx"></script>
   </body>

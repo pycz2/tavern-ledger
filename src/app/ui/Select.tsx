@@ -7,6 +7,8 @@ import { classes, type RootProps } from './root.ts';
 interface Option<Value> {
   value: Value;
   label: string;
+  /** The language of the label, if it is not that of the page. */
+  lang?: string;
   /** Options with the same group stand together under its name. */
   group?: string;
 }
@@ -20,7 +22,9 @@ export function Select<Value extends string>({ label, options, value, onChange, 
 }>) {
   const id = useId();
   const list = (options: Option<Value>[]) =>
-    options.map(({ value, label }) => <option key={value} value={value}>{label}</option>);
+    options.map(({ value, label, lang }) => (
+      <option key={value} value={value} lang={lang} dir={lang === undefined ? undefined : 'auto'}>{label}</option>
+    ));
   return (
     <div class={classes('field', name)} {...rest}>
       <label for={id} class="field-label">{label}</label>
