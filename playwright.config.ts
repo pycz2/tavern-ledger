@@ -2,9 +2,11 @@
 
 import { defineConfig, devices } from '@playwright/test';
 
-const address = 'http://localhost:4173/tavern-ledger/';
+/** Another number lets two checkouts run their checks at the same time. */
+const port = Number(process.env.E2E_PORT ?? 4173);
+const address = `http://localhost:${port}/tavern-ledger/`;
 /** The finished site has no gallery, so it comes from the development server. */
-const workshop = 'http://localhost:4174/tavern-ledger/';
+const workshop = `http://localhost:${port + 1}/tavern-ledger/`;
 export const GALLERY = `${workshop}#gallery`;
 
 export default defineConfig({
@@ -22,7 +24,7 @@ export default defineConfig({
     { name: 'webkit', use: devices['Desktop Safari'] },
   ],
   webServer: [
-    { command: 'npm run preview -- --port 4173 --strictPort', url: address },
-    { command: 'npm run dev -- --port 4174 --strictPort', url: workshop },
+    { command: `npm run preview -- --port ${port} --strictPort`, url: address },
+    { command: `npm run dev -- --port ${port + 1} --strictPort`, url: workshop },
   ],
 });
