@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { cardSpans, factsKey, readHistory } from './cards.ts';
 import { coreSpans } from './core.ts';
 import { EXTRA_BUILDS } from './corrections.ts';
-import { fetchBuilds, fetchGifts, fetchPatches, type Patch } from './fetch.ts';
+import { fetchBuilds, fetchGifts, fetchNoPack, fetchPatches, type Patch } from './fetch.ts';
 import { loadTimeline } from './load.ts';
 import { correctedChanges } from './timeline.ts';
 import { mismatchedVersions, unexplainedChanges, validate } from './validate.ts';
@@ -16,7 +16,7 @@ import { mismatchedVersions, unexplainedChanges, validate } from './validate.ts'
 const dir = fileURLToPath(new URL('../../data/', import.meta.url));
 const { versions, sets } = loadTimeline(dir);
 
-const extra = EXTRA_BUILDS.map(({ build, patch, date }): Patch => ({ build, patch, date }));
+const extra = EXTRA_BUILDS.map(({ reason, ...patch }): Patch => patch);
 const patches = [...await fetchPatches(), ...extra]
   .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.build - b.build));
 // The beta does not matter: the first version is the launch of the game.
@@ -25,7 +25,7 @@ const live = patches.slice(launch);
 
 const raw = await fetchBuilds(live.map(({ build }) => build));
 const { builds, facts } = readHistory(live, raw);
-const cards = cardSpans(correctedChanges(builds), facts, versions, sets, await fetchGifts());
+const cards = cardSpans(correctedChanges(builds), facts, versions, sets, await fetchGifts(), await fetchNoPack());
 const { spans: core, withoutOriginal } = coreSpans(live, raw, cards, versions);
 
 const data = { versions, sets, cards, core };

@@ -15,6 +15,7 @@ export const EXTRA_BUILDS: (Patch & Correction)[] = [
     patch: '35.0.0.238003',
     date: '2026-03-17',
     source: 'https://api.hearthstonejson.com/v1/238003/enUS/cards.collectible.json',
+    estimate: true,
     reason: 'The rotation of 17 March 2026 is in no listed build before 2 April. The server wrote this file on ' +
       '17 March at 17:34 UTC (header last-modified), between the listed builds 35.0.0.237510 and 35.0.3.239422.',
   },
@@ -137,6 +138,18 @@ export const MINI_SET_CORRECTIONS: ({ id: number; name: string; mini: boolean } 
     mini: true,
     source: 'https://hearthstone.wiki.gg/wiki/Azeroth%27s_Most_Wanted',
     reason: 'One of the 29 cards of the class set.',
+  },
+];
+
+/** Cards that never drop from packs and have no such mark on the wiki. */
+export const NO_PACK_CORRECTIONS: ({ id: number; name: string } & Correction)[] = [
+  {
+    id: 57427,
+    name: 'Galakrond, the Tempest',
+    source: 'https://hearthstone.wiki.gg/wiki/Galakrond,_the_Nightmare',
+    reason: 'Inferred. Players got the five Galakronds in the same way. The wiki says for the other four, as on ' +
+      'this page, that a golden copy can only be crafted. Its editors set that mark by hand and did not set it ' +
+      'for this card, so its own page still offers packs for the golden copy.',
   },
 ];
 

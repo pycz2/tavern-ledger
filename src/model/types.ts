@@ -14,7 +14,13 @@ export interface Sourced {
   estimate: boolean;
 }
 
-/** A date on which something changed that matters for opening packs. It lasts until the next version. */
+/**
+ * A date on which something changed that matters for opening packs. It lasts until the next version.
+ *
+ * The source states the date and the reasons. If a set came on the same day as a rotation or new
+ * rules, its page is the source in `SetInfo`. The builds have their own sources in `data/builds.json`,
+ * and `sets` comes from the card data of these builds.
+ */
 export interface Version extends Sourced {
   /** Equal to `date`: two changes of one day are one version. */
   id: string;
@@ -31,6 +37,11 @@ export interface Version extends Sourced {
   sets: string[];
 }
 
+/**
+ * The source states the day of the release. The other two dates are days of a version, and the
+ * source of that version states them. Only the sets of kind `reward` can leave Standard on another
+ * day, and then their own source states it.
+ */
 export interface SetInfo extends Sourced {
   id: string;
   /**
@@ -65,6 +76,11 @@ export interface CardSpan {
    * the first login (`both`) and common cards with a golden copy as a prize (`golden`).
    */
   gift?: Copies;
+  /**
+   * Present if no copy of the card drops from packs, neither normal nor golden, but some copy can
+   * be crafted: the cards of the adventures, the five Galakronds and a few others.
+   */
+  noPack?: true;
   /** First version with the card, a position in `Data.versions`. */
   from: number;
   /** Last version with the card, null if it is still there. */

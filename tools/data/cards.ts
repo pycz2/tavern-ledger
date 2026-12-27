@@ -1,7 +1,7 @@
 // Turns the card data of all builds into the history of each card.
 
 import type { CardSpan, Copies, Rarity, SetInfo, Version } from '../../src/model/types.ts';
-import { MINI_SET_CORRECTIONS, MISSING_IDS } from './corrections.ts';
+import { MINI_SET_CORRECTIONS, MISSING_IDS, NO_PACK_CORRECTIONS } from './corrections.ts';
 import type { Patch, RawCard } from './fetch.ts';
 import { type BuildChanges, type Change, versionOf, versionOn } from './timeline.ts';
 
@@ -86,8 +86,10 @@ function bySet(cards: [id: number, set: string][]): Record<string, number[]> {
  * the version in force, and `unexplainedChanges` reports it.
  */
 export function cardSpans(
-  changes: Change[], facts: History['facts'], versions: Version[], sets: SetInfo[], gifts: Map<number, Copies>,
+  changes: Change[], facts: History['facts'], versions: Version[], sets: SetInfo[],
+  gifts: Map<number, Copies>, noPack: Set<number>,
 ): CardSpan[] {
+  const unpacked = new Set([...noPack, ...NO_PACK_CORRECTIONS.map(({ id }) => id)]);
   const spans: CardSpan[] = [];
   const open = new Map<number, CardSpan>();
   for (const { build, card, from, to } of changes) {
@@ -104,6 +106,7 @@ export function cardSpans(
       const next: CardSpan = {
         id: card, set: to, rarity: rarityOf(rarity, name), classes, mini,
         ...(gift && { gift }),
+        ...(unpacked.has(card) && { noPack: true as const }),
         from: at(to, mini), to: null,
       };
       open.set(card, next);

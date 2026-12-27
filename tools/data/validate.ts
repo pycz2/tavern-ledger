@@ -52,7 +52,12 @@ function checkSets({ versions, sets, cards }: Data): string[] {
     if (set.miniSetReleased && !dates.has(set.miniSetReleased)) {
       report(`no version on the release day of the mini-set ${set.miniSetReleased}`);
     }
-    if (set.standardUntil !== null && set.standardUntil < set.released) report('left Standard before the release');
+    if (set.standardUntil !== null) {
+      if (set.standardUntil < set.released) report('left Standard before the release');
+      if (set.kind !== 'reward' && !dates.has(set.standardUntil)) {
+        report(`no version on ${set.standardUntil}, when it left Standard`);
+      }
+    }
   }
   return problems;
 }

@@ -5,12 +5,10 @@
 
 import type { SetInfo, Version } from '../../src/model/types.ts';
 import { LATE_ADDITIONS, SET_CORRECTIONS, type SetCorrection } from './corrections.ts';
+import type { Patch } from './fetch.ts';
 
 /** What one build changed in the sets, as the card data says it. The first build adds everything. */
-export interface BuildChanges {
-  build: number;
-  patch: string;
-  date: string;
+export interface BuildChanges extends Patch {
   /** Card numbers by set. A card that moved is in `removed` of one set and in `added` of another. */
   added: Record<string, number[]>;
   removed: Record<string, number[]>;

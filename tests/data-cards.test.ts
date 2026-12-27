@@ -119,9 +119,21 @@ test('rule_dates_are_versions', () => {
 });
 
 test('every_entry_has_source', () => {
-  for (const entry of [...data.versions, ...data.sets]) {
-    assert.ok(entry.source.startsWith('https://'), entry.id);
-    assert.equal(typeof entry.estimate, 'boolean', entry.id);
+  for (const entry of [...data.versions, ...data.sets, ...builds]) {
+    const name = 'build' in entry ? `build ${entry.build}` : entry.id;
+    assert.ok(entry.source?.startsWith('https://'), name);
+    assert.equal(typeof entry.estimate, 'boolean', name);
+  }
+  // No page lists this build, so its date is inferred.
+  assert.deepEqual(builds.filter((build) => build.estimate).map((build) => build.build), [238003]);
+});
+
+test('sources_state_the_reason_of_a_version', () => {
+  const pagesOfSets = new Set(data.sets.map((set) => set.source));
+  for (const { id, reasons, source } of data.versions) {
+    // The page of an expansion says when it came, but neither what left Standard nor how packs work.
+    if (reasons.includes('rotation')) assert.match(source, /\/wiki\/Year_of_the_/, id);
+    if (reasons.includes('rules')) assert.ok(!pagesOfSets.has(source), id);
   }
 });
 
@@ -161,6 +173,25 @@ test('gifts_are_marked', () => {
   const blackKnight = 1656;
   assert.deepEqual(gifts(blackKnight), [['EXPERT1', undefined]]);
   assert.deepEqual(data.cards.filter((card) => card.set === 'HOF' && card.gift && card.gift !== 'golden'), []);
+});
+
+test('cards_that_never_drop_from_packs_are_marked', () => {
+  const marks = (id: number) => data.cards.filter((card) => card.id === id).map(({ gift, noPack }) => [gift, noPack]);
+  // The normal copies are gifts, the golden ones can only be crafted.
+  const shieldOfGalakrond = 55166;
+  const galakronds = [57329, 57413, 57416, 57419, 57427];
+  for (const id of [shieldOfGalakrond, ...galakronds]) {
+    assert.deepEqual(marks(id), [['normal', true]], String(id));
+  }
+  // No pack has the cards of an adventure.
+  const adventures = new Set(data.sets.filter((set) => set.kind === 'adventure').map((set) => set.id));
+  assert.ok(data.cards.filter((card) => adventures.has(card.set)).every((card) => card.noPack));
+
+  const [snipSnap, zayle, cthun, blackKnight] = [56223, 56047, 38857, 1656];
+  assert.deepEqual(marks(snipSnap), [['golden', undefined]]);
+  assert.deepEqual(marks(zayle), [['golden', undefined]]);
+  assert.deepEqual(marks(cthun), [['normal', undefined]]);
+  assert.deepEqual(marks(blackKnight), [[undefined, undefined]]);
 });
 
 /** First and last version of each stay of a card in Core. */
@@ -230,7 +261,7 @@ const version = (date: string, build: number, sets: string[]): Version =>
 const card = (id: number, set: string, from: number, to: number | null = null): CardSpan =>
   ({ id, set, rarity: 'rare', classes: ['MAGE'], mini: false, from, to });
 const change = (build: number, date: string, added: BuildChanges['added'], removed: BuildChanges['removed'] = {}): BuildChanges =>
-  ({ build, patch: `1.0.0.${build}`, date, added, removed });
+  ({ build, patch: `1.0.0.${build}`, date, source, estimate: false, added, removed });
 
 function example(): { data: Data; builds: BuildChanges[] } {
   const set = { kind: 'pack', miniSetReleased: null, standardUntil: null, source, estimate: false } as const;
@@ -311,6 +342,7 @@ test('validate_finds_broken_data', () => {
   assert.match(broken((data) => { data.sets[1].released = '2020-03-11'; }), /B.*2020-03-11/);
   assert.match(broken((data) => { data.sets[1].miniSetReleased = '2020-06-11'; }), /B.*2020-06-11/);
   assert.match(broken((data) => { data.sets[0].standardUntil = '2020-06-10'; }), /rotation/);
+  assert.match(broken((data) => { data.sets[0].standardUntil = '2020-06-11'; }), /A.*2020-06-11/);
   assert.match(broken((data) => { data.cards.push(card(4, 'C', 0)); }), /C/);
   assert.match(broken((data) => { data.cards = data.cards.filter((card) => card.set !== 'B'); }), /B.*no card/);
   assert.match(broken((data) => { data.cards[1].to = 2; }), /2.*same version/);
@@ -339,7 +371,7 @@ test('core_copies_get_the_original_and_the_versions', () => {
     [100_002, '2020-03-08', [copy.two, three]],
     [100_003, '2020-06-10', [copy.one, copy.two]],
   ];
-  const patches = history.map(([build, date]) => ({ build, date, patch: `1.0.0.${build}` }));
+  const patches = history.map(([build, date]) => change(build, date, {}));
   const builds = history.map(([, , core]) => [...originals, ...core]);
   const read = (corrections: SetCorrection[]) => coreSpans(patches, builds, cards, versions, corrections);
 
