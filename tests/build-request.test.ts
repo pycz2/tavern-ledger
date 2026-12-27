@@ -577,15 +577,13 @@ test('pack_contents_come_from_the_drop_table', () => {
   const built = build({
     version,
     extraPacks: [
-      { id: 'golden-titans', count: 3 }, { id: 'golden-the-barrens', count: 1 }, { id: 'catch-up-wild-west', count: 0 },
+      { id: 'golden-titans', count: 3 }, { id: 'golden-the-barrens', count: 1 }, { id: 'catch-up-wild-west', count: 1 },
     ],
   });
   const normal = packOf(built, 'titans');
-  assert.equal(normal.gift, null);
   assert.deepEqual({ ...normal.content, cards: [] },
     { kind: 'fixed', cards: [], drops: drops.normal!.drops, filler: 'normal', rareShare: drops.normal!.rareShare });
   const golden = packOf(built, 'golden-titans');
-  assert.equal(golden.gift, 3);
   const table = drops['golden-expansion']!;
   assert.deepEqual({ ...golden.content, cards: [] },
     { kind: 'fixed', cards: [], drops: table.drops, filler: 'golden', rareShare: table.rareShare });
@@ -607,9 +605,37 @@ test('unknown_and_missing_extra_packs', () => {
   const extraPacks = [{ id: 'titans', count: 1 }];
   assert.equal(errorOf({ version: '2023-05-31', extraPacks }), 'pack-not-available');
   assert.equal(errorOf({ version: '2023-05-31', extraPacks }, 'now'), null);
+  // Even if there are none of them.
+  assert.equal(errorOf({ extraPacks: [{ id: 'abc', count: 0 }] }), 'pack-not-available');
   // A gift can be a pack that the shop never sold.
   const gift = build({ version: '2018-04-12', extraPacks: [{ id: 'golden-expert1', count: 2 }] });
   assert.equal(packOf(gift, 'golden-expert1').gift, 2);
+});
+
+test('free_and_bought_packs_are_one_kind', () => {
+  // Each pack with its number of gifts and its price, or null if it is not for sale.
+  const packs = (extraPacks: Settings['extraPacks'], changes: Changes = {}) => {
+    const { request, packIds } = build({
+      version: '2018-12-04', goal: { sets: ['TROLL', 'BOOMSDAY'] }, currencies: ['gold'], extraPacks, ...changes,
+    });
+    const [{ bundles }] = request.prices;
+    assert.equal(bundles.length, request.packs.length);
+    return request.packs.map(({ gift, forSale }, i) => [packIds[i], gift, forSale && bundles[i]![0].price]);
+  };
+  assert.deepEqual(packs([]), [['boomsday', 0, 100], ['troll', 0, 100]]);
+  assert.deepEqual(packs([{ id: 'troll', count: 10 }]), [['troll', 10, 100], ['boomsday', 0, 100]]);
+  // The same pack twice in the settings.
+  assert.deepEqual(packs([{ id: 'troll', count: 2 }, { id: 'boomsday', count: 1 }, { id: 'troll', count: 3 }]),
+    [['troll', 5, 100], ['boomsday', 1, 100]]);
+  // Another type, and a set without missing cards: the player does not buy these packs.
+  assert.deepEqual(packs([{ id: 'golden-expert1', count: 1 }, { id: 'gilneas', count: 4 }]),
+    [['golden-expert1', 1, false], ['gilneas', 4, false], ['boomsday', 0, 100], ['troll', 0, 100]]);
+  // No packs at all.
+  assert.deepEqual(packs([{ id: 'golden-expert1', count: 0 }, { id: 'troll', count: 0 }]),
+    [['boomsday', 0, 100], ['troll', 0, 100]]);
+  // The gifts do not use up the bonus before the first of them is open.
+  const { request } = build({ version: '2018-12-04', goal: { sets: ['TROLL'] }, extraPacks: [{ id: 'troll', count: 10 }] });
+  assert.deepEqual(request.packs.map(({ openedBefore }) => openedBefore), [0]);
 });
 
 test('estimates_name_the_records_in_use', () => {
@@ -681,6 +707,19 @@ test('the_engine_accepts_every_pack_type', async () => {
       }
     }
   }
+
+  // Free packs of a kind to buy save as many bought ones.
+  const troll = (count: number) => {
+    const { request, packIds } = build({
+      version: '2018-12-04', goal: { sets: ['TROLL'] }, currencies: ['gold'], extraPacks: [{ id: 'troll', count }],
+    });
+    assert.deepEqual(packIds, ['troll']);
+    return JSON.parse(engine.run(JSON.stringify(request), 50, 1n));
+  };
+  const [none, ten] = [troll(0), troll(10)];
+  assert.deepEqual(ten.packs, none.packs.map((packs: number) => packs - 10));
+  assert.deepEqual(ten.costs, [ten.packs.map((packs: number) => packs * 100)]);
+  assert.deepEqual(ten.byKind, none.byKind);
 
   const signatures = (percent: number, changes: Changes = {}) => {
     const { request } = build({ ...changes, goal: { quality: 'signature', percent, ...changes.goal } });

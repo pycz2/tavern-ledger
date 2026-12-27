@@ -493,7 +493,8 @@ mod tests {
                     slope: 32.0,
                     rare_share: 0.24,
                 }),
-                gift: None,
+                gift: 0,
+                for_sale: true,
                 opened_before: 0,
             };
             assert_value(&request(&cards, vec![kind], DustMode::Extras), 4_000, 0.06);
@@ -519,7 +520,10 @@ mod tests {
             let mut req = request(&cards, packs.clone(), dust);
             let c = start(&req);
             assert_eq!(choice(&req, &c).next(&c), Some(1), "{dust:?}");
-            req.packs[1].gift = Some(1);
+            // Free packs do not keep a kind from the shop.
+            req.packs[1].gift = 1;
+            assert_eq!(choice(&req, &c).next(&c), Some(1), "{dust:?}");
+            req.packs[1].for_sale = false;
             assert_eq!(choice(&req, &c).next(&c), Some(2), "{dust:?}");
         }
     }

@@ -37,7 +37,8 @@
         "filler": "normal",
         "rareShare": 0.0986
       },
-      "gift": null,
+      "gift": 0,
+      "forSale": true,
       "openedBefore": 0
     },
     {
@@ -56,7 +57,8 @@
         "filler": "normal",
         "rareShare": 0.0986
       },
-      "gift": null,
+      "gift": 0,
+      "forSale": true,
       "openedBefore": 3
     },
     {
@@ -72,6 +74,7 @@
         "rareShare": 0.0697
       },
       "gift": 2,
+      "forSale": false,
       "openedBefore": 0
     }
   ],

@@ -27,8 +27,8 @@ const MOST_TRIALS: u32 = 1_000_000;
 /// series can be split: 50 trials from `seed` and 50 from `seed + 50` are the
 /// same as 100 from `seed`.
 ///
-/// A trial opens all gifts, then buys packs one by one, each time the kind that
-/// brings the most, until the goal is met.
+/// A trial opens all gifts, kind by kind, then buys packs one by one, each time the
+/// kind for sale that brings the most, until the goal is met.
 pub fn run(req: &Request, trials: u32, seed: u64) -> Result<Batch, EngineError> {
     run_with_limit(req, trials, seed, MOST_CARDS)
 }
@@ -64,7 +64,7 @@ fn run_with_limit(
         bought_by_kind.fill(0);
 
         for (i, kind) in req.packs.iter().enumerate() {
-            for _ in 0..kind.gift.unwrap_or(0) {
+            for _ in 0..kind.gift {
                 openers[i].open(&mut c, &req.rules, &mut rng);
                 batch.by_kind[i] += 1;
             }
@@ -133,11 +133,14 @@ fn check(req: &Request) -> Result<(), EngineError> {
     if !req.cards.iter().any(|card| card.in_goal) {
         return invalid("the goal has no cards".to_string());
     }
-    if req.packs.iter().all(|kind| kind.gift.is_some()) {
+    if !req.packs.iter().any(|kind| kind.for_sale) {
         return invalid("there is no pack to buy".to_string());
     }
     for (i, kind) in req.packs.iter().enumerate() {
-        if kind.gift.is_some_and(|gifts| gifts > MOST_GIFTS) {
+        if kind.gift == 0 && !kind.for_sale {
+            return invalid(format!("pack kind {i}: neither free packs nor for sale"));
+        }
+        if kind.gift > MOST_GIFTS {
             return invalid(format!("pack kind {i}: more than {MOST_GIFTS} gift packs"));
         }
     }
@@ -189,6 +192,7 @@ impl PackOpener {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pity::PityCurve;
     use crate::test_utils::{
         PROTECTIONS, assert_close, buy, card, cards, drop, gift, normal_pack, pack_of, protected,
         random_request, request,
@@ -362,18 +366,31 @@ mod tests {
         let packs = vec![gift(MOST_GIFTS, pack.clone()), buy(pack)];
         let mut req = request(&cards, packs, DustMode::Off);
         assert!(run(&req, 1, 1).is_ok());
-        req.packs[0].gift = Some(MOST_GIFTS + 1);
-        assert_rejected(&req, "gift");
+        for for_sale in [false, true] {
+            req.packs[0].for_sale = for_sale;
+            req.packs[0].gift = MOST_GIFTS + 1;
+            assert_rejected(&req, "more than 100000 gift packs");
+        }
+    }
+
+    #[test]
+    fn rejects_packs_that_nobody_can_open() {
+        let cards = cards([5, 0, 0, 0]);
+        let pack = commons_only(&cards, Normal);
+        let mut req = request(&cards, vec![buy(pack.clone()), buy(pack)], DustMode::Off);
+        req.packs[1].for_sale = false;
+        assert_rejected(&req, "pack kind 1: neither free packs nor for sale");
+        req.packs[1].gift = 1;
+        assert!(run(&req, 1, 1).is_ok());
+        req.packs[0] = req.packs[1].clone();
+        assert_rejected(&req, "no pack to buy");
     }
 
     #[test]
     fn a_series_can_be_split() {
         let (cards, mut packs) = sets(&[[9, 7, 5, 4], [6, 5, 4, 3]]);
-        packs[0].gift = Some(5);
-        packs.push(PackKind {
-            gift: None,
-            ..packs[0].clone()
-        });
+        packs[0].gift = 5;
+        packs.push(gift(2, normal_pack(&cards)));
         let mut with_dust = request(&cards, packs, DustMode::ExtrasAndPremium);
         with_dust.rules.reroll = true;
         // Here the packs only give normal copies for upgrades.
@@ -498,7 +515,7 @@ mod tests {
         let cards = cards([49, 0, 0, 0]);
         let pack = commons_only(&cards, Normal);
         // 20 packs are enough. All gifts are opened, needed or not.
-        for (gifts, bought) in [([4, 6], 10), ([0, 19], 1), ([20, 0], 0), ([25, 5], 0)] {
+        for (gifts, bought) in [([4, 6], 10), ([1, 18], 1), ([19, 1], 0), ([25, 5], 0)] {
             let packs = vec![
                 gift(gifts[0], pack.clone()),
                 buy(pack.clone()),
@@ -509,6 +526,64 @@ mod tests {
             let opened = [gifts[0], bought, gifts[1]].map(|n| u64::from(n) * 7);
             assert_eq!(batch.by_kind, opened);
         }
+    }
+
+    #[test]
+    fn free_and_bought_packs_of_one_kind() {
+        // 20 packs are enough, and only the bought ones cost something.
+        let cards = cards([49, 0, 0, 0]);
+        for (free, bought) in [(0, 20), (1, 19), (19, 1), (20, 0), (25, 0)] {
+            let mut kind = buy(commons_only(&cards, Normal));
+            kind.gift = free;
+            let mut req = request(&cards, vec![kind], DustMode::Off);
+            req.prices = vec![price_list(&[(1, 100)])];
+            let batch = run(&req, 7, 1).unwrap();
+            assert_eq!(batch.packs, [bought; 7]);
+            assert_eq!(batch.by_kind, [u64::from(free + bought) * 7]);
+            assert_eq!(batch.costs, [[Some(u64::from(bought) * 100); 7]]);
+        }
+    }
+
+    #[test]
+    fn bought_packs_go_on_where_the_free_ones_stopped() {
+        // The goal is ten new legendary cards. The first one comes within ten packs,
+        // once, and each next one within 40.
+        let cards = {
+            let mut cards = cards([5, 0, 0, 10]);
+            cards[..5].iter_mut().for_each(|card| card.in_goal = false);
+            cards
+        };
+        let row = Drop {
+            first_within: Some(10),
+            ..drop(Legendary, Normal, 0.05, 40)
+        };
+        let pack = pack_of(&cards, vec![row], Normal, 0.0);
+        let bought = |packs: Vec<PackKind>| {
+            let batch = run(&request(&cards, packs, DustMode::Off), 20_000, 1).unwrap();
+            batch.packs
+        };
+
+        // With the same random numbers ten free packs save ten packs in each trial,
+        // so there are as many legendary cards as in one series of packs.
+        let series = bought(vec![buy(pack.clone())]);
+        let mut both = buy(pack.clone());
+        both.gift = 10;
+        assert!(series.iter().all(|&n| n > 10));
+        let after_gifts: Vec<u32> = series.iter().map(|&n| n - 10).collect();
+        assert_eq!(bought(vec![both]), after_gifts);
+
+        // That is the mean of one pity timer: the first card and nine times 20 packs.
+        let curve = PityCurve::fit(0.05, 40).unwrap();
+        let (mut first, mut still_waits) = (0.0, 1.0);
+        for n in 1..=10 {
+            first += still_waits;
+            still_waits *= 1.0 - curve.chance(n);
+        }
+        assert_close(mean(&series), first + 9.0 * 20.0, 0.5);
+
+        // Two kinds of their own count the first limit twice.
+        let apart = bought(vec![gift(10, pack.clone()), buy(pack)]);
+        assert!(mean(&apart) < mean(&after_gifts) - 5.0, "{}", mean(&apart));
     }
 
     #[test]
@@ -544,7 +619,10 @@ mod tests {
         });
         let mut req = request(&cards, vec![buy(first), gift(9, second)], DustMode::Off);
         assert_unreachable(&req, 10);
-        req.packs[1].gift = None;
+        // On sale it gives the missing copies, and the free packs of it open first.
+        req.packs[1].for_sale = true;
+        assert_eq!(run(&req, 3, 1).unwrap().packs, [2; 3]);
+        req.packs[1].gift = 0;
         assert_eq!(run(&req, 3, 1).unwrap().packs, [4; 3]);
     }
 
@@ -684,7 +762,8 @@ mod tests {
                 slope: 32.0,
                 rare_share: 0.24,
             }),
-            gift: None,
+            gift: 0,
+            for_sale: true,
             opened_before: 0,
         }
     }
@@ -1573,7 +1652,7 @@ mod tests {
         }
         // `missing_copies` does not count how many copies there are for rerolls.
         let is_exact = req.dust == DustMode::Off && !req.rules.reroll;
-        let bought = req.packs.iter().filter(|kind| kind.gift.is_none());
+        let bought = req.packs.iter().filter(|kind| kind.for_sale);
         let new_opener = |kind| PackOpener::new(kind, &req.cards).unwrap();
         let mut openers: Vec<PackOpener> = bought.map(new_opener).collect();
         let Request {

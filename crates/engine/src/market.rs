@@ -46,7 +46,7 @@ impl<'a> Market<'a> {
         let mut kinds = Vec::new();
         let mut slots = Vec::new();
         for (position, (kind, &averages)) in req.packs.iter().zip(averages).enumerate() {
-            if kind.gift.is_some() {
+            if !kind.for_sale {
                 continue;
             }
             let (lists, catch_up) = match &kind.content {

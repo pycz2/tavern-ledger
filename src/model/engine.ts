@@ -27,8 +27,10 @@ export type PackContent =
 
 export interface EnginePack {
   content: PackContent;
-  /** Number of packs that the player already has. Null for packs that the player buys. */
-  gift: number | null;
+  /** Number of packs that the player already has. They are opened first. */
+  gift: number;
+  /** Whether the player can buy more of them. */
+  forSale: boolean;
   openedBefore: number;
 }
 
@@ -45,7 +47,7 @@ export interface EngineRequest {
   goal: { quality: Quality; percent: number };
   dust: DustMode;
   startingDust: number;
-  /** For each currency the bundles of each pack, null if there is no price. */
+  /** For each currency the bundles of each pack, null if there is no price or the pack is not for sale. */
   prices: { bundles: (Bundle[] | null)[] }[];
 }
 

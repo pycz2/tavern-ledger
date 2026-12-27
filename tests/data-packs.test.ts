@@ -166,7 +166,7 @@ test('drop_tables_are_valid', () => {
         : { kind: 'catch-up', slots, drops, cap: size.cap, base: size.base, slope: size.slope, rareShare };
       const answer = JSON.parse(run(JSON.stringify({
         cards,
-        packs: [{ content, gift: null, openedBefore: 0 }],
+        packs: [{ content, gift: 0, forSale: true, openedBefore: 0 }],
         rules: rulesAt(data, OFFICIAL).rules,
         goal: { quality: 'normal', percent: 100 },
         dust: 'extras',

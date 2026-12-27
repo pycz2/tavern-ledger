@@ -95,15 +95,17 @@ pub fn normal_pack(cards: &[Card]) -> FixedPack {
 pub fn buy(pack: FixedPack) -> PackKind {
     PackKind {
         content: PackContent::Fixed(pack),
-        gift: None,
+        gift: 0,
+        for_sale: true,
         opened_before: 0,
     }
 }
 
-/// Packs that the player already has.
+/// Packs that the player already has and cannot buy.
 pub fn gift(count: u32, pack: FixedPack) -> PackKind {
     PackKind {
-        gift: Some(count),
+        gift: count,
+        for_sale: false,
         ..buy(pack)
     }
 }
@@ -154,12 +156,18 @@ pub fn random_request(rng: &mut Rng) -> Request {
     if packs.is_empty() || rng.below(3) == 0 {
         packs.push(PackKind {
             content: PackContent::CatchUp(random_catch_up_pack(&by_rarity, rng)),
-            gift: None,
+            gift: 0,
+            for_sale: true,
             opened_before: 0,
         });
     }
+    // Free packs of a kind that the player buys too.
+    for kind in &mut packs {
+        kind.gift = rng.below(8).saturating_sub(4);
+    }
     if rng.below(2) == 0 {
-        packs.push(gift(rng.below(4), random_pack(&cards, &by_rarity, rng)));
+        let count = 1 + rng.below(3);
+        packs.push(gift(count, random_pack(&cards, &by_rarity, rng)));
     }
     for kind in &mut packs {
         kind.opened_before = rng.below(2);

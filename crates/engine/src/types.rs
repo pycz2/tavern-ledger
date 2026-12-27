@@ -179,9 +179,12 @@ pub enum PackContent {
 #[serde(rename_all = "camelCase")]
 pub struct PackKind {
     pub content: PackContent,
-    /// How many of these packs the player already has. They are opened before
-    /// any other pack. `None` for packs that the player buys.
-    pub gift: Option<u32>,
+    /// How many of these packs the player already has. The gifts of all kinds are
+    /// opened before the first bought pack. The pity timers go on from the gifts
+    /// to the bought packs of the same kind.
+    pub gift: u32,
+    /// Whether the player can buy more of these packs.
+    pub for_sale: bool,
     /// Packs of this kind that the player opened before the trial.
     pub opened_before: u32,
 }
@@ -201,7 +204,8 @@ pub struct Bundle {
 #[serde(rename_all = "camelCase")]
 pub struct PriceList {
     /// For each `PackKind`, the bundles that sell it. A bundle can be bought any
-    /// number of times. `None` if the price is not known.
+    /// number of times. `None` if the price is not known or the kind is not for
+    /// sale.
     pub bundles: Vec<Option<Vec<Bundle>>>,
 }
 
@@ -337,8 +341,8 @@ mod tests {
     fn request_and_batch_json_is_stable() {
         let json = concat!(
             r#"{"cards":[],"packs":["#,
-            r#"{"content":{"kind":"fixed","cards":[4],"drops":[],"filler":"golden","rareShare":0.5},"gift":null,"openedBefore":10},"#,
-            r#"{"content":{"kind":"catch-up","slots":[[4]],"drops":[],"cap":1.5,"base":1.5,"slope":0.5,"rareShare":0.5},"gift":3,"openedBefore":0}"#,
+            r#"{"content":{"kind":"fixed","cards":[4],"drops":[],"filler":"golden","rareShare":0.5},"gift":0,"forSale":true,"openedBefore":10},"#,
+            r#"{"content":{"kind":"catch-up","slots":[[4]],"drops":[],"cap":1.5,"base":1.5,"slope":0.5,"rareShare":0.5},"gift":3,"forSale":false,"openedBefore":0}"#,
             r#"],"rules":{"protection":"none","playsetCapInPack":false,"reroll":false,"goldenUpgrade":false,"signatureDust":false},"#,
             r#""goal":{"quality":"golden","percent":1},"dust":"extras-and-premium","startingDust":7,"prices":[{"bundles":[[{"packs":2,"price":299}],null]}]}"#
         );
@@ -361,12 +365,14 @@ mod tests {
             packs: vec![
                 PackKind {
                     content: PackContent::Fixed(fixed),
-                    gift: None,
+                    gift: 0,
+                    for_sale: true,
                     opened_before: 10,
                 },
                 PackKind {
                     content: PackContent::CatchUp(catch_up),
-                    gift: Some(3),
+                    gift: 3,
+                    for_sale: false,
                     opened_before: 0,
                 },
             ],

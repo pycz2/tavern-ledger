@@ -46,7 +46,10 @@ export interface Built {
   request: EngineRequest;
   /** Number of each card in `request.cards`. */
   cardIds: number[];
-  /** `Pack.id` of each pack in `request.packs`: first the extra packs, then the ones to buy. */
+  /**
+   * `Pack.id` of each pack in `request.packs`, each one once: first the extra packs, then the packs that the
+   * player only buys.
+   */
   packIds: string[];
   /**
    * What the player buys whole, apart from the packs. `prices` are by currency, as in `Bundle.price`, and
@@ -92,7 +95,8 @@ interface WholeSet {
 /** A pack of the request. `slots` has one list for each set of a Catch-Up pack, and one for any other pack. */
 interface Offer {
   pack: Pack;
-  gift: number | null;
+  gift: number;
+  forSale: boolean;
   slots: Entry[][];
   /** Whether the player has a card that shows that such packs were opened before. */
   isOpened: boolean;
@@ -160,20 +164,19 @@ export function buildRequest(data: Data, s: Settings, when: 'then' | 'now'): Bui
   const positions = new Map(listed.map((entry, position) => [entry, position]));
 
   const packs: EngineRequest['packs'] = [];
-  for (const { pack, gift, slots, isOpened } of offers) {
+  for (const { pack, gift, forSale, slots, isOpened } of offers) {
     const table = rules.drops[pack.drops];
     if (!table) return { kind: 'pack-not-available' };
     use(estimateKey.pack(pack), pack);
     use(estimateKey.drops(pack.drops, rules), table);
     const content = contentOf(pack, table, slots, positions);
     if (content.drops.some((drop) => drop.quality === 'signature')) slots.flat().forEach(useSignature);
-    packs.push({ content, gift, openedBefore: isOpened ? BONUS_IS_USED_UP : 0 });
+    packs.push({ content, gift, forSale, openedBefore: isOpened ? BONUS_IS_USED_UP : 0 });
   }
 
   const prices = s.currencies.map((currency) => ({
-    // Nobody pays for the packs that the player already has.
-    bundles: offers.map(({ pack, gift }) =>
-      (gift === null && isSold(pack, date, currency) ? bundlesOf({ packType: pack.type }, currency) : null)),
+    bundles: offers.map(({ pack, forSale }) =>
+      (forSale && isSold(pack, date, currency) ? bundlesOf({ packType: pack.type }, currency) : null)),
   }));
   if (quality === 'signature') entries.filter(({ inGoal }) => inGoal).forEach(useSignature);
 
@@ -283,7 +286,9 @@ function wholeSets(data: Data, withMiniSets: boolean, entries: Entry[]): WholeSe
 
 /**
  * The extra packs and the packs to buy. Of these only the ones where `helps` is true for a card, or all if
- * there are none: they still give dust. Null if a pack is not available.
+ * there are none: they still give dust. A pack that is both comes once, because its bought packs go on where
+ * the free ones stopped: the first ten packs guarantee a legendary card only once. Null if a pack is not
+ * available.
  */
 function offeredPacks(
   data: Data, s: Settings, date: string, entries: Entry[], helps: (entry: Entry) => boolean,
@@ -291,7 +296,7 @@ function offeredPacks(
   const inPacks = entries.filter(({ packQualities }) => packQualities.includes(true));
   const ofSet = Map.groupBy(inPacks.filter(({ span }) => !span.noPack), ({ span }) => span.set);
   const guestsOf = Map.groupBy(inPacks, ({ guestOf }) => guestOf);
-  const offer = (pack: Pack, gift: number | null): Offer => {
+  const contents = (pack: Pack): Pick<Offer, 'slots' | 'isOpened'> => {
     const fits = ({ span, packQualities }: Entry) =>
       (pack.class === null || span.classes.includes(pack.class))
       // The engine counts every card of a slot when it looks how much of the set is collected.
@@ -301,8 +306,6 @@ function offeredPacks(
     // Wild packs hold Caverns of Time too, but not its guests.
     const guests = Array.isArray(pack.sets) ? sets.flatMap((set) => guestsOf.get(set) ?? []).filter(fits) : [];
     return {
-      pack,
-      gift,
       slots: pack.type === 'catch-up' ? own : [[...own.flat(), ...guests]],
       // A guest shows nothing: the player got it from another pack or from an adventure.
       isOpened: own.flat().some(({ isCollected }) => isCollected),
@@ -310,23 +313,26 @@ function offeredPacks(
   };
 
   const available = packsAt(data, date);
-  const extra: Offer[] = [];
+  // The settings can name a pack twice.
+  const gifts = new Map<Pack, number>();
   for (const { id, count } of s.extraPacks) {
     const pack = available.find((pack) => pack.id === id);
     if (!pack) return null;
-    extra.push(offer(pack, count));
+    gifts.set(pack, (gifts.get(pack) ?? 0) + count);
   }
 
   // The shop never sold some types on their own, but the player can choose them.
   const isSoldType = data.packs.some(({ type, sold }) => type === s.mainPack && sold.length > 0);
-  const main = available
-    .filter((pack) => pack.type === s.mainPack
-      && (!isSoldType || isSold(pack, date))
-      && (pack.type !== 'class' || s.packClass === null || pack.class === s.packClass))
-    .map((pack) => offer(pack, null));
+  const main = available.filter((pack) => pack.type === s.mainPack
+    && (!isSoldType || isSold(pack, date))
+    && (pack.type !== 'class' || s.packClass === null || pack.class === s.packClass));
   if (main.length === 0) return null;
-  const helpful = main.filter(({ slots }) => slots.flat().some(helps));
-  return [...extra, ...(helpful.length > 0 ? helpful : main)];
+  const helpful = main.filter((pack) => contents(pack).slots.flat().some(helps));
+
+  const toBuy = new Set(helpful.length > 0 ? helpful : main);
+  const extra = [...gifts.keys()].filter((pack) => gifts.get(pack) !== 0);
+  return [...new Set([...extra, ...toBuy])].map((pack) =>
+    ({ pack, gift: gifts.get(pack) ?? 0, forSale: toBuy.has(pack), ...contents(pack) }));
 }
 
 /** The sets that a pack holds on a day. */
