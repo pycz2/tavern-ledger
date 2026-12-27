@@ -1,6 +1,6 @@
 // Takes the names of sets, classes and cards from the files of the game, for `data/names/`.
 
-import type { CardNames, GameNames } from '../../src/model/names.ts';
+import type { CardCodes, CardNames, GameNames } from '../../src/model/names.ts';
 import { fetchCardNames, type RawCard } from './fetch.ts';
 
 /**
@@ -75,6 +75,12 @@ export function cardCodes(cards: RawCard[]): Record<string, string> {
     codes[set] = byCode.reduce((most, next) => (next[1].length > most[1].length ? next : most))[0];
   }
   return codes;
+}
+
+/** The text id of each card of `ids`, for its picture. `history` is as in `cardNames`, and the newest build is right. */
+export function textIds(ids: number[], history: RawCard[][]): CardCodes {
+  const found = new Map(history.flat().map(({ id, code }) => [id, code]));
+  return Object.fromEntries(ids.flatMap((id) => (found.has(id) ? [[id, found.get(id)!]] : [])));
 }
 
 /**

@@ -5,10 +5,10 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import type { CardNames, GameNames } from '../src/model/names.ts';
+import type { CardCodes, CardNames, GameNames } from '../src/model/names.ts';
 import type { RawCard } from '../tools/data/fetch.ts';
 import { loadData } from '../tools/data/load.ts';
-import { cardCodes, cardNames, cleanName, gameNames } from '../tools/data/names.ts';
+import { cardCodes, cardNames, cleanName, gameNames, textIds } from '../tools/data/names.ts';
 
 const dir = fileURLToPath(new URL('../data/', import.meta.url));
 const data = loadData(dir);
@@ -54,6 +54,17 @@ test('every_card_has_a_name', () => {
     assert.deepEqual(missing, [], language);
     assert.equal(Object.keys(names).length, new Set(data.cards.map((card) => card.id)).size, language);
   }
+});
+
+test('every_card_has_a_code', () => {
+  const codes = read<CardCodes>('codes');
+  assert.deepEqual(data.cards.filter(({ id }) => !/^\w+$/.test(codes[id] ?? '')).map(({ id }) => id), []);
+  assert.equal(codes[1656], 'EX1_002');
+});
+
+test('the_newest_code_of_a_card_is_right', () => {
+  const card = (id: number | null, code: string): RawCard => ({ id, code, name: '', classes: ['MAGE'], mini: false });
+  assert.deepEqual(textIds([1, 2, 3], [[card(1, 'A_1'), card(2, 'A_2'), card(null, 'A_3')], [card(1, 'B_1')]]), { 1: 'B_1', 2: 'A_2' });
 });
 
 test('names_have_no_markup', () => {
