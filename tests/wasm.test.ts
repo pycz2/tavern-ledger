@@ -49,6 +49,13 @@ test('rejects a request that the engine cannot accept', () => {
   assert.match(rejection(JSON.stringify(request)), /percent/);
 });
 
+test('rejects a negative number of trials', () => {
+  // WebAssembly reads -1 as 4294967295.
+  const { error } = JSON.parse(run(fixture('request-small.json'), -1, 1n));
+  assert.equal(error.kind, 'invalid-request');
+  assert.match(error.details, /trials/);
+});
+
 test('says how many copies are out of reach', () => {
   const request = JSON.parse(fixture('request-small.json'));
   // No pack holds this card, and it cannot be crafted.

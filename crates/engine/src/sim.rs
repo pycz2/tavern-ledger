@@ -20,6 +20,9 @@ const MOST_CARDS: usize = 20_000_000;
 /// More gift packs of one kind than this are a mistake in the request.
 const MOST_GIFTS: u32 = 100_000;
 
+/// A longer series is a mistake in the request. It would also run out of memory.
+const MOST_TRIALS: u32 = 1_000_000;
+
 /// Runs `trials` independent trials. Trial `i` depends only on `seed + i`, so one
 /// series can be split: 50 trials from `seed` and 50 from `seed + 50` are the
 /// same as 100 from `seed`.
@@ -39,6 +42,9 @@ fn run_with_limit(
 ) -> Result<Batch, EngineError> {
     if trials == 0 {
         return invalid("there must be at least one trial".to_string());
+    }
+    if trials > MOST_TRIALS {
+        return invalid(format!("more than {MOST_TRIALS} trials"));
     }
     let (mut openers, start, mut choice) = prepare(req)?;
 
@@ -645,6 +651,9 @@ mod tests {
             check(&req, 1, reason);
         }
         check(&good, 0, "trial");
+        check(&good, MOST_TRIALS + 1, "trials");
+        // What -1 from JavaScript turns into.
+        check(&good, u32::MAX, "trials");
     }
 
     #[test]
