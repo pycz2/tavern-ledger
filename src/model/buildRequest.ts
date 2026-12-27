@@ -74,12 +74,8 @@ interface Entry {
   span: CardSpan;
   inGoal: boolean;
   packQualities: EngineCard['packQualities'];
-  /**
-   * The set whose packs hold the card, null if no pack does. For a guest it is not the set of the card:
-   * these packs give nothing but its signature copy.
-   */
-  packSet: string | null;
-  isGuest: boolean;
+  /** Another set whose own packs hold the card too, see `SignatureCard.packSet`. */
+  guestOf: string | null;
   /** Whether the player has a copy before all purchases. */
   isCollected: boolean;
   owned: EngineCard['owned'];
@@ -98,6 +94,8 @@ interface Offer {
   pack: Pack;
   gift: number | null;
   slots: Entry[][];
+  /** Whether the player has a card that shows that such packs were opened before. */
+  isOpened: boolean;
 }
 
 /**
@@ -162,15 +160,13 @@ export function buildRequest(data: Data, s: Settings, when: 'then' | 'now'): Bui
   const positions = new Map(listed.map((entry, position) => [entry, position]));
 
   const packs: EngineRequest['packs'] = [];
-  for (const { pack, gift, slots } of offers) {
+  for (const { pack, gift, slots, isOpened } of offers) {
     const table = rules.drops[pack.drops];
     if (!table) return { kind: 'pack-not-available' };
     use(estimateKey.pack(pack), pack);
     use(estimateKey.drops(pack.drops, rules), table);
     const content = contentOf(pack, table, slots, positions);
     if (content.drops.some((drop) => drop.quality === 'signature')) slots.flat().forEach(useSignature);
-    // A guest says nothing: the player got it from another pack or from an adventure.
-    const isOpened = slots.flat().some((entry) => entry.isCollected && !entry.isGuest);
     packs.push({ content, gift, openedBefore: isOpened ? BONUS_IS_USED_UP : 0 });
   }
 
@@ -234,16 +230,16 @@ function cardEntries(data: Data, s: Settings, { version, date }: Moment, goal: S
   const core = s.countCore ? coreCopiesAt(data, version) : new Set<number>();
   return cardsAt(data, version).map((span) => {
     const signature = signatures.get(span.id);
-    // The engine cannot give all copies of a card in one pack and only the signature copy in another. So the
-    // old cards that Caverns of Time gives are guests there if no other pack has them, or if the goal wants
-    // nothing but signature copies. Otherwise they stay in their own packs without a signature copy.
-    const guestOf = span.noPack || s.goal.quality === 'signature' ? signature?.packSet : undefined;
-    const isUsual = !span.noPack && guestOf === undefined;
     const packQualities: Entry['packQualities'] = [
-      isUsual && !isGift(span, 'normal'),
-      isUsual && !isGift(span, 'golden'),
-      guestOf !== undefined || (isUsual && signature !== undefined && signature.packSet === undefined),
+      !span.noPack && !isGift(span, 'normal'),
+      !span.noPack && !isGift(span, 'golden'),
+      signature !== undefined && (!span.noPack || signature.packSet !== undefined),
     ];
+    // Caverns of Time packs give only the signature copy of a guest, but for the engine a card has the same
+    // copies in all packs. That is right for the cards of adventures, which no other pack has. It does no harm
+    // in a signature goal, where the other copies do not count. In all other goals these packs go without the
+    // guests that have packs of their own.
+    const isGuest = span.noPack || s.goal.quality === 'signature';
 
     const [normal, golden, diamond, signed] = s.collection?.cards[span.id] ?? [0, 0, 0, 0];
     // Diamond copies and gifts give no dust.
@@ -254,8 +250,7 @@ function cardEntries(data: Data, s: Settings, { version, date }: Moment, goal: S
       span,
       inGoal: goal.has(span.id),
       packQualities,
-      packSet: packQualities.includes(true) ? guestOf ?? span.set : null,
-      isGuest: guestOf !== undefined,
+      guestOf: (isGuest && signature?.packSet) || null,
       isCollected: normal + golden + diamond + signed > 0,
       owned: [limited(normal - giftNormal), limited(golden - giftGolden), limited(signed)],
       locked: limited(diamond + giftNormal + giftGolden + free),
@@ -293,15 +288,25 @@ function wholeSets(data: Data, withMiniSets: boolean, entries: Entry[]): WholeSe
 function offeredPacks(
   data: Data, s: Settings, date: string, entries: Entry[], helps: (entry: Entry) => boolean,
 ): Offer[] | null {
-  const byPackSet = Map.groupBy(entries, ({ packSet }) => packSet);
+  const inPacks = entries.filter(({ packQualities }) => packQualities.includes(true));
+  const ofSet = Map.groupBy(inPacks.filter(({ span }) => !span.noPack), ({ span }) => span.set);
+  const guestsOf = Map.groupBy(inPacks, ({ guestOf }) => guestOf);
   const offer = (pack: Pack, gift: number | null): Offer => {
-    const lists = setsOf(data, pack, date).map((set) => (byPackSet.get(set) ?? []).filter((entry) =>
-      (pack.class === null || entry.span.classes.includes(pack.class))
-      // Guests come only from the packs of the set, and not from Wild packs that hold the set too.
-      && (Array.isArray(pack.sets) || !entry.isGuest)
+    const fits = ({ span, packQualities }: Entry) =>
+      (pack.class === null || span.classes.includes(pack.class))
       // The engine counts every card of a slot when it looks how much of the set is collected.
-      && (pack.type !== 'catch-up' || entry.packQualities[0])));
-    return { pack, gift, slots: pack.type === 'catch-up' ? lists : [lists.flat()] };
+      && (pack.type !== 'catch-up' || packQualities[0]);
+    const sets = setsOf(data, pack, date);
+    const own = sets.map((set) => (ofSet.get(set) ?? []).filter(fits));
+    // Wild packs hold Caverns of Time too, but not its guests.
+    const guests = Array.isArray(pack.sets) ? sets.flatMap((set) => guestsOf.get(set) ?? []).filter(fits) : [];
+    return {
+      pack,
+      gift,
+      slots: pack.type === 'catch-up' ? own : [[...own.flat(), ...guests]],
+      // A guest shows nothing: the player got it from another pack or from an adventure.
+      isOpened: own.flat().some(({ isCollected }) => isCollected),
+    };
   };
 
   const available = packsAt(data, date);
@@ -343,7 +348,7 @@ function contentOf(
     const { cap, base, slope } = size;
     return { kind: 'catch-up', slots: numbers, drops: table.drops, cap, base, slope, rareShare };
   }
-  // The odds of golden packs have a row for signature cards, but old sets have no such cards.
+  // The odds have a row for signature cards, but not every set has such cards.
   const hasSignatures = slots.flat().some(({ packQualities }) => packQualities[2]);
   const drops = hasSignatures ? table.drops : table.drops.filter((drop) => drop.quality !== 'signature');
   return { kind: 'fixed', cards: numbers.flat(), drops, filler: pack.drops === 'normal' ? 'normal' : 'golden', rareShare };

@@ -360,22 +360,28 @@ test('signature_goal', () => {
 
 test('old_signature_cards_come_from_caverns_of_time', () => {
   const packsWith = (built: Built, id: number) => built.packIds.filter((pack) => poolOf(built, pack).includes(id));
+  // Loatheb is a card of an adventure. Cenarius has a pack of his own, and it gives his signature copy too.
   const signature = build({ goal: { quality: 'signature' } });
-  for (const id of [CENARIUS, LOATHEB]) {
-    assert.deepEqual(packsWith(signature, id), ['wonders'], `card ${id}`);
-    assert.deepEqual(cardOf(signature, id).packQualities, [false, false, true], `card ${id}`);
-  }
+  assert.deepEqual(packsWith(signature, LOATHEB), ['wonders']);
+  assert.deepEqual(cardOf(signature, LOATHEB).packQualities, [false, false, true]);
+  assert.deepEqual(packsWith(signature, CENARIUS), ['expert1', 'wonders']);
+  assert.deepEqual(cardOf(signature, CENARIUS).packQualities, [true, true, true]);
 
-  // In other goals Cenarius stays in the Classic pack as a usual card.
+  // In other goals Caverns of Time packs do not have Cenarius, because they would give usual copies too.
   const any = build({});
-  assert.deepEqual(packsWith(any, CENARIUS), ['expert1']);
-  assert.deepEqual(cardOf(any, CENARIUS).packQualities, [true, true, false]);
   assert.deepEqual(packsWith(any, LOATHEB), ['wonders']);
   assert.deepEqual(cardOf(any, LOATHEB).packQualities, [false, false, true]);
+  assert.deepEqual(packsWith(any, CENARIUS), ['expert1']);
+  assert.deepEqual(cardOf(any, CENARIUS).packQualities, [true, true, true]);
+  // The normal copy of C'Thun was a gift.
+  assert.deepEqual(cardOf(any, CTHUN).packQualities, [false, true, true]);
 
-  // The Wild pack has the set, but not the old cards. The golden pack has both.
-  const wild = build({ goal: { sets: ['WONDERS'] }, mainPack: 'wild', extraPacks: [{ id: 'golden-wonders', count: 1 }] });
-  assert.deepEqual(packsWith(wild, LOATHEB), ['golden-wonders']);
+  // Wild packs have the cards of both sets, but not the guests of Caverns of Time.
+  for (const quality of ['any', 'signature'] as const) {
+    const wild = build({ mainPack: 'wild', extraPacks: [{ id: 'golden-wonders', count: 1 }], goal: { quality } });
+    assert.deepEqual(packsWith(wild, LOATHEB), ['golden-wonders'], quality);
+    assert.deepEqual(packsWith(wild, CENARIUS), quality === 'any' ? ['wild'] : ['golden-wonders', 'wild'], quality);
+  }
 
   // Before the set there was no such copy.
   const before = build({ version: '2023-08-01' });
@@ -424,6 +430,9 @@ test('first_legendary_bonus_is_used_up', () => {
   const loatheb = build({ version: '2023-08-31', collection: collection({ [LOATHEB]: [1, 0, 0, 0] }) });
   assert.ok(poolOf(loatheb, 'wonders').includes(LOATHEB));
   assert.equal(packOf(loatheb, 'wonders').openedBefore, 0);
+  const cenarius = build({ goal: { quality: 'signature' }, collection: collection({ [CENARIUS]: [1, 0, 0, 0] }) });
+  assert.ok(poolOf(cenarius, 'wonders').includes(CENARIUS));
+  assert.deepEqual(['wonders', 'expert1'].map((pack) => packOf(cenarius, pack).openedBefore), [0, 10]);
 
   // A bought mini-set opens no pack.
   const bought = build({ version: '2021-01-21', buyMiniSets: true, goal: { sets: ['DARKMOON_FAIRE'] } });
@@ -673,11 +682,13 @@ test('the_engine_accepts_every_pack_type', async () => {
     }
   }
 
-  const signatures = (percent: number) => {
-    const { request } = build({ goal: { quality: 'signature', percent } });
+  const signatures = (percent: number, changes: Changes = {}) => {
+    const { request } = build({ ...changes, goal: { quality: 'signature', percent, ...changes.goal } });
     return JSON.parse(engine.run(JSON.stringify(request), 2, 1n));
   };
   assert.ok(signatures(99).packs[0] > 0);
+  // Wild packs give the four Old Gods.
+  assert.ok(signatures(100, { mainPack: 'wild', goal: { sets: ['OG'] } }).packs[0] > 0);
   // Gnomelia is a Legacy card, and only Wild packs give her.
   assert.ok(!packed(build({ goal: { quality: 'signature' } })).has(109169));
   assert.deepEqual(signatures(100).error, { kind: 'unreachable', details: { missingCopies: 1 } });

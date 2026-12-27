@@ -6,8 +6,8 @@ import type { CardSpan, SignatureCard, Version } from '../../src/model/types.ts'
 const FIRST_SIGNATURE = '2022-12-06';
 
 /**
- * Old cards of other sets whose signature copies come from the packs of Caverns of Time. The list is on
- * https://hearthstone.wiki.gg/wiki/Caverns_of_Time, and Blizzard counts 15 cards too:
+ * Old cards of other sets whose signature copies come from the packs of Caverns of Time too. The list is on
+ * https://hearthstone.wiki.gg/wiki/Caverns_of_Time, and Blizzard counts 15 cards as well:
  * https://hearthstone.blizzard.com/en-us/news/23987538/come-explore-the-caverns-of-time
  */
 const CAVERNS_OF_TIME = [
