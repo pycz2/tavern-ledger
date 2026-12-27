@@ -250,8 +250,8 @@ function RulesStep({ sides, settings }: { sides: BuiltSide[]; settings: Settings
   const requestOf = ({ state }: BuiltSide) => state.built.request;
   const rulesOf = (side: BuiltSide) => requestOf(side).rules;
   const packsOf = (side: BuiltSide) => requestOf(side).packs;
-  /** The first packs of a kind that the player has never opened. */
-  const firstPacks = Math.max(...sides.flatMap(packsOf).flatMap(({ content, openedBefore }) =>
+  /** The first packs of a kind that the player has never opened, 0 if there is no such kind. */
+  const firstPacks = Math.max(0, ...sides.flatMap(packsOf).flatMap(({ content, openedBefore }) =>
     (content.kind === 'fixed' && openedBefore === 0 ? content.drops.map(({ firstWithin }) => firstWithin ?? 0) : [])));
   const hasFirstPacks = (side: BuiltSide) => packsOf(side).some(({ content, openedBefore }) =>
     content.kind === 'fixed' && openedBefore === 0 && content.drops.some(({ firstWithin }) => firstWithin !== null));

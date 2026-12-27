@@ -22,8 +22,8 @@ const ofLanguage = (code: string) => new RegExp(`/(cards-)?${code}-[\\w-]{8}\\.j
 
 async function speak(page: Page, code: Locale) {
   await page.addInitScript((code) => {
-    // Only at the first visit: the page keeps the later choices itself.
-    if (localStorage.getItem('tavern-ledger.locale') === null) localStorage.setItem('tavern-ledger.locale', code);
+    // Only at the first visit: the page keeps the later choices itself. An empty page has no such place.
+    if (location.protocol !== 'about:' && localStorage.getItem('tavern-ledger.locale') === null) localStorage.setItem('tavern-ledger.locale', code);
   }, code);
 }
 
@@ -45,6 +45,19 @@ async function expectGoodLayout(page: Page, address: (hash: string) => string) {
     await expectGoodWidths(page, hash);
     if (i < 2) await expectNoBarriers(page, hash);
   }
+  // With a collection there are other texts beside the answer and under it.
+  await page.goto('about:blank');
+  await page.goto(address(PAGES[0]));
+  await waitForAnswer(page);
+  await page.locator('.collection input[type=file]').setInputFiles({
+    name: 'collection.json', mimeType: 'application/json',
+    buffer: Buffer.from('{"collection":{"42338":[2,1,0,0],"999999":[1,0,0,0]},"dust":5000}'),
+  });
+  await expect(page.locator('.collection-note')).toBeVisible();
+  await expect(page.locator('.method')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.locator('.method')).not.toContainText('…');
+  await expectGoodWidths(page, 'with a collection');
+
   await page.locator('.collection [data-home]').click();
   await page.locator('dialog .set-row [aria-expanded]').first().click();
   // The names of the cards come after the rows.
@@ -72,10 +85,14 @@ async function expectNoBarriers(page: Page, what: string) {
 
 for (const code of LOCALE_CODES) {
   test(`every_width_fits, ${code}`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', ({ message }) => errors.push(message));
+    page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
     await speak(page, code);
     const loaded: string[] = [];
     page.on('request', (request) => loaded.push(request.url()));
     await expectGoodLayout(page, (hash) => hash);
+    expect(errors).toEqual([]);
     await expect(page.locator('html')).toHaveAttribute('lang', code);
     await expect(page.locator('html')).toHaveAttribute('dir', LOCALES[code].dir);
     // Nothing of the other languages came with it. The names of some languages are the English ones.

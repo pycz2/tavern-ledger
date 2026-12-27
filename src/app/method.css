@@ -92,13 +92,6 @@
   }
 }
 
-/* The names give way to the numbers and to the words over them. */
-@container page (width < 21rem) {
-  .method .ledger :is(th, td):first-child {
-    overflow-wrap: anywhere;
-  }
-}
-
 .method .ledger tbody th {
   font-weight: 400;
 }

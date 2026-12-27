@@ -209,6 +209,11 @@
   .ledger:not(.table-scroll *) :is(th, td) + :is(th, td) {
     padding-inline-start: 0.5rem;
   }
+
+  /* If the words do not fit at all, the names give way to the numbers. */
+  .ledger:not(.table-scroll *) :is(th, td):first-child {
+    overflow-wrap: anywhere;
+  }
 }
 
 .prices tbody tr:first-child {
