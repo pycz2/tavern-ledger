@@ -23,6 +23,9 @@ const COPIES: Noun = ['نسخة واحدة', 'نسختان', 'نسخ', 'نسخة
 const OF_PACKS: Noun = ['حزمة واحدة', 'حزمتين', 'حزم', 'حزمة'];
 const OF_COPIES: Noun = ['نسخة واحدة', 'نسختين', 'نسخ', 'نسخة'];
 const OF_CARDS: Noun = ['بطاقة واحدة', 'بطاقتين', 'بطاقات', 'بطاقة'];
+const OTHER_KINDS: Noun = [
+  'نوع آخر من الحزم', 'نوعان آخران من الحزم', 'أنواع أخرى من الحزم', 'نوعًا آخر من الحزم', 'نوع آخر من الحزم',
+];
 
 export const ar: Messages = {
   name: 'Tavern Ledger',
@@ -71,7 +74,7 @@ export const ar: Messages = {
 
   // The left page
   sets: 'المجموعات',
-  setChoices: { all: 'الكل', standard: 'ستاندرد', chosen: 'اختيار' },
+  setChoices: { all: 'الكل', standard: 'ستاندرد', chosen: 'اختيار', cards: 'بطاقات بعينها' },
   standardSince: (date) => `بدأ في ${isolate(date)}`,
   wholeYear: (year) => `كل عام ${isolate(year)}`,
   rarities: 'الندرة',
@@ -91,6 +94,32 @@ export const ar: Messages = {
   share: 'أي نسبة',
   shareText: (percent) => `${isolate(percent)} من كل النسخ`,
   keepOne: 'يجب أن يبقى خيار واحد على الأقل.',
+
+  // The goal card by card
+  goalCards: {
+    choose: 'اختيار البطاقات',
+    change: 'إضافة بطاقات أو استبعادها',
+    noneYet: 'يمكن اختيار البطاقات واحدة تلو الأخرى أو لصق كود رزمة لعب (Deck).',
+    chosen: (cards, copies) => `${count(cards, CARDS)}، ${count(copies, COPIES)}`,
+    added: (cards) => `أُضيفت ${count(cards, CARDS)} على حدة.`,
+    leftOut: (cards) => `استُبعدت ${count(cards, CARDS)} على حدة.`,
+    undo: 'إلغاء هذه التغييرات',
+    deck: 'كود رزمة اللعب (Deck)',
+    deckHint: 'يمكن نسخ رزمة من اللعبة أو من موقع آخر ولصقها هنا.',
+    news: {
+      deck: (cards) => `في الهدف الآن ${count(cards, CARDS)} من هذه الرزمة.`,
+      free: (cards) => `تأتي ${count(cards, CARDS)} مع مجموعة Core المجانية.`,
+      others: (cards) => `هناك ${count(cards, CARDS)} لا ${pair(cards, 'تناسبان', 'تناسب')} هذا الإصدار أو نوع النسخ المختار.`,
+      notDeck: 'لا يوجد كود رزمة في هذا النص.',
+      all: (cards) => `أُضيف إلى الهدف: ${isolate(cards)}.`,
+      none: (cards) => `استُبعد من الهدف: ${isolate(cards)}.`,
+      undone: 'أُلغيت كل التغييرات على البطاقات.',
+    },
+    title: 'بطاقات الهدف',
+    howTo: 'يمكن تحديد عدد النسخ المطلوبة من كل بطاقة. لرؤية بطاقات مجموعة ما، يكفي فتحها.',
+    onlyGoal: 'بطاقات الهدف فقط',
+    cardsOf: (cards, most) => `${isolate(cards)} من ${isolate(most)} بطاقة`,
+  },
 
   packsTitle: 'أي حزم تُفتح',
   mainPack: 'النوع الأساسي',
@@ -162,7 +191,8 @@ export const ar: Messages = {
   },
   trouble: {
     filters: {
-      sets: { reason: (names) => `في الهدف بطاقات هذه المجموعات فقط: ${isolate(names)}.`, none: 'لا توجد أي مجموعة في الهدف.', fix: 'كل المجموعات' },
+      sets: { reason: (names) => `في الهدف بطاقات هذه المجموعات فقط: ${isolate(names)}.`, none: 'لا توجد في الهدف مجموعات ولا بطاقات.', fix: 'كل المجموعات' },
+      cards: { reason: 'استُبعدت كل البطاقات التي تناسب باقي شروط الهدف.', fix: 'إعادة البطاقات' },
       classes: { reason: (names) => `في الهدف بطاقات هذه الفئات فقط: ${isolate(names)}.`, none: 'لا توجد أي فئة في الهدف.', fix: 'كل الفئات' },
       rarities: { reason: 'لا توجد بطاقات كهذه بالندرة المختارة.', none: 'لم تُختر أي ندرة في الهدف.', fix: 'كل الندرات' },
       quality: {
@@ -249,8 +279,7 @@ export const ar: Messages = {
     title: 'الخطة',
     explanation: 'كم حزمة من كل نوع تُشترى في المتوسط.',
     lessThan: (packs) => `أقل من ${isolate(packs)}`,
-    more: (number) => count(number,
-      ['نوع آخر من الحزم', 'نوعان آخران من الحزم', 'أنواع أخرى من الحزم', 'نوعًا آخر من الحزم', 'نوع آخر من الحزم']),
+    more: (number) => count(number, OTHER_KINDS),
   },
   wholeSets: {
     title: 'مجموعات كاملة',
@@ -295,6 +324,8 @@ export const ar: Messages = {
       title: 'ما بقي لجمعه',
       text: (cards, copies) =>
         `في الهدف ${count(cards, CARDS)}. رزمة اللعب (Deck) تتسع لنسخة واحدة من البطاقة الأسطورية ونسختين من أي بطاقة أخرى، فالمطلوب ${count(copies, COPIES)}.`,
+      textOfChosen: (cards, copies) =>
+        `في الهدف ${count(cards, CARDS)}. وبحسب عدد النسخ الذي اخترته، المطلوب ${count(copies, COPIES)}.`,
       copies: 'النسخ في الهدف',
       owned: 'لديك من قبل',
       fromSets: 'تأتي مع المجموعات الكاملة',
@@ -437,6 +468,58 @@ export const ar: Messages = {
       engine: 'كود الحساب',
       checks: 'مقارنة ببيانات معروفة',
     },
+  },
+
+  // The advice for the next pack, and the window where the player records what was in the packs
+  helper: {
+    title: 'ما الحزمة التالية',
+    open: 'تسجيل حزمة مفتوحة',
+    explanation: 'بعد تسجيل كل حزمة تُحسب النصيحة من جديد.',
+    nextPack: (chance, copies, dust) =>
+      `في هذه الحزمة بطاقة يحتاجها الهدف باحتمال ${isolate(chance)}. وهي تعطي في المتوسط ${isolate(copies)} نسخة للهدف و${isolate(dust)} من الغبار.`,
+    own: (packs) => `لديك من قبل ${count(packs, PACKS)} من هذا النوع.`,
+    equal: (kinds) => `هناك ${count(kinds, OTHER_KINDS)} بالفائدة نفسها.`,
+    legendary: (packs) => (packs === 1
+      ? 'تأتي بطاقة أسطورية في الحزمة التالية.' : `تأتي بطاقة أسطورية خلال ${count(packs, OF_PACKS)} على الأكثر.`),
+    reached: 'لا حاجة إلى حزم أخرى: بطاقاتك والغبار يكفيان للهدف.',
+    craft: 'بقي صنع هذه البطاقات:',
+    useless: 'ليس في هذه الحزم ما يقرّبك من الهدف.',
+    notThere: 'لا يمكن شراء هذه الحزم الآن.',
+    failed: 'لم ينجح حساب النصيحة.',
+
+    compare: 'أي حزم تُقارن',
+    ofSettings: 'الحزم التي في الإعدادات',
+    ofShop: (inCurrency) => `كل حزم المتجر، السعر ${isolate(inCurrency)}`,
+    comparison: 'المقارنة',
+    perPack: `إلى أي مدى تقرّبك حزمة واحدة من الهدف. الحزمة الأفضل تُحسب ${isolate('100%')}.`,
+    perPrice: `إلى أي مدى يقرّبك المبلغ نفسه من الهدف. الحزمة الأفضل تُحسب ${isolate('100%')}.`,
+    price: (price) => `${isolate(price)} للحزمة`,
+
+    record: 'ماذا كان في الحزمة',
+    card: 'بطاقة من الحزمة',
+    cardHint: 'يكفي إدخال جزء من الاسم. مفتاح Enter يضيف البطاقة الأولى.',
+    notInPack: 'لا تأتي بطاقة كهذه في هذه الحزمة.',
+    adds: (card, kind) => `إضافة: ${isolate(card)}، ${isolate(kind)}`,
+    needed: 'مطلوبة',
+    save: 'إضافة إلى بطاقاتك',
+    saveEmpty: 'تسجيل من دون بطاقات',
+    hint: 'لا يلزم تسجيل البطاقات التي لا يحتاجها الهدف، لكن غبارها لن يُحسب عندئذ.',
+    recorded: (pack) => `تم التسجيل: ${isolate(pack)}.`,
+    copies: (copies) => `فيها ${count(copies, COPIES)} للهدف.`,
+    sinceLegendary: 'الحزم منذ آخر بطاقة أسطورية',
+    sinceLegendaryHint: 'معرفة هذا العدد تجعل النصيحة أدق.',
+
+    state: 'كم بقي للوصول إلى الهدف',
+    missing: 'النسخ الناقصة',
+    dust: 'الغبار الذي لديك',
+    cost: 'الغبار اللازم لصنع كل ما ينقص',
+    missingCards: (cards) => count(cards, ['بطاقة واحدة ناقصة', 'بطاقتان ناقصتان', 'بطاقات ناقصة', 'بطاقة ناقصة']),
+
+    how: 'كيف تُحسب النصيحة',
+    howText: 'يأخذ البرنامج هدفك وبطاقاتك وإعدادات الغبار. يفتح من كل نوع ما يصل إلى 40 حزمة متتالية، ويكرر ذلك آلاف المرات، ثم يقارن كم قرّبك كل نوع من الهدف.',
+    howTimers: 'يعدّ البرنامج الحزم منذ آخر بطاقة ملحمية أو أسطورية، ويأخذ في الحساب البطاقة الأسطورية التي تأتي في أول عشر حزم من المجموعة.',
+    howSets: 'المجموعات المصغّرة والمغامرات التي اخترت شراءها تُحسب كأنها مشتراة.',
+    howReload: 'بعد فتح حزم كثيرة، من الأسرع تحميل بطاقاتك من جديد بدلًا من تسجيل كل بطاقة.',
   },
 
   // The cards of the player
