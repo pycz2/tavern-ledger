@@ -47,6 +47,9 @@ export type LanguageCode = keyof typeof LANGUAGES;
 const TEXTS = {
   en: () => import('./en.ts').then(({ en }) => en),
   ru: () => import('./ru.ts').then(({ ru }) => ru),
+  'es-ES': () => import('./es-ES.ts').then(({ esES }) => esES),
+  'es-MX': () => import('./es-MX.ts').then(({ esMX }) => esMX),
+  'pt-BR': () => import('./pt-BR.ts').then(({ ptBR }) => ptBR),
   ja: () => import('./ja.ts').then(({ ja }) => ja),
   ko: () => import('./ko.ts').then(({ ko }) => ko),
   'zh-CN': () => import('./zh-CN.ts').then(({ zhCN }) => zhCN),
@@ -54,6 +57,7 @@ const TEXTS = {
   th: () => import('./th.ts').then(({ th }) => th),
   hi: () => import('./hi.ts').then(({ hi }) => hi),
   bn: () => import('./bn.ts').then(({ bn }) => bn),
+  id: () => import('./id.ts').then(({ id }) => id),
   ar: () => import('./ar.ts').then(({ ar }) => ar),
   ur: () => import('./ur.ts').then(({ ur }) => ur),
 } satisfies Partial<Record<LanguageCode, () => Promise<Messages>>>;
