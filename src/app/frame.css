@@ -398,8 +398,9 @@ body::before {
   block-size: var(--bar);
   /* The numbers are on the page too, so here they may stay small if somebody has very large letters. */
   font-size: min(var(--text), 5vw);
+  /* "No answer" on both sides is long in some languages. The bar is as high as two lines. */
+  text-align: center;
   text-decoration: none;
-  white-space: nowrap;
 }
 
 .numbers-bar a:focus-visible {
@@ -426,6 +427,7 @@ body::before {
   color: var(--of-side);
   font: 800 1.375em var(--serif);
   font-variant-numeric: lining-nums;
+  white-space: nowrap;
 }
 
 .numbers-bar [aria-busy='true'] strong {
@@ -619,5 +621,16 @@ body::before {
     border-radius: var(--radius);
     background: var(--ink);
     color: var(--page);
+  }
+}
+
+/* The narrowest phones: without the globe all controls stand in one row. */
+@media (width < 22.5em) {
+  .language-choice > .icon {
+    display: none;
+  }
+
+  .header .language-choice .control {
+    padding-inline-start: 0.625rem;
   }
 }
