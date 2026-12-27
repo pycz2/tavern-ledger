@@ -38,7 +38,7 @@ node tools/calc.ts --version 2017-08-10 --sets ICECROWN
 | Command | What it does |
 |---|---|
 | `npm test` | checks of the data, the model and the engine |
-| `npm run e2e` | checks of the built site in Chromium and WebKit, after `npm run build` |
+| `npm run e2e` | checks of the built site in Chromium, after `npm run build` |
 | `cargo test --release` | checks of the engine alone |
 | `npm run data` | builds the card data again |
 
