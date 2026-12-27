@@ -25,12 +25,7 @@ export function isEmpty(collection: Collection | null): boolean {
  * of the dust if it makes none. Old files have only normal and golden copies.
  */
 export function readCollection(text: string): { collection: Collection; ignored: number } | 'not-a-collection' {
-  let file: unknown;
-  try {
-    file = JSON.parse(text);
-  } catch {
-    return 'not-a-collection';
-  }
+  const file = parse(text);
   if (!isObject(file) || !isObject(file.collection)) return 'not-a-collection';
   const cards: Collection['cards'] = {};
   let ignored = 0;
@@ -43,6 +38,71 @@ export function readCollection(text: string): { collection: Collection; ignored:
   const { dust = 0 } = file;
   const isDust = isWhole(dust, MOST_DUST);
   return { collection: { cards, dust: isDust ? dust : 0 }, ignored: ignored + (isDust ? 0 : 1) };
+}
+
+/** Where HSReplay keeps the collection of one account. The number stays text: it can be too long for a number. */
+export type Address = { region: number; account: string };
+
+/** Reads a link to the page of a collection or to its data, as players copy it. */
+export function collectionAddress(text: string): Address | null {
+  const link = hsreplayLink(text);
+  if (!link) return null;
+  const { pathname, searchParams } = link;
+  const [, region, account] = pathname.match(/^\/collection\/([^/]+)\/([^/]+)\/?$/)
+    ?? (/^\/api\/v1\/collection\/?$/.test(pathname) ? ['', searchParams.get('region'), searchParams.get('account_lo')] : []);
+  if (!region || !account || !/^[1-5]$/.test(region) || !/^[1-9]\d{0,19}$/.test(account)) return null;
+  return { region: Number(region), account };
+}
+
+/** Without the language that can stand before the path. */
+function hsreplayLink(text: string): { pathname: string; searchParams: URLSearchParams } | null {
+  const address = text.trim();
+  // A whole collection is no link, and the browser needs long to find that out.
+  if (address.length > 2000 || /\s/.test(address)) return null;
+  let link: URL;
+  try {
+    link = new URL(/^https?:\/\//i.test(address) ? address : `https://${address}`);
+  } catch {
+    return null;
+  }
+  if (!/^(www\.)?hsreplay\.net$/.test(link.hostname)) return null;
+  return { pathname: link.pathname.replace(/^\/[a-z]{2}(-[a-z]{2,4})?(?=\/)/i, ''), searchParams: link.searchParams };
+}
+
+export function pageAddress({ region, account }: Address): string {
+  return `https://hsreplay.net/collection/${region}/${account}/`;
+}
+
+/** The page can only offer this link: HSReplay gives its data to no other site. */
+export function dataAddress({ region, account }: Address): string {
+  return `https://hsreplay.net/api/v1/collection/?region=${region}&account_lo=${account}&format=json`;
+}
+
+/**
+ * What a player pasted, or what is in a file. `no-number` is the link that every player has for the own collection, and
+ * `closed` is what HSReplay says in place of the data: a check of the browser, or that it does not show the collection.
+ */
+export function understand(text: string):
+  | { kind: 'link'; address: Address }
+  | { kind: 'collection'; collection: Collection; ignored: number }
+  | { kind: 'no-number' | 'closed' | 'unreadable' } {
+  const address = collectionAddress(text);
+  if (address) return { kind: 'link', address };
+  if (/^\/collection\/mine\/?$/.test(hsreplayLink(text)?.pathname ?? '')) return { kind: 'no-number' };
+  // Some browsers put words of their own around the data.
+  const inside = text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1);
+  const file = readCollection(inside);
+  if (file !== 'not-a-collection') return { kind: 'collection', ...file };
+  const isClosed = /^\s*<(!doctype|html)|cloudflare|just a moment/i.test(text) || isObject(parse(text));
+  return { kind: isClosed ? 'closed' : 'unreadable' };
+}
+
+function parse(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

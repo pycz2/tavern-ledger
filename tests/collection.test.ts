@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 import type { Collection } from '../src/model/buildRequest.ts';
 import {
-  cardsToMark, copiesOf, isEmpty, leastCopies, NO_COLLECTION, readCollection, totals, withCopies, withCount, without, writeCollection,
+  cardsToMark, collectionAddress, copiesOf, dataAddress, isEmpty, leastCopies, NO_COLLECTION, pageAddress, readCollection, totals,
+  understand, withCopies, withCount, without, writeCollection,
 } from '../src/model/collection.ts';
 import { momentOf } from '../src/model/data.ts';
 import type { CardSpan } from '../src/model/types.ts';
@@ -127,4 +128,41 @@ test('single_cards', () => {
   assert.deepEqual(none, NO_COLLECTION);
   assert.ok(isEmpty(none) && isEmpty(null) && !isEmpty(one) && !isEmpty({ cards: {}, dust: 1 }));
   assert.deepEqual(without({ cards: { 138: [1, 1, 1, 1], 9: [1, 0, 0, 0] }, dust: 3 }, [{ id: 138 }]), { cards: { 9: [1, 0, 0, 0] }, dust: 3 });
+});
+
+test('collection_address', () => {
+  const address = { region: 2, account: '12345678' };
+  for (const text of [
+    'https://hsreplay.net/collection/2/12345678/', 'http://www.hsreplay.net/collection/2/12345678', 'hsreplay.net/collection/2/12345678/',
+    '  HSReplay.net/collection/2/12345678/\n', 'https://hsreplay.net/collection/2/12345678/?hl=ru&utm_source=x#ownedBy=2',
+    'https://hsreplay.net/ru/collection/2/12345678/', 'https://hsreplay.net/pt-br/collection/2/12345678/',
+    'https://hsreplay.net/api/v1/collection/?region=2&account_lo=12345678&format=json',
+    'https://hsreplay.net/api/v1/collection/?account_lo=12345678&region=2',
+  ]) assert.deepEqual(collectionAddress(text), address, text);
+  for (const text of [
+    '', 'https://hsreplay.net/collection/mine/', 'https://hsreplay.net/collection/2/', 'https://hsreplay.net/collection/9/12345678/',
+    'https://hsreplay.net/collection/2/0/', 'https://hsreplay.net/collection/2/12a/', 'https://hsreplay.net.example.com/collection/2/12345678/',
+    'https://example.com/hsreplay.net/collection/2/12345678/', 'https://hsreplay.net/api/v1/collection/?region=2',
+    'https://hsreplay.net/cards/2/12345678/', 'javascript:alert(1)', '{"collection":{}}', 'https://',
+  ]) assert.equal(collectionAddress(text), null, text);
+  assert.equal(dataAddress(address), 'https://hsreplay.net/api/v1/collection/?region=2&account_lo=12345678&format=json');
+  for (const link of [dataAddress(address), pageAddress(address)]) assert.deepEqual(collectionAddress(link), address);
+});
+
+test('pasted_text_is_understood', () => {
+  const kind = (text: string) => understand(text).kind;
+  assert.deepEqual(understand('hsreplay.net/collection/2/12345678/'), { kind: 'link', address: { region: 2, account: '12345678' } });
+  const json = '{"collection":{"138":[2,0,0,0]},"dust":7}';
+  const file = { kind: 'collection', collection: { cards: { 138: [2, 0, 0, 0] }, dust: 7 }, ignored: 0 };
+  // Some browsers put words of their own around the data.
+  for (const text of [json, `Pretty-print\n${json}\n`, `<html><body><pre>${json}</pre></body></html>`, `\uFEFF${json}`]) {
+    assert.deepEqual(understand(text), file, text);
+  }
+  for (const text of ['https://hsreplay.net/collection/mine/', 'hsreplay.net/ru/collection/mine?hl=ru']) assert.equal(kind(text), 'no-number', text);
+  for (const text of [
+    '<!DOCTYPE html><html><head><title>Just a moment...</title></head></html>',
+    'hsreplay.net\nPerforming security verification\nRay ID: 9f0\nPerformance and Security by Cloudflare',
+    '{"detail":"Not found."}', '{"collection":null}',
+  ]) assert.equal(kind(text), 'closed', text);
+  for (const text of ['', 'Fireball', '{', '[1]', 'https://example.com/']) assert.equal(kind(text), 'unreadable', text);
 });

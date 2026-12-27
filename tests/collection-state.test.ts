@@ -5,7 +5,7 @@ import { beforeEach, mock, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
-  before, edit, editMany, isKept, loadFile, news, openCollection, takeBack,
+  address, before, clear, edit, editMany, isKept, loadFile, news, openCollection, receive, takeBack,
 } from '../src/app/state/collection.ts';
 import { settings, start } from '../src/app/state/settings.ts';
 import { NO_COLLECTION, withCount, writeCollection } from '../src/model/collection.ts';
@@ -84,6 +84,24 @@ test('a_bad_file_changes_nothing', async () => {
   }
   await loadFile(new Blob(['{"collection":{"9":[0,1],"138":[1,0],"7":"x"}}']));
   assert.deepEqual([shown(), news.value, before.value], [two, { kind: 'loaded', ignored: 1 }, one]);
+});
+
+test('the_link_is_remembered_until_all_is_cleared', () => {
+  const link = { region: 2, account: '12345678' };
+  assert.equal(receive('hsreplay.net/collection/2/12345678'), 'link');
+  assert.deepEqual([address.value, shown()], [link, one]);
+  address.value = null;
+  openCollection();
+  assert.deepEqual(address.value, link);
+  clear();
+  assert.deepEqual([address.value, shown(), stored.size], [null, null, 0]);
+  takeBack();
+  assert.deepEqual([address.value, shown()], [link, one]);
+  // An update of the cards has nothing to do with the link.
+  receive('{"collection":{"9":[0,1]}}');
+  takeBack();
+  assert.deepEqual([address.value, shown()], [link, one]);
+  clear();
 });
 
 test('another_tab_is_followed', () => {
