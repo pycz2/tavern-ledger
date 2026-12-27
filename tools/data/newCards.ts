@@ -5,7 +5,7 @@ import { appendFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import type { GameNames } from '../../src/model/names.ts';
-import { buildFiles, type Built, fetchHistory, lines, writeFiles } from './build.ts';
+import { buildFiles, type Built, fetchHistory, lines, printUntranslated, writeFiles } from './build.ts';
 import { draftVersions, findNews, nameBuilds } from './draft.ts';
 import { cardsPage, DownloadError, fetchLatestBuild, type Patch } from './fetch.ts';
 import { loadBuildChanges, loadData } from './load.ts';
@@ -34,11 +34,13 @@ export async function addBuild(dir: string, build: number, today: string): Promi
   const [drafted, records] = draftVersions(data, builds.filter(({ patch }) => !knownBuilds.has(patch.build)));
   const written = { ...drafted, versions: nameBuilds(drafted.versions, patches) };
 
-  const { problems, files } = await buildFiles(written, history, true).catch((error): Pick<Built, 'problems' | 'files'> => {
+  const built = await buildFiles(written, history, true).catch((error): Pick<Built, 'problems' | 'files' | 'untranslated'> => {
     if (error instanceof DownloadError) throw error;
     // The new cards are unlike everything before. The owner has to see why.
-    return { problems: [error instanceof Error ? error.message : String(error)], files: {} };
+    return { problems: [error instanceof Error ? error.message : String(error)], files: {}, untranslated: {} };
   });
+  const { problems, files } = built;
+  printUntranslated(built.untranslated);
   writeFiles(dir, {
     'timeline.json': lines(written.versions), 'sets.json': lines(written.sets), 'packs.json': lines(written.packs), ...files,
   });

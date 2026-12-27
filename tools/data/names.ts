@@ -77,17 +77,28 @@ export function cardCodes(cards: RawCard[]): Record<string, string> {
   return codes;
 }
 
+/** What stands in for a name that the game does not have in a language yet, and who hears of it. */
+export interface Fallback<Names> {
+  english: Names;
+  /** Gets what has no name of its own: a set, a class or the number of a card. */
+  onUse(id: string): void;
+}
+
 /**
  * Throws if the game has no name for a set or a class. `codes` are the codes of the sets that are not in `SET_CODES`.
  */
 export function gameNames(
   strings: Record<string, string>, sets: string[], classes: string[], codes: Record<string, string> = {},
+  fallback?: Fallback<Record<string, string>>,
 ): GameNames {
   const find = (key: string) => cleanName(strings[key] ?? '');
   const required = (key: string, id: string) => {
     const name = find(key);
-    if (!name) throw new Error(`The game has no name for ${id}, looked for ${key}`);
-    return name;
+    if (name) return name;
+    const english = cleanName(fallback?.english[key] ?? '');
+    if (!english) throw new Error(`The game has no name for ${id}, looked for ${key}`);
+    fallback!.onUse(id);
+    return english;
   };
   return {
     sets: Object.fromEntries(sets.map((id) => {
@@ -101,7 +112,7 @@ export function gameNames(
 
 /**
  * Names of the cards `ids`, each from the last build that had it. `history` has the cards of each build of
- * `builds`, the oldest first.
+ * `builds`, the oldest first. Some languages came to the game later than others, so they have no files of old builds.
  */
 export async function cardNames(
   locale: string,
@@ -109,6 +120,7 @@ export async function cardNames(
   builds: number[],
   history: RawCard[][],
   load = fetchCardNames,
+  fallback?: Fallback<CardNames>,
 ): Promise<CardNames> {
   const names: CardNames = {};
   const missing = new Set(ids);
@@ -122,6 +134,12 @@ export async function cardNames(
   };
   for (let index = history.length - 1; index >= 0 && missing.size > 0; index--) {
     if (history[index].some(({ id }) => id !== null && missing.has(id))) take(await load(locale, builds[index]));
+  }
+  for (const id of fallback ? missing : []) {
+    if (!fallback!.english[id]) continue;
+    names[id] = fallback!.english[id];
+    fallback!.onUse(String(id));
+    missing.delete(id);
   }
   if (missing.size > 0) throw new Error(`No ${locale} name for the cards ${[...missing].join(', ')}`);
   return names;

@@ -177,11 +177,15 @@ export function fetchStrings(locale: string, fresh: boolean): Promise<Record<str
   return cached(`strings/${locale}.json.gz`, () => download(`${CARDS}/strings/${locale}/GLOBAL.json`), fresh);
 }
 
-/** Names of the collectible cards of a build in one language, by dbfId. */
+/** Names of the collectible cards of a build in one language, by dbfId. Empty if the build does not have the language. */
 export async function fetchCardNames(locale: string, build: number): Promise<Map<number, string>> {
   const names = await cached(`names/${build}-${locale}.json.gz`, async () => {
     const cards = await download(cardsPage(build, locale));
     return cards.map((card: any): [number, string] => [card.dbfId, card.name]);
+  }).catch((error) => {
+    // Nothing is stored: the file of a new build can still come.
+    if (error instanceof DownloadError && error.status === 404) return [];
+    throw error;
   });
   return new Map(names);
 }

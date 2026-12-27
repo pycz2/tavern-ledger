@@ -1,0 +1,210 @@
+{
+  "sets": {
+    "EXPERT1": {
+      "name": "クラシック",
+      "short": "クラシック"
+    },
+    "REWARD": {
+      "name": "報酬",
+      "short": "報酬"
+    },
+    "PROMO": {
+      "name": "プロモ",
+      "short": "プロモ"
+    },
+    "NAXX": {
+      "name": "ナクスラーマス",
+      "short": "ナクスラーマス"
+    },
+    "GVG": {
+      "name": "ゴブリンvsノーム",
+      "short": "ゴブリンvsノーム"
+    },
+    "BRM": {
+      "name": "ブラックロック",
+      "short": "ブラックロック"
+    },
+    "TGT": {
+      "name": "グランド・トーナメント",
+      "short": "グランド・トーナメント"
+    },
+    "LOE": {
+      "name": "リーグ・オブ・エクスプローラー",
+      "short": "エクスプローラー"
+    },
+    "OG": {
+      "name": "旧神のささやき",
+      "short": "旧神"
+    },
+    "KARA": {
+      "name": "ワン・ナイト・イン・カラザン",
+      "short": "カラザン"
+    },
+    "GANGS": {
+      "name": "仁義なきガジェッツァン",
+      "short": "ガジェッツァン"
+    },
+    "UNGORO": {
+      "name": "大魔境ウンゴロ",
+      "short": "ウンゴロ"
+    },
+    "HOF": {
+      "name": "栄誉の殿堂",
+      "short": "栄誉の殿堂"
+    },
+    "ICECROWN": {
+      "name": "凍てつく玉座の騎士団",
+      "short": "凍てつく玉座"
+    },
+    "LOOTAPALOOZA": {
+      "name": "コボルトと秘宝の迷宮",
+      "short": "コボルト"
+    },
+    "GILNEAS": {
+      "name": "妖の森ウィッチウッド",
+      "short": "ウィッチウッド"
+    },
+    "BOOMSDAY": {
+      "name": "博士のメカメカ大作戦",
+      "short": "メカメカ大作戦"
+    },
+    "TROLL": {
+      "name": "天下一ヴドゥ祭",
+      "short": "ヴドゥ祭"
+    },
+    "DALARAN": {
+      "name": "爆誕！悪党同盟",
+      "short": "爆誕！悪党同盟"
+    },
+    "ULDUM": {
+      "name": "突撃！探検同盟",
+      "short": "突撃！探検同盟"
+    },
+    "DRAGONS": {
+      "name": "激闘！ドラゴン大決戦",
+      "short": "ドラゴン大決戦"
+    },
+    "YEAR_OF_THE_DRAGON": {
+      "name": "ガラクロンドの目覚め",
+      "short": "ガラクロンドの目覚め"
+    },
+    "BLACK_TEMPLE": {
+      "name": "灰に舞う降魔の狩人",
+      "short": "降魔の狩人"
+    },
+    "DEMON_HUNTER_INITIATE": {
+      "name": "新参デーモンハンター",
+      "short": "新参"
+    },
+    "SCHOLOMANCE": {
+      "name": "魔法学院スクロマンス",
+      "short": "魔法学院スクロマンス"
+    },
+    "DARKMOON_FAIRE": {
+      "name": "ダークムーン・フェアへの招待状",
+      "short": "ダークムーン"
+    },
+    "LEGACY": {
+      "name": "レガシー",
+      "short": "レガシー"
+    },
+    "THE_BARRENS": {
+      "name": "荒ぶる大地の強者たち",
+      "short": "大荒野"
+    },
+    "STORMWIND": {
+      "name": "風集うストームウィンド",
+      "short": "ストームウィンド"
+    },
+    "ALTERAC_VALLEY": {
+      "name": "烈戦のアルタラック",
+      "short": "アルタラック"
+    },
+    "THE_SUNKEN_CITY": {
+      "name": "深淵に眠る海底都市",
+      "short": "海底都市"
+    },
+    "REVENDRETH": {
+      "name": "ナスリア城殺人事件",
+      "short": "ナスリア城"
+    },
+    "RETURN_OF_THE_LICH_KING": {
+      "name": "リッチキングの凱旋",
+      "short": "リッチキング"
+    },
+    "PATH_OF_ARTHAS": {
+      "name": "アーサスの旅路",
+      "short": "アーサスの旅路"
+    },
+    "BATTLE_OF_THE_BANDS": {
+      "name": "集え！レジェンド・フェス",
+      "short": "レジェンド・フェス"
+    },
+    "TITANS": {
+      "name": "タイタン",
+      "short": "タイタンの目醒め"
+    },
+    "WONDERS": {
+      "name": "時の大洞窟",
+      "short": "時の大洞窟"
+    },
+    "WILD_WEST": {
+      "name": "バッドランドの決斗",
+      "short": "バッドランド"
+    },
+    "EVENT": {
+      "name": "イベント",
+      "short": "イベント"
+    },
+    "WHIZBANGS_WORKSHOP": {
+      "name": "ウィズバンのワクワクワークショップ",
+      "short": "ウィズバンのワクワクワークショップ"
+    },
+    "ISLAND_VACATION": {
+      "name": "大ピンチ！パイレーツ・パラダイス",
+      "short": "パラダイス"
+    },
+    "SPACE": {
+      "name": "暗黒宇宙ドラナイ伝",
+      "short": "ドラナイ伝"
+    },
+    "EMERALD_DREAM": {
+      "name": "夢みる大地エメラルド・ドリーム",
+      "short": "エメラルド"
+    },
+    "THE_LOST_CITY": {
+      "name": "ウンゴロ最後の秘境",
+      "short": "最後の秘境"
+    },
+    "TIME_TRAVEL": {
+      "name": "タイムウェイの旅人たち",
+      "short": "タイムウェイ"
+    },
+    "CATACLYSM": {
+      "name": "終焉のアゼロス",
+      "short": "終焉のアゼロス"
+    },
+    "ESCAPEFROM_VIOLET_HOLD": {
+      "name": "ヴァイオレット監獄脱出計画！",
+      "short": "ヴァイオレット監獄"
+    },
+    "BE": {
+      "name": "黒の帝国の君臨",
+      "short": "黒の帝国"
+    }
+  },
+  "classes": {
+    "DEATHKNIGHT": "デスナイト",
+    "DEMONHUNTER": "デーモンハンター",
+    "DRUID": "ドルイド",
+    "HUNTER": "ハンター",
+    "MAGE": "メイジ",
+    "NEUTRAL": "中立",
+    "PALADIN": "パラディン",
+    "PRIEST": "プリースト",
+    "ROGUE": "ローグ",
+    "SHAMAN": "シャーマン",
+    "WARLOCK": "ウォーロック",
+    "WARRIOR": "ウォリアー"
+  }
+}

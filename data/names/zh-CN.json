@@ -1,0 +1,210 @@
+{
+  "sets": {
+    "EXPERT1": {
+      "name": "经典",
+      "short": "经典"
+    },
+    "REWARD": {
+      "name": "奖励",
+      "short": "奖励"
+    },
+    "PROMO": {
+      "name": "纪念",
+      "short": "纪念"
+    },
+    "NAXX": {
+      "name": "纳克萨玛斯",
+      "short": "纳克萨玛斯"
+    },
+    "GVG": {
+      "name": "地精大战侏儒",
+      "short": "地精大战侏儒"
+    },
+    "BRM": {
+      "name": "黑石山的火焰",
+      "short": "黑石山的火焰"
+    },
+    "TGT": {
+      "name": "冠军的试炼",
+      "short": "冠军的试炼"
+    },
+    "LOE": {
+      "name": "探险者协会",
+      "short": "探险者协会"
+    },
+    "OG": {
+      "name": "上古之神的低语",
+      "short": "上古之神"
+    },
+    "KARA": {
+      "name": "卡拉赞之夜",
+      "short": "卡拉赞"
+    },
+    "GANGS": {
+      "name": "龙争虎斗加基森",
+      "short": "加基森"
+    },
+    "UNGORO": {
+      "name": "勇闯安戈洛",
+      "short": "安戈洛"
+    },
+    "HOF": {
+      "name": "荣誉室",
+      "short": "荣誉室"
+    },
+    "ICECROWN": {
+      "name": "冰封王座的骑士",
+      "short": "冰封王座"
+    },
+    "LOOTAPALOOZA": {
+      "name": "狗头人与地下世界",
+      "short": "狗头人"
+    },
+    "GILNEAS": {
+      "name": "女巫森林",
+      "short": "女巫森林"
+    },
+    "BOOMSDAY": {
+      "name": "砰砰计划",
+      "short": "砰砰计划"
+    },
+    "TROLL": {
+      "name": "拉斯塔哈的大乱斗",
+      "short": "大乱斗"
+    },
+    "DALARAN": {
+      "name": "暗影崛起",
+      "short": "暗影崛起"
+    },
+    "ULDUM": {
+      "name": "奥丹姆奇兵",
+      "short": "奥丹姆"
+    },
+    "DRAGONS": {
+      "name": "巨龙降临",
+      "short": "巨龙降临"
+    },
+    "YEAR_OF_THE_DRAGON": {
+      "name": "迦拉克隆的觉醒",
+      "short": "迦拉克隆的觉醒"
+    },
+    "BLACK_TEMPLE": {
+      "name": "外域的灰烬",
+      "short": "外域"
+    },
+    "DEMON_HUNTER_INITIATE": {
+      "name": "恶魔猎手新兵",
+      "short": "新兵"
+    },
+    "SCHOLOMANCE": {
+      "name": "通灵学园",
+      "short": "通灵学园"
+    },
+    "DARKMOON_FAIRE": {
+      "name": "疯狂的暗月马戏团",
+      "short": "暗月马戏团"
+    },
+    "LEGACY": {
+      "name": "怀旧",
+      "short": "怀旧"
+    },
+    "THE_BARRENS": {
+      "name": "贫瘠之地的锤炼",
+      "short": "贫瘠之地"
+    },
+    "STORMWIND": {
+      "name": "暴风城下的集结",
+      "short": "暴风城"
+    },
+    "ALTERAC_VALLEY": {
+      "name": "奥特兰克的决裂",
+      "short": "奥特兰克"
+    },
+    "THE_SUNKEN_CITY": {
+      "name": "探寻沉没之城",
+      "short": "沉没之城"
+    },
+    "REVENDRETH": {
+      "name": "纳斯利亚堡的悬案",
+      "short": "纳斯利亚堡"
+    },
+    "RETURN_OF_THE_LICH_KING": {
+      "name": "巫妖王的进军",
+      "short": "巫妖王"
+    },
+    "PATH_OF_ARTHAS": {
+      "name": "阿尔萨斯之路",
+      "short": "阿尔萨斯之路"
+    },
+    "BATTLE_OF_THE_BANDS": {
+      "name": "传奇音乐节",
+      "short": "音乐节"
+    },
+    "TITANS": {
+      "name": "泰坦诸神",
+      "short": "泰坦诸神"
+    },
+    "WONDERS": {
+      "name": "时光之穴",
+      "short": "时光之穴"
+    },
+    "WILD_WEST": {
+      "name": "决战荒芜之地",
+      "short": "荒芜之地"
+    },
+    "EVENT": {
+      "name": "活动",
+      "short": "活动"
+    },
+    "WHIZBANGS_WORKSHOP": {
+      "name": "威兹班的工坊",
+      "short": "威兹班的工坊"
+    },
+    "ISLAND_VACATION": {
+      "name": "胜地历险记",
+      "short": "胜地历险记"
+    },
+    "SPACE": {
+      "name": "深暗领域",
+      "short": "深暗领域"
+    },
+    "EMERALD_DREAM": {
+      "name": "漫游翡翠梦境",
+      "short": "翡翠梦境"
+    },
+    "THE_LOST_CITY": {
+      "name": "安戈洛龟途",
+      "short": "安戈洛龟途"
+    },
+    "TIME_TRAVEL": {
+      "name": "穿越时间流",
+      "short": "时间流"
+    },
+    "CATACLYSM": {
+      "name": "大地的裂变",
+      "short": "大地的裂变"
+    },
+    "ESCAPEFROM_VIOLET_HOLD": {
+      "name": "逃离紫罗兰监狱",
+      "short": "紫罗兰监狱"
+    },
+    "BE": {
+      "name": "黑暗帝国的统治",
+      "short": "黑暗帝国"
+    }
+  },
+  "classes": {
+    "DEATHKNIGHT": "死亡骑士",
+    "DEMONHUNTER": "恶魔猎手",
+    "DRUID": "德鲁伊",
+    "HUNTER": "猎人",
+    "MAGE": "法师",
+    "NEUTRAL": "中立",
+    "PALADIN": "圣骑士",
+    "PRIEST": "牧师",
+    "ROGUE": "潜行者",
+    "SHAMAN": "萨满祭司",
+    "WARLOCK": "术士",
+    "WARRIOR": "战士"
+  }
+}

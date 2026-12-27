@@ -6,6 +6,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { LANGUAGES } from '../../src/i18n/locales.ts';
+import type { CardNames } from '../../src/model/names.ts';
 import type { Data } from '../../src/model/types.ts';
 import { cardSpans, factsKey, readHistory } from './cards.ts';
 import { coreSpans } from './core.ts';
@@ -35,6 +37,8 @@ export interface Built {
   files: Record<string, string>;
   /** Names of the Core cards that have no original in the data. */
   withoutOriginal: string[];
+  /** What has an English name in the files of another language, by the language. */
+  untranslated: Record<string, string[]>;
 }
 
 /**
@@ -79,7 +83,7 @@ export async function buildFiles(written: Written, { patches, raw }: History, fr
     ...mismatchedVersions(data, builds),
     ...validate(data),
   ];
-  if (problems.length > 0) return { problems, data, builds, files: {}, withoutOriginal };
+  if (problems.length > 0) return { problems, data, builds, files: {}, withoutOriginal, untranslated: {} };
 
   const cardIds = [...new Set(cards.map(({ id }) => id))];
   const classes = [...new Set(cards.flatMap((card) => card.classes))].sort();
@@ -87,20 +91,36 @@ export async function buildFiles(written: Written, { patches, raw }: History, fr
   const files: Record<string, string> = {
     'builds.json': lines(builds), 'cards.json': lines(cards), 'core.json': lines(core), 'signature.json': lines(signature),
   };
-  for (const [language, locale] of [['en', 'enUS'], ['ru', 'ruRU']]) {
-    const game = gameNames(await fetchStrings(locale, fresh), sets.map(({ id }) => id), classes, codes);
-    const names = await cardNames(locale, cardIds, patches.map(({ build }) => build), raw);
+  const untranslated: Built['untranslated'] = {};
+  const english: { strings?: Record<string, string>; cards?: CardNames } = {};
+  // English is the first language and helps out in the others.
+  for (const [language, { game: locale }] of Object.entries(LANGUAGES)) {
+    if (locale === null) continue;
+    const strings = await fetchStrings(locale, fresh);
+    const onUse = (id: string) => (untranslated[language] ??= []).push(id);
+    const game = gameNames(strings, sets.map(({ id }) => id), classes, codes, english.strings && { english: english.strings, onUse });
+    const names = await cardNames(
+      locale, cardIds, patches.map(({ build }) => build), raw, undefined, english.cards && { english: english.cards, onUse });
+    english.strings ??= strings;
+    english.cards ??= names;
     files[`names/${language}.json`] = `${JSON.stringify(game, null, 2)}\n`;
     // Number keys come in ascending order.
     const entries = Object.entries(names).map(([id, name]) => `${JSON.stringify(id)}:${JSON.stringify(name)}`);
     files[`names/cards-${language}.json`] = `{\n${entries.join(',\n')}\n}\n`;
   }
-  return { problems, data, builds, files, withoutOriginal };
+  return { problems, data, builds, files, withoutOriginal, untranslated };
 }
 
 /** One entry per line, so that a new card is one new line in the diff. */
 export function lines(entries: object[]): string {
   return `[\n${entries.map((entry) => JSON.stringify(entry)).join(',\n')}\n]\n`;
+}
+
+/** What the game itself has not translated yet. */
+export function printUntranslated(untranslated: Built['untranslated']): void {
+  for (const [language, ids] of Object.entries(untranslated)) {
+    console.log(`${ids.length} English names in ${language}: ${ids.join(', ')}`);
+  }
 }
 
 export function writeFiles(dir: string, files: Record<string, string>): void {
@@ -115,7 +135,7 @@ if (import.meta.main) {
   const fresh = process.argv.includes('--fresh');
   const written = loadWritten(dir);
   const history = await fetchHistory(written.versions[0].date, loadBuildChanges(dir), fresh);
-  const { problems, data, builds, files, withoutOriginal } = await buildFiles(written, history, fresh);
+  const { problems, data, builds, files, withoutOriginal, untranslated } = await buildFiles(written, history, fresh);
   if (problems.length > 0) {
     console.error(`${problems.join('\n')}\n\nNothing is written. Add the missing versions or sets, or a correction.`);
     process.exit(1);
@@ -125,4 +145,5 @@ if (import.meta.main) {
   console.log(`${versions.length} versions, ${sets.length} sets, ${cards.length} card spans, ${core.length} Core spans ` +
     `and ${signature.length} signature cards from ${builds.length} builds`);
   console.log(`${withoutOriginal.length} Core cards have no original in cards.json: ${withoutOriginal.join(', ')}`);
+  printUntranslated(untranslated);
 }

@@ -1,0 +1,210 @@
+{
+  "sets": {
+    "EXPERT1": {
+      "name": "Klasyczne",
+      "short": "Klasyczne"
+    },
+    "REWARD": {
+      "name": "Nagrody",
+      "short": "Nagrody"
+    },
+    "PROMO": {
+      "name": "Promocyjne",
+      "short": "Promocyjne"
+    },
+    "NAXX": {
+      "name": "Naxxramas",
+      "short": "Naxxramas"
+    },
+    "GVG": {
+      "name": "Gobliny vs Gnomy",
+      "short": "Gobliny vs Gnomy"
+    },
+    "BRM": {
+      "name": "Czarna Góra",
+      "short": "Czarna Góra"
+    },
+    "TGT": {
+      "name": "Wielki Turniej",
+      "short": "Wielki Turniej"
+    },
+    "LOE": {
+      "name": "Liga Odkrywców",
+      "short": "Liga Odkrywców"
+    },
+    "OG": {
+      "name": "Przedwieczni Bogowie",
+      "short": "Przedwieczni Bogowie"
+    },
+    "KARA": {
+      "name": "Pewnej nocy w Karazhanie",
+      "short": "Karazhan"
+    },
+    "GANGS": {
+      "name": "Ciemne zaułki Gadżetonu",
+      "short": "Gadżeton"
+    },
+    "UNGORO": {
+      "name": "Podróż do wnętrza Un'Goro",
+      "short": "Un'Goro"
+    },
+    "HOF": {
+      "name": "Sala sławy",
+      "short": "Sala sławy"
+    },
+    "ICECROWN": {
+      "name": "Rycerze Mroźnego Tronu",
+      "short": "Mroźny Tron"
+    },
+    "LOOTAPALOOZA": {
+      "name": "Koboldy i katakumby",
+      "short": "Koboldy"
+    },
+    "GILNEAS": {
+      "name": "Wiedźmi Las",
+      "short": "Wiedźmi Las"
+    },
+    "BOOMSDAY": {
+      "name": "Projekt Hukatomba",
+      "short": "Hukatomba"
+    },
+    "TROLL": {
+      "name": "Rozróba Rastakana",
+      "short": "Rozróba"
+    },
+    "DALARAN": {
+      "name": "Wyjście z cienia",
+      "short": "Wyjście z cienia"
+    },
+    "ULDUM": {
+      "name": "Wybawcy Uldum",
+      "short": "Uldum"
+    },
+    "DRAGONS": {
+      "name": "Wejście smoków",
+      "short": "Smoki"
+    },
+    "YEAR_OF_THE_DRAGON": {
+      "name": "Przebudzenie Galakronda",
+      "short": "Przebudzenie Galakronda"
+    },
+    "BLACK_TEMPLE": {
+      "name": "Popioły Rubieży",
+      "short": "Rubież"
+    },
+    "DEMON_HUNTER_INITIATE": {
+      "name": "Początkujący łowca demonów",
+      "short": "Początkujący"
+    },
+    "SCHOLOMANCE": {
+      "name": "Scholomancjum",
+      "short": "Scholomancjum"
+    },
+    "DARKMOON_FAIRE": {
+      "name": "Obłędny Festyn Lunomroku",
+      "short": "Lunomrok"
+    },
+    "LEGACY": {
+      "name": "Historyczne",
+      "short": "Historyczne"
+    },
+    "THE_BARRENS": {
+      "name": "Zahartowani przez Pustkowia",
+      "short": "Pustkowia"
+    },
+    "STORMWIND": {
+      "name": "Zjednoczeni w Wichrogrodzie",
+      "short": "Wichrogród"
+    },
+    "ALTERAC_VALLEY": {
+      "name": "Rozbici w Dolinie Alterak",
+      "short": "Dolina Alterak"
+    },
+    "THE_SUNKEN_CITY": {
+      "name": "Wyprawa do Zatopionego Miasta",
+      "short": "Zatopione Miasto"
+    },
+    "REVENDRETH": {
+      "name": "Morderstwo w twierdzy Nathria",
+      "short": "Twierdza Nathria"
+    },
+    "RETURN_OF_THE_LICH_KING": {
+      "name": "Pochód Króla Lisza",
+      "short": "Król Lisz"
+    },
+    "PATH_OF_ARTHAS": {
+      "name": "Szlak Arthasa",
+      "short": "Szlak Arthasa"
+    },
+    "BATTLE_OF_THE_BANDS": {
+      "name": "Festiwal Legend",
+      "short": "Festiwal"
+    },
+    "TITANS": {
+      "name": "TYTANI",
+      "short": "Tytani"
+    },
+    "WONDERS": {
+      "name": "Jaskinie Czasu",
+      "short": "Jaskinie"
+    },
+    "WILD_WEST": {
+      "name": "Finałowe starcie na Bezludziu",
+      "short": "Bezludzie"
+    },
+    "EVENT": {
+      "name": "Wydarzenie",
+      "short": "Wydarzenie"
+    },
+    "WHIZBANGS_WORKSHOP": {
+      "name": "Majsternia Świstomiga",
+      "short": "Majsternia Świstomiga"
+    },
+    "ISLAND_VACATION": {
+      "name": "Tarapaty w tropikach",
+      "short": "Tropiki"
+    },
+    "SPACE": {
+      "name": "Bezkresna ciemność",
+      "short": "Ciemność"
+    },
+    "EMERALD_DREAM": {
+      "name": "W objęciach Szmaragdowego Snu",
+      "short": "Szmaragdowy sen"
+    },
+    "THE_LOST_CITY": {
+      "name": "Zaginione miasto Un'Goro",
+      "short": "Zaginione miasto"
+    },
+    "TIME_TRAVEL": {
+      "name": "Poprzez linie czasu",
+      "short": "Linie czasu"
+    },
+    "CATACLYSM": {
+      "name": "KATAKLIZM",
+      "short": "Kataklizm"
+    },
+    "ESCAPEFROM_VIOLET_HOLD": {
+      "name": "Ucieczka z Purpurowej Twierdzy",
+      "short": "Purpurowa Twierdza"
+    },
+    "BE": {
+      "name": "Rządy Czarnego Imperium",
+      "short": "Czarne Imperium"
+    }
+  },
+  "classes": {
+    "DEATHKNIGHT": "Rycerz śmierci",
+    "DEMONHUNTER": "Łowca demonów",
+    "DRUID": "Druid",
+    "HUNTER": "Łowca",
+    "MAGE": "Mag",
+    "NEUTRAL": "Neutralne",
+    "PALADIN": "Paladyn",
+    "PRIEST": "Kapłan",
+    "ROGUE": "Łotr",
+    "SHAMAN": "Szaman",
+    "WARLOCK": "Czarnoksiężnik",
+    "WARRIOR": "Wojownik"
+  }
+}
