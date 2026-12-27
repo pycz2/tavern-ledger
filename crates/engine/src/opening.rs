@@ -2,14 +2,12 @@
 //! a pack holds, and which cards these are.
 
 use crate::collection::Collection;
-use crate::pity::PityCurve;
+use crate::drops::{DropRow, check_rare_share};
+use crate::pool::CardPool;
 use crate::rng::Rng;
-use crate::types::{Card, Drop, EngineError, FixedPack, Protection, Quality, Rarity, Rules};
+use crate::types::{Card, EngineError, FixedPack, Quality, Rarity, Rules, invalid};
 
 const PACK_SIZE: usize = 5;
-
-/// `PityCurve::fit` takes time and memory in proportion to the limit.
-const LONGEST_GAP: u32 = 100_000;
 
 /// Opens packs of one kind during one trial.
 ///
@@ -33,31 +31,13 @@ impl Opener {
         cards: &[Card],
         opened_before: u32,
     ) -> Result<Opener, EngineError> {
-        let mut by_rarity = [const { Vec::new() }; 4];
         let mut listed = vec![false; cards.len()];
-        for &number in &pack.cards {
-            let Some(card) = cards.get(number as usize) else {
-                return invalid(format!("the pack lists card {number} of {}", cards.len()));
-            };
-            if std::mem::replace(&mut listed[number as usize], true) {
-                return invalid(format!("the pack lists card {number} twice"));
-            }
-            by_rarity[card.rarity as usize].push(number);
-        }
-        let pools = Rarity::ALL.map(|rarity| {
-            let numbers = std::mem::take(&mut by_rarity[rarity as usize]);
-            CardPool::new(rarity, numbers, cards)
-        });
-        let has_rares = !pools[Rarity::Rare as usize].all.is_empty();
-        if pools[Rarity::Common as usize].all.is_empty() {
+        let pools = CardPool::by_rarity("the pack", &pack.cards, cards, &mut listed)?;
+        let has_rares = !pools[Rarity::Rare as usize].is_empty();
+        if pools[Rarity::Common as usize].is_empty() {
             return invalid("the pack has no common cards".to_string());
         }
-        if !(0.0..=1.0).contains(&pack.rare_share) {
-            return invalid(format!(
-                "rare_share must be from 0 to 1, got {}",
-                pack.rare_share
-            ));
-        }
+        check_rare_share(pack.rare_share)?;
         if pack.rare_share > 0.0 && !has_rares {
             return invalid("rare_share is above 0, but the pack has no rare cards".to_string());
         }
@@ -76,11 +56,7 @@ impl Opener {
         }
 
         Ok(Opener {
-            rows: pack
-                .drops
-                .iter()
-                .map(|drop| DropRow::new(drop, opened_before))
-                .collect::<Result<_, _>>()?,
+            rows: DropRow::for_pack(&pack.drops, opened_before)?,
             pools,
             filler: pack.filler,
             rare_share: pack.rare_share,
@@ -121,7 +97,7 @@ impl Opener {
             }
         }
         let only_commons = kinds[..taken].iter().all(|kind| kind.0 == Rarity::Common);
-        let has_rares = !self.pools[Rarity::Rare as usize].all.is_empty();
+        let has_rares = !self.pools[Rarity::Rare as usize].is_empty();
         if only_commons && has_rares && taken < PACK_SIZE {
             kinds[taken].0 = Rarity::Rare;
             taken += 1;
@@ -135,264 +111,15 @@ impl Opener {
     }
 }
 
-fn invalid<T>(reason: String) -> Result<T, EngineError> {
-    Err(EngineError::InvalidRequest(reason))
-}
-
-/// A `Drop` with its pity timer.
-#[derive(Clone, Debug)]
-struct DropRow {
-    rarity: Rarity,
-    quality: Quality,
-    curve: PityCurve,
-    /// Packs opened since the last success.
-    waited: u32,
-    /// The pack that always succeeds, whatever the curve says. Holds until the
-    /// first success.
-    first_within: Option<u32>,
-    /// What `reset` brings back to `first_within`.
-    first_within_at_start: Option<u32>,
-}
-
-impl DropRow {
-    fn new(drop: &Drop, opened_before: u32) -> Result<DropRow, EngineError> {
-        let name = format!("{:?} {:?}", drop.quality, drop.rarity);
-        if drop.max_gap > LONGEST_GAP {
-            let gap = drop.max_gap;
-            return invalid(format!("{name}: max_gap {gap} is above {LONGEST_GAP}"));
-        }
-        if drop.first_within == Some(0) {
-            return invalid(format!("{name}: first_within must be at least 1"));
-        }
-        let curve = PityCurve::fit(drop.average, drop.max_gap)
-            .or_else(|reason| invalid(format!("{name}: {reason}")))?;
-        let first_within = drop.first_within.filter(|_| opened_before == 0);
-        Ok(DropRow {
-            rarity: drop.rarity,
-            quality: drop.quality,
-            curve,
-            waited: 0,
-            first_within,
-            first_within_at_start: first_within,
-        })
-    }
-
-    fn reset(&mut self) {
-        self.waited = 0;
-        self.first_within = self.first_within_at_start;
-    }
-
-    /// Whether the next pack has this drop. Without a free place in the pack the
-    /// row keeps waiting, so a drop that is due comes in the next pack.
-    fn drops(&mut self, has_place: bool, rng: &mut Rng) -> bool {
-        self.waited += 1;
-        let is_first_due = self.first_within.is_some_and(|limit| self.waited >= limit);
-        let drops = has_place && (is_first_due || rng.unit() < self.curve.chance(self.waited));
-        if drops {
-            self.waited = 0;
-            self.first_within = None;
-        }
-        drops
-    }
-}
-
-/// The cards of one rarity in a pack, and which of them may drop.
-///
-/// The lists below `all` are lazy: they also hold cards that were completed by
-/// another pack or a reroll, until a draw finds such a card and removes it.
-/// Collected copies never fall, so a removed card would never be eligible again.
-#[derive(Clone, Debug)]
-struct CardPool {
-    rarity: Rarity,
-    all: Vec<u32>,
-    with_signature: Vec<u32>,
-    /// Cards with less than a playset collected. Also the cards that an extra
-    /// copy may be rerolled into. Only full protection removes cards from it.
-    incomplete: Vec<u32>,
-    /// Cards with less than a playset of normal and of golden copies.
-    incomplete_in: [Vec<u32>; 2],
-    /// Cards whose signature copy was not collected.
-    unsigned: Vec<u32>,
-}
-
-impl CardPool {
-    fn new(rarity: Rarity, all: Vec<u32>, cards: &[Card]) -> CardPool {
-        let has_signature = |card: &u32| cards[*card as usize].has_signature;
-        let with_signature: Vec<u32> = all.iter().copied().filter(has_signature).collect();
-        CardPool {
-            rarity,
-            incomplete: all.clone(),
-            incomplete_in: [all.clone(), all.clone()],
-            unsigned: with_signature.clone(),
-            all,
-            with_signature,
-        }
-    }
-
-    fn reset(&mut self) {
-        self.incomplete.clone_from(&self.all);
-        for list in &mut self.incomplete_in {
-            list.clone_from(&self.all);
-        }
-        self.unsigned.clone_from(&self.with_signature);
-    }
-
-    fn can_give(&self, quality: Quality) -> bool {
-        match quality {
-            Quality::Normal | Quality::Golden => !self.all.is_empty(),
-            Quality::Signature => !self.with_signature.is_empty(),
-        }
-    }
-
-    /// Chooses a card of the given quality for a pack that already holds
-    /// `pack`. All cards of `pack` must be in the collection.
-    ///
-    /// The result is golden instead of signature if there is no signature card
-    /// left that the player has not collected.
-    fn pick_card(
-        &mut self,
-        quality: Quality,
-        pack: &[(u32, Quality)],
-        c: &Collection,
-        rules: &Rules,
-        rng: &mut Rng,
-    ) -> (u32, Quality) {
-        let playset = usize::from(self.rarity.max_copies());
-        let fits = |card: u32| {
-            !rules.playset_cap_in_pack
-                || pack.iter().filter(|&&(other, _)| other == card).count() < playset
-        };
-        self.pick_where(fits, quality, c, rules.protection, rng)
-            // The pack has a playset of every card already.
-            .or_else(|| self.pick_where(|_| true, quality, c, rules.protection, rng))
-            .expect("a pack asks only for cards that it has")
-    }
-
-    /// The same among the cards that pass `fits`. `None` if there are none.
-    fn pick_where(
-        &mut self,
-        fits: impl Fn(u32) -> bool,
-        quality: Quality,
-        c: &Collection,
-        protection: Protection,
-        rng: &mut Rng,
-    ) -> Option<(u32, Quality)> {
-        let quality = match quality {
-            Quality::Signature => {
-                let is_new = |card| c.collected_of(card, quality) == 0;
-                if let Some(card) = draw(&mut self.unsigned, rng, is_new, &fits) {
-                    return Some((card, quality));
-                }
-                Quality::Golden
-            }
-            Quality::Normal | Quality::Golden => quality,
-        };
-        let playset = self.rarity.max_copies();
-        let eligible = match protection {
-            Protection::All => {
-                let is_short = |card| c.collected(card) < playset;
-                let is_short_in = |card| c.collected_of(card, quality) < playset;
-                draw(&mut self.incomplete, rng, is_short, &fits).or_else(|| {
-                    let list = &mut self.incomplete_in[quality as usize];
-                    draw(list, rng, is_short_in, &fits)
-                })
-            }
-            // Not a lazy list: a card that was dusted can drop again.
-            Protection::Legendary if self.rarity == Rarity::Legendary => {
-                let is_owned = |card| Quality::ALL.into_iter().any(|q| c.owned(card, q) > 0);
-                rng.pick(&self.all, |card| !is_owned(card) && fits(card))
-            }
-            Protection::Legendary | Protection::None => None,
-        };
-        eligible
-            .or_else(|| rng.pick(&self.all, fits))
-            .map(|card| (card, quality))
-    }
-}
-
-/// An even choice among the cards of a lazy list that pass both checks. Cards
-/// that are not eligible leave the list, cards that only do not fit stay.
-fn draw(
-    list: &mut Vec<u32>,
-    rng: &mut Rng,
-    is_eligible: impl Fn(u32) -> bool,
-    fits: impl Fn(u32) -> bool,
-) -> Option<u32> {
-    while !list.is_empty() {
-        let position = rng.below(list.len() as u32) as usize;
-        let card = list[position];
-        if !is_eligible(card) {
-            list.swap_remove(position);
-        } else if fits(card) {
-            return Some(card);
-        } else {
-            return rng.pick(list, |card| is_eligible(card) && fits(card));
-        }
-    }
-    None
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::{DustMode, Goal};
+    use crate::test_utils::{
+        PROTECTIONS, RULES, assert_close, assert_even, card, cards, collection, drop, protected,
+    };
+    use crate::types::{Drop, DustMode, Protection};
     use Quality::{Golden, Normal, Signature};
     use Rarity::{Common, Epic, Legendary, Rare};
-
-    const RULES: Rules = Rules {
-        protection: Protection::All,
-        playset_cap_in_pack: true,
-        reroll: false,
-        golden_upgrade: false,
-        signature_dust: true,
-    };
-    const PROTECTIONS: [Protection; 3] = [Protection::None, Protection::Legendary, Protection::All];
-
-    fn protected(protection: Protection) -> Rules {
-        Rules {
-            protection,
-            ..RULES
-        }
-    }
-
-    fn card(rarity: Rarity, owned: [u8; 3]) -> Card {
-        Card {
-            rarity,
-            in_goal: true,
-            craftable: true,
-            has_signature: rarity == Legendary,
-            owned,
-            locked: 0,
-        }
-    }
-
-    /// So many new cards of each rarity, from common to legendary.
-    fn cards(counts: [usize; 4]) -> Vec<Card> {
-        let of_rarity = |(rarity, count)| vec![card(rarity, [0; 3]); count];
-        Rarity::ALL
-            .into_iter()
-            .zip(counts)
-            .flat_map(of_rarity)
-            .collect()
-    }
-
-    fn collection(cards: &[Card], rules: &Rules, mode: DustMode) -> Collection {
-        let goal = Goal {
-            quality: Normal,
-            percent: 100,
-        };
-        Collection::new(cards, rules, &goal, mode, 0)
-    }
-
-    fn drop(rarity: Rarity, quality: Quality, average: f64, max_gap: u32) -> Drop {
-        Drop {
-            rarity,
-            quality,
-            average,
-            max_gap,
-            first_within: None,
-        }
-    }
 
     /// A pack that can give all of `cards`.
     fn pack_of(cards: &[Card], drops: Vec<Drop>, filler: Quality, rare_share: f64) -> FixedPack {
@@ -457,13 +184,6 @@ mod tests {
             }
         }
         counts.map(|by_quality| by_quality.map(|n| f64::from(n) / f64::from(PACKS)))
-    }
-
-    fn assert_close(actual: f64, expected: f64, tolerance: f64) {
-        assert!(
-            (actual - expected).abs() <= tolerance,
-            "{actual} is not {expected} ± {tolerance}"
-        );
     }
 
     #[test]
@@ -669,19 +389,6 @@ mod tests {
             counts[first as usize] += 1;
         }
         counts
-    }
-
-    /// `counts` are even among the cards marked in `expected`, others are zero.
-    fn assert_even(counts: &[u32], expected: &[bool]) {
-        let total: u32 = counts.iter().sum();
-        let share = total / expected.iter().filter(|&&e| e).count() as u32;
-        for (&count, &expected) in counts.iter().zip(expected) {
-            if expected {
-                assert!(count.abs_diff(share) < share / 20, "{counts:?}");
-            } else {
-                assert_eq!(count, 0, "{counts:?}");
-            }
-        }
     }
 
     /// The pack holds only common cards, all of the filler quality.
@@ -1150,7 +857,7 @@ mod tests {
             assert!(Opener::new(&pack, &cards, 0).is_ok(), "accepted {i}");
         }
 
-        let rejected: [(Change, &str); 18] = [
+        let rejected: [(Change, &str); 20] = [
             (|pack| pack.cards.push(9), "9"),
             (|pack| pack.cards.push(3), "3"),
             // A row without a card for it: rarity, then signature quality.
@@ -1173,6 +880,15 @@ mod tests {
             ),
             (|pack| pack.cards = vec![3, 5, 7], "common"),
             (|pack| pack.cards.clear(), "common"),
+            // Two rows of one kind, next to each other and apart.
+            (
+                |pack| pack.drops[1].quality = Signature,
+                "Signature Legendary",
+            ),
+            (
+                |pack| pack.drops.push(pack.drops[0].clone()),
+                "Signature Legendary",
+            ),
             (|pack| pack.drops[0].average = 0.0, "average"),
             (|pack| pack.drops[0].average = f64::NAN, "average"),
             (|pack| pack.drops[0].average = 0.001, "average"),

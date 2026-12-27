@@ -111,7 +111,8 @@ pub struct Goal {
     pub percent: u8,
 }
 
-/// One line of a pack's odds. It gives at most one card per pack.
+/// One line of a pack's odds. It gives at most one card per pack. A Catch-Up
+/// pack uses it with another unit, see `CatchUpPack::drops`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Drop {
@@ -141,6 +142,28 @@ pub struct FixedPack {
     pub rare_share: f64,
 }
 
+/// A pack of 5 to 50 normal cards from several sets. The less of a set the
+/// player has collected, the more cards the pack gives from it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatchUpPack {
+    /// One slot for each set: the cards that it can give, as positions in the
+    /// list of all cards.
+    pub slots: Vec<Vec<u32>>,
+    /// From the most valuable to the simplest. Here every number of a `Drop`
+    /// counts cards and not packs, and a card comes from at most one row.
+    pub drops: Vec<Drop>,
+    /// Cards in a slot while no more than 25% of its copies are collected.
+    pub cap: f64,
+    /// Between 25% and 75% a slot has `base - slope * share` cards, from 75% on
+    /// it has one.
+    pub base: f64,
+    pub slope: f64,
+    /// Chance that a card that does not come from `drops` is rare and not
+    /// common.
+    pub rare_share: f64,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
     tag = "kind",
@@ -153,6 +176,11 @@ pub enum EngineError {
     InvalidRequest(String),
     /// Copies of the goal that no pack gives and no dust can craft.
     Unreachable { missing_copies: u32 },
+}
+
+/// An `InvalidRequest` as a result of any type.
+pub(crate) fn invalid<T>(reason: String) -> Result<T, EngineError> {
+    Err(EngineError::InvalidRequest(reason))
 }
 
 #[cfg(test)]
@@ -224,6 +252,18 @@ mod tests {
         };
         assert_eq!(serde_json::to_string(&pack).unwrap(), json);
         assert_eq!(serde_json::from_str::<FixedPack>(json).unwrap(), pack);
+
+        let json = r#"{"slots":[[0,7],[3]],"drops":[],"cap":17.0,"base":25.5,"slope":32.0,"rareShare":0.24}"#;
+        let pack = CatchUpPack {
+            slots: vec![vec![0, 7], vec![3]],
+            drops: vec![],
+            cap: 17.0,
+            base: 25.5,
+            slope: 32.0,
+            rare_share: 0.24,
+        };
+        assert_eq!(serde_json::to_string(&pack).unwrap(), json);
+        assert_eq!(serde_json::from_str::<CatchUpPack>(json).unwrap(), pack);
     }
 
     #[test]

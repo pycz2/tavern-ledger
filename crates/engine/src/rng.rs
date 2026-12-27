@@ -60,6 +60,13 @@ impl Rng {
         }
     }
 
+    /// Puts the items in a random order.
+    pub fn shuffle<T>(&mut self, items: &mut [T]) {
+        for unplaced in (2..=items.len()).rev() {
+            items.swap(unplaced - 1, self.below(unplaced as u32) as usize);
+        }
+    }
+
     fn next_u64(&mut self) -> u64 {
         let [s0, s1, s2, s3] = &mut self.state;
         let result = s0.wrapping_add(*s3).rotate_left(23).wrapping_add(*s0);
@@ -146,6 +153,23 @@ mod tests {
         }
         assert_eq!(rng.pick(&items, |_| false), None);
         assert_eq!(rng.pick(&[], |_| true), None);
+    }
+
+    #[test]
+    fn shuffle_makes_every_order_equally_often() {
+        let mut rng = Rng::new(5);
+        let mut counts = std::collections::HashMap::new();
+        for _ in 0..240_000 {
+            let mut items = [1, 2, 3, 4];
+            rng.shuffle(&mut items);
+            *counts.entry(items).or_insert(0u32) += 1;
+        }
+        assert_eq!(counts.len(), 24);
+        assert!(
+            counts.values().all(|n| n.abs_diff(10_000) < 500),
+            "{counts:?}"
+        );
+        rng.shuffle::<u8>(&mut []);
     }
 
     // With n = 3 * 2^30, taking a 32-bit draw modulo n puts half of the results
