@@ -1,5 +1,10 @@
 // Downloads what the page needs, then draws it.
 
+import './styles/tokens.css';
+import './styles/base.css';
+import './ui/ui.css';
+import './frame.css';
+
 import { effect } from '@preact/signals';
 import { render } from 'preact';
 
@@ -7,23 +12,25 @@ import { setGameNames, t } from '../i18n/index.ts';
 import { App, Failure } from './App.tsx';
 import { WorkerPool } from './calc/pool.ts';
 import { loadData, loadGameNames } from './data.ts';
-import { locale } from './state/preferences.ts';
+import { Frame } from './Frame.tsx';
+import { locale, theme } from './state/preferences.ts';
 import { start } from './state/settings.ts';
 
 /** More threads than this give little and take a lot of memory. */
 const MOST_THREADS = 8;
 
 const root = document.getElementById('root')!;
-// Some browsers do not tell the number of processors.
-const pool = new WorkerPool(Math.min(navigator.hardwareConcurrency || 1, MOST_THREADS));
 
 effect(() => {
   document.documentElement.lang = locale.value;
   document.title = t.value.title;
 });
+effect(() => {
+  document.documentElement.dataset.theme = theme.value;
+});
 
-async function openPage() {
-  render(<p role="status">{t.value.loading}</p>, root);
+async function openPage(pool: WorkerPool) {
+  render(<Frame goal={null} answer={<p role="status">{t.value.loading}</p>} />, root);
   try {
     const [data, names] = await Promise.all([loadData(), loadGameNames()]);
     setGameNames(names);
@@ -31,8 +38,15 @@ async function openPage() {
     render(<App data={data} />, root);
   } catch (error) {
     console.error(error);
-    render(<Failure text={t.value.loadingFailed} onRetry={openPage} />, root);
+    render(<Frame goal={null} answer={<Failure text={t.value.loadingFailed} onRetry={() => openPage(pool)} />} />, root);
   }
 }
 
-openPage();
+if (import.meta.env.DEV && location.hash === '#gallery') {
+  // Only for the work on the controls. The finished site does not have this file.
+  const { Gallery } = await import('./Gallery.tsx');
+  render(<Gallery />, root);
+} else {
+  // Some browsers do not tell the number of processors.
+  openPage(new WorkerPool(Math.min(navigator.hardwareConcurrency || 1, MOST_THREADS)));
+}

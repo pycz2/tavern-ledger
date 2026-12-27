@@ -16,10 +16,13 @@
     "data": "node tools/data/build.ts"
   },
   "dependencies": {
+    "@fontsource-variable/vollkorn": "^6.0.1",
+    "@fontsource/alegreya-sans": "^6.0.1",
     "@preact/signals": "^2.12.0",
     "preact": "^11.3.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.1",
     "@preact/preset-vite": "^2.10.6",
     "@types/node": "^24.19.5",

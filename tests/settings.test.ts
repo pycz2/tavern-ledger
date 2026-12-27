@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import { defaultSettings } from '../src/app/state/link.ts';
 import {
-  calculation, confidence, hasLinkFlaws, reset, retry, settings, stale, start, update, updateGoal,
+  calculation, confidence, hasLinkFlaws, pageLink, reset, retry, settings, stale, start, update, updateGoal,
 } from '../src/app/state/settings.ts';
 import type { EngineRequest } from '../src/model/engine.ts';
 import type { EngineRunner } from '../src/model/runner.ts';
@@ -16,7 +16,7 @@ const data = loadData(fileURLToPath(new URL('../data/', import.meta.url)));
 const usual = defaultSettings(data);
 
 const page = new EventTarget();
-const location = { pathname: '/tavern-ledger/', search: '', hash: '' };
+const location = { origin: 'https://example.com', pathname: '/tavern-ledger/', search: '', hash: '' };
 const addresses: string[] = [];
 Object.assign(globalThis, {
   location,
@@ -136,6 +136,31 @@ test('pasted_link_keeps_the_collection', async () => {
   await wait(200);
   // The usual settings need nothing after the path.
   assert.deepEqual(addresses, ['/tavern-ledger/']);
+});
+
+test('place_on_the_page_is_no_link', async () => {
+  update({ version: '2017-08-10' });
+  await wait(200);
+  addresses.length = 0;
+  requests.length = 0;
+  const before = settings.value;
+  openLink('#answer');
+  assert.equal(settings.value, before);
+  assert.deepEqual([stale.value, hasLinkFlaws.value], [false, false]);
+  // The address still says what the page shows, for a reload and for everybody who copies it.
+  assert.deepEqual(addresses, ['#v=2017-08-10']);
+  await wait(200);
+  assert.equal(requests.length, 0);
+});
+
+test('page_link_is_ahead_of_the_address', async () => {
+  addresses.length = 0;
+  updateGoal({ percent: 40 });
+  assert.equal(pageLink.value, 'https://example.com/tavern-ledger/#v=2017-08-10&p=40');
+  assert.deepEqual(addresses, []);
+  reset();
+  assert.equal(pageLink.value, 'https://example.com/tavern-ledger/');
+  await wait(200);
 });
 
 test('failed_calculation_can_be_repeated', async (t) => {

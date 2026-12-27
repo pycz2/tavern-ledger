@@ -18,6 +18,8 @@
 // | `cur`   | currencies                                 | a list                                                   |
 // | `c`     | confidence in percent                      | a whole number from 50 to 99                             |
 //
+// Without any `=` it is no link of this kind but the name of a place on the page, like `#answer`.
+//
 // A list has commas between its parts, and `none` is a list without parts. A link has only the fields that differ from
 // the usual settings. Without `v` it means the newest version of the day when somebody opens it.
 
@@ -62,6 +64,11 @@ export function toLink(data: Data, settings: Settings, confidence: number): stri
   const usual = new Map(fieldsOf(data, defaultSettings(data), DEFAULT_CONFIDENCE));
   const changed = fieldsOf(data, settings, confidence).filter(([name, value]) => value !== usual.get(name));
   return changed.length === 0 ? '' : `#${changed.map((field) => field.join('=')).join('&')}`;
+}
+
+/** Whether `hash` leads to a place on the page and says nothing about the settings. */
+export function isPlace(hash: string): boolean {
+  return hash.length > 1 && !hash.includes('=');
 }
 
 /** Nothing here needs an escape: the codes of the data have only letters, digits, `-` and `_`. */

@@ -1,12 +1,12 @@
 // What the player chose, the link that says the same, and the calculation that follows both.
 
-import { batch, effect, type ReadonlySignal, signal } from '@preact/signals';
+import { batch, computed, effect, type ReadonlySignal, signal } from '@preact/signals';
 
 import type { Settings } from '../../model/buildRequest.ts';
 import type { EngineRunner } from '../../model/runner.ts';
 import type { Data } from '../../model/types.ts';
 import { type Calculation, calculate } from '../calc/calculation.ts';
-import { DEFAULT_CONFIDENCE, defaultSettings, fromLink, toLink } from './link.ts';
+import { DEFAULT_CONFIDENCE, defaultSettings, fromLink, isPlace, toLink } from './link.ts';
 
 /**
  * So many milliseconds after the last change the calculation starts and the address changes. Safari takes no more than
@@ -33,6 +33,13 @@ export const stale = signal(true);
 
 /** The last link had something that the site does not know. The first change of the player ends this. */
 export const hasLinkFlaws = signal(false);
+
+/** The full address of the page with the present settings. The address bar gets it a moment later. */
+export const pageLink = computed(() => {
+  // Before `start` the address is all there is.
+  if (settings.value === null) return location.href;
+  return location.origin + location.pathname + location.search + toLink(data, settings.value, confidence.value);
+});
 
 let running: { cancel(): void } | undefined;
 let nextRun: ReturnType<typeof setTimeout> | undefined;
@@ -98,7 +105,13 @@ function run() {
 
 /** Also when the player pastes another link into the address bar. */
 function readAddress() {
-  const link = fromLink(data, location.hash);
+  const isPlaceOnly = isPlace(location.hash);
+  if (isPlaceOnly && settings.value !== null) {
+    // The browser has already gone there. The address must say again what the page shows.
+    replaceAddress(toLink(data, settings.value, confidence.value));
+    return;
+  }
+  const link = fromLink(data, isPlaceOnly ? '' : location.hash);
   batch(() => {
     // A link never has a collection.
     apply({ ...link.settings, collection: settings.value?.collection ?? null });
@@ -111,5 +124,9 @@ function writeAddress(link: string) {
   const shown = fromLink(data, location.hash);
   // An address that already means the same stays as it is, even if it has flaws or could be shorter.
   if (link === toLink(data, shown.settings, shown.confidence)) return;
+  replaceAddress(link);
+}
+
+function replaceAddress(link: string) {
   history.replaceState(null, '', link || location.pathname + location.search);
 }

@@ -1,0 +1,487 @@
+/*
+ * The controls. Each of them, with the gap under it, is a whole number of lines high, also when its words need several
+ * lines. So whatever stands under a control is on the lines of the page again.
+ */
+
+.icon {
+  flex: none;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* `flow-root` keeps the gap under a control inside, where it cannot become one with the margin. */
+.field {
+  display: flow-root;
+  margin-block-end: var(--line);
+}
+
+.field:last-child {
+  margin-block-end: 0;
+}
+
+.field-label {
+  font-weight: 700;
+}
+
+.hint {
+  display: block;
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+}
+
+/* The real control lies over what stands for it, so that a finger and a screen reader both find it. */
+.cover {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.is-disabled,
+.is-disabled .cover {
+  cursor: not-allowed;
+}
+
+/* Button */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-block-size: var(--control);
+  margin-block-end: var(--gap);
+  margin-inline-end: 0.5rem;
+  padding: 0.5rem 1.125rem;
+  border: 0;
+  border-radius: var(--radius);
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color var(--quick), box-shadow var(--quick), translate var(--quick);
+}
+
+.button:active {
+  translate: 0 1px;
+}
+
+.button:disabled {
+  color: var(--ink-soft);
+  cursor: not-allowed;
+}
+
+.button-solid {
+  background: var(--brass);
+  color: var(--page);
+  box-shadow: inset 0 1px 0 var(--glint), inset 0 -1px 0 var(--shade), 0 2px 4px -1px var(--shade);
+}
+
+.button-solid:hover {
+  background: color-mix(in oklab, var(--brass) 88%, var(--ink));
+}
+
+.button-solid:active {
+  box-shadow: inset 0 2px 3px var(--shade);
+}
+
+.button-quiet {
+  background: var(--page-raised);
+  box-shadow: inset 0 0 0 1px var(--rule), inset 0 -2px 0 var(--rule);
+}
+
+.button-quiet:hover {
+  box-shadow: inset 0 0 0 1px var(--brass), inset 0 -2px 0 var(--brass);
+}
+
+.button-quiet:active {
+  background: var(--chosen);
+}
+
+/* Chip */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap) 0.5rem;
+  padding-block-end: var(--gap);
+}
+
+.chip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-inline-size: var(--control);
+  padding-block: 0.5rem;
+  padding-inline: 0.625rem 0.875rem;
+  border-radius: var(--radius);
+  background: var(--page-raised);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  hyphens: auto;
+  transition: background-color var(--quick), box-shadow var(--quick), translate var(--quick);
+}
+
+.chip:hover {
+  box-shadow: inset 0 0 0 1px var(--brass);
+}
+
+.chip:active {
+  translate: 0 1px;
+}
+
+.chip:has(:checked) {
+  background: var(--chosen);
+  box-shadow: inset 0 0 0 2px var(--brass);
+}
+
+.chip:has(:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.chip.is-disabled {
+  background: var(--page);
+  color: var(--ink-soft);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  translate: none;
+}
+
+.chip-mark {
+  color: var(--ink-soft);
+}
+
+.chip :checked + .chip-mark {
+  color: var(--brass);
+}
+
+.chip :checked + .chip-mark > .icon {
+  fill: currentColor;
+}
+
+.tick-box {
+  display: grid;
+  place-items: center;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+}
+
+.tick-box .icon {
+  inline-size: 1rem;
+  block-size: 1rem;
+  color: var(--page-raised);
+  stroke-width: 2.6;
+  visibility: hidden;
+}
+
+.chip :checked + .chip-mark .tick-box {
+  background: var(--brass);
+  border-color: var(--brass);
+}
+
+.chip :checked + .chip-mark .icon {
+  visibility: visible;
+}
+
+/* Radio and switch: words on a line of the page, and a mark before them. */
+
+.choice {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.75rem;
+  min-block-size: calc(2 * var(--line));
+}
+
+/* Without a hint the second line is empty, and it is space enough before what follows. */
+.radios.is-row,
+.choice:only-child:not(:has(.hint)) {
+  margin-block-end: calc(-1 * var(--line));
+}
+
+.choice-label {
+  display: block;
+  hyphens: auto;
+}
+
+.radios.is-row {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.75rem;
+}
+
+.radio-ring {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  margin-block-start: 0.1875rem;
+  border: 1.5px solid var(--ink-soft);
+  border-radius: 50%;
+  background: var(--page-raised);
+  transition: border-color var(--quick), box-shadow var(--quick);
+}
+
+.cover:hover + .radio-ring {
+  border-color: var(--brass);
+}
+
+.cover:checked + .radio-ring {
+  border-color: var(--brass);
+  background: var(--brass);
+  box-shadow: inset 0 0 0 0.1875rem var(--page-raised);
+}
+
+.cover:focus-visible + .radio-ring,
+.cover:focus-visible + .switch-track {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.is-disabled .choice-label {
+  color: var(--ink-soft);
+}
+
+.is-disabled .radio-ring {
+  border-style: dashed;
+  background: var(--page);
+}
+
+.switch-track {
+  display: flex;
+  inline-size: 2.5rem;
+  block-size: 1.5rem;
+  margin-block-start: 0.0625rem;
+  padding: 0.1875rem;
+  border: 1.5px solid var(--ink-soft);
+  border-radius: 1rem;
+  background: var(--page-raised);
+  transition: background-color var(--quick), border-color var(--quick);
+}
+
+.switch-track::before {
+  inline-size: 0.9375rem;
+  block-size: 0.9375rem;
+  border-radius: 50%;
+  background: var(--ink-soft);
+  content: '';
+  transition: margin var(--quick), background-color var(--quick);
+}
+
+.cover:checked + .switch-track {
+  border-color: var(--brass);
+  background: var(--brass);
+}
+
+.cover:checked + .switch-track::before {
+  margin-inline-start: 1rem;
+  background: var(--page-raised);
+}
+
+/* Fields to write in: raised paper with a line of ink under it. */
+
+.control {
+  block-size: var(--control);
+  border: 1px solid var(--rule);
+  border-block-end: 2px solid var(--ink-soft);
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--page-raised);
+  transition: border-color var(--quick);
+}
+
+.control:hover {
+  border-color: var(--brass);
+}
+
+.number-input {
+  display: block;
+  inline-size: calc(var(--digits) * 0.6em + 1.75rem);
+  margin-block-end: var(--gap);
+  padding-inline: 0.75rem;
+  font-variant-numeric: lining-nums tabular-nums;
+  appearance: textfield;
+}
+
+.number-input::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+.select {
+  position: relative;
+  max-inline-size: max-content;
+  padding-block-end: var(--gap);
+}
+
+.select select {
+  display: block;
+  max-inline-size: 100%;
+  padding-inline: 0.75rem 2.5rem;
+  appearance: none;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.select option {
+  background: var(--page-raised);
+  color: var(--ink);
+}
+
+.select .icon {
+  position: absolute;
+  inset-block-start: 0.75rem;
+  inset-inline-end: 0.75rem;
+  color: var(--brass);
+  pointer-events: none;
+}
+
+/* Slider: its track lies on a line of the page. */
+
+.slider-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 1rem;
+}
+
+.slider-head output {
+  color: var(--ink-soft);
+}
+
+.slider-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: end;
+  column-gap: 1rem;
+}
+
+.slider-input {
+  --at: calc(0.75rem + var(--filled) * (100% - 1.5rem));
+  --knob: radial-gradient(circle at 36% 28%, var(--gleam), color-mix(in oklab, var(--gleam), var(--brass) 55%) 45%, var(--brass));
+  --track: linear-gradient(to var(--to-end), var(--brass) var(--at), color-mix(in srgb, var(--ink-soft) 60%, var(--page)) var(--at));
+
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+  block-size: var(--control);
+  margin: 0 0 var(--gap);
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.slider-input::-webkit-slider-runnable-track {
+  block-size: 0.25rem;
+  border-radius: 0.125rem;
+  background: var(--track);
+}
+
+.slider-input::-moz-range-track {
+  block-size: 0.25rem;
+  border-radius: 0.125rem;
+  background: var(--track);
+}
+
+.slider-input::-webkit-slider-thumb {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  margin-block-start: -0.625rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--knob);
+  box-shadow: 0 0 0 3px var(--page), 0 2px 5px 1px var(--shade);
+  appearance: none;
+}
+
+.slider-input::-moz-range-thumb {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--knob);
+  box-shadow: 0 0 0 3px var(--page), 0 2px 5px 1px var(--shade);
+}
+
+/* Disclosure */
+
+.disclosure > summary {
+  display: flex;
+  gap: 0.5rem;
+  min-block-size: calc(2 * var(--line));
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.disclosure > summary .icon {
+  margin-block-start: 0.1875rem;
+  color: var(--brass);
+  rotate: -90deg;
+  transition: rotate var(--quick);
+}
+
+.disclosure[open] > summary .icon {
+  rotate: 0deg;
+}
+
+:root[dir='rtl'] .disclosure:not([open]) > summary .icon {
+  rotate: 90deg;
+}
+
+/* Section */
+
+.section {
+  padding-block-end: calc(2 * var(--line));
+}
+
+.section:last-child {
+  padding-block-end: 0;
+}
+
+.section-head {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 1rem;
+  min-block-size: var(--line);
+  isolation: isolate;
+}
+
+.section-head h3 {
+  font-size: var(--text-section);
+}
+
+/* A stronger line just where the page has one anyway. */
+.section-head::after {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: calc(var(--drop) - 1px);
+  z-index: -1;
+  border-block-end: 2px solid color-mix(in oklab, var(--rule), var(--ink-soft) 45%);
+  content: '';
+}
+
+/* What stands at the end of a title is higher than its line and must not move the page. */
+.section-head > :not(h3) {
+  margin-block: calc((var(--line) - var(--control)) / 2);
+  margin-inline: 0;
+}
+
+@container page (width < 16rem) {
+  /* Here it stands under the title. */
+  .section-head > :not(h3) {
+    margin-block: 0 var(--gap);
+  }
+}

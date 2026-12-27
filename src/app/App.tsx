@@ -1,44 +1,54 @@
-// The page. It is plain for now and only shows that everything works together.
+// What stands on the pages: the choice of the player on the left, the answer on the right.
 
+import type { ComponentChildren } from 'preact';
 import { useId } from 'preact/hooks';
 
-import { formatDate, t } from '../i18n/index.ts';
+import { formatDate, formatNumber, t } from '../i18n/index.ts';
 import { summarize } from '../model/summary.ts';
 import type { Data } from '../model/types.ts';
 import type { SideState } from './calc/calculation.ts';
+import { Frame } from './Frame.tsx';
 import { calculation, confidence, hasLinkFlaws, retry, settings, stale, update } from './state/settings.ts';
+import { Button } from './ui/Button.tsx';
+import { Icon } from './ui/Icon.tsx';
+import { Select } from './ui/Select.tsx';
 
 export function App({ data }: { data: Data }) {
-  const id = useId();
   const versions = data.versions.toReversed();
   return (
-    <main>
-      <h1>{t.value.name}</h1>
-      {hasLinkFlaws.value && <p>{t.value.linkFlaws}</p>}
-      <p>
-        <label for={id}>{t.value.version}</label>{' '}
-        <select
-          id={id} value={settings.value.version}
-          onChange={({ currentTarget }) => update({ version: currentTarget.value })}
-        >
-          {versions.map(({ id, date }) => <option key={id} value={id}>{formatDate(date)}</option>)}
-        </select>
-      </p>
-      <Answers isNewest={settings.value.version === versions[0].id} />
-      <Progress />
-    </main>
+    <Frame
+      goal={(
+        <>
+          {hasLinkFlaws.value && <Note>{t.value.linkFlaws}</Note>}
+          <Select
+            label={t.value.version} value={settings.value.version}
+            options={versions.map(({ id, date }) => ({ value: id, label: formatDate(date) }))}
+            onChange={(version) => update({ version })}
+          />
+        </>
+      )}
+      answer={(
+        <>
+          <Answers isNewest={settings.value.version === versions[0].id} />
+          <Progress />
+        </>
+      )}
+    />
   );
 }
 
 function Answers({ isNewest }: { isNewest: boolean }) {
   const { emptyGoal, same, then, now } = calculation.value;
-  if (emptyGoal) return <p>{t.value.emptyGoal}</p>;
-  if (same) return <Side title={isNewest ? t.value.today : t.value.thenAndNow} side={then} />;
+  if (emptyGoal) return <Note>{t.value.emptyGoal}</Note>;
   return (
-    <>
-      <Side title={t.value.then} side={then} />
-      <Side title={t.value.now} side={now} />
-    </>
+    <div class="answers">
+      <div class="sides">
+        {isNewest && <Side which="now" title={t.value.today} side={then} />}
+        {!isNewest && same && <Side which="both" title={t.value.thenAndNow} rules={t.value.rulesOfBoth} side={then} />}
+        {!isNewest && !same && <Side which="then" title={t.value.then} rules={t.value.rulesOfThen} side={then} />}
+        {!isNewest && !same && <Side which="now" title={t.value.now} rules={t.value.rulesOfNow} side={now} />}
+      </div>
+    </div>
   );
 }
 
@@ -49,15 +59,23 @@ function Progress() {
   let text = status === 'running' ? t.value.refining : t.value.done;
   if (stale.value) text = t.value.recalculating;
   if (then.kind === 'waiting' && !emptyGoal) text = t.value.calculating;
-  return <p role="status">{text}</p>;
+  // Who sees the page sees that it is ready. The others hear it.
+  const isSeen = text !== t.value.done;
+  return <p class="answer-status" role="status"><span class={isSeen ? undefined : 'visually-hidden'}>{text}</span></p>;
 }
 
 /** While `aria-busy` is true, the answer belongs to earlier settings. */
-function Side({ title, side }: { title: string; side: SideState }) {
+function Side({ which, title, rules, side }: {
+  which: 'then' | 'now' | 'both';
+  title: string;
+  rules?: string;
+  side: SideState;
+}) {
   const id = useId();
   return (
-    <section aria-labelledby={id} aria-busy={stale.value}>
-      <h2 id={id}>{title}</h2>
+    <section class={`side side-${which}`} aria-labelledby={id} aria-busy={stale.value}>
+      <h3 id={id} class="side-title"><span class="ink-mark" />{title}</h3>
+      {rules !== undefined && <p class="hint">{rules}</p>}
       <SideText side={side} />
     </section>
   );
@@ -65,24 +83,38 @@ function Side({ title, side }: { title: string; side: SideState }) {
 
 function SideText({ side }: { side: SideState }) {
   switch (side.kind) {
-    case 'waiting': return <p>…</p>;
+    case 'waiting': return <Figure text="…" />;
     case 'missing-packs': return <p>{t.value.missingPacks}</p>;
     case 'unreachable': return <p>{t.value.unreachable(side.missingCopies)}</p>;
-    case 'answer': return (
-      <p>
-        <strong>{t.value.packs(summarize(side.batches, confidence.value / 100).packs)}</strong>
-        {`, ${t.value.enough(confidence.value)}, ${t.value.trials(side.trials)}`}
-      </p>
-    );
+    case 'answer': {
+      const { packs } = summarize(side.batches, confidence.value / 100);
+      return (
+        <>
+          <strong class="number">
+            <Figure text={formatNumber(packs)} />{' '}<span class="number-unit">{t.value.packsWord(packs)}</span>
+          </strong>
+          <p>{t.value.enough(confidence.value)}</p>
+          <p class="hint">{t.value.trials(side.trials)}</p>
+        </>
+      );
+    }
   }
+}
+
+function Figure({ text }: { text: string }) {
+  return <span class="number-figure" style={{ '--length': String(text.length) }}><span>{text}</span></span>;
+}
+
+function Note({ children }: { children: ComponentChildren }) {
+  return <p class="note"><Icon name="alert" /><span>{children}</span></p>;
 }
 
 /** Says what went wrong and offers to do it again. */
 export function Failure({ text, onRetry }: { text: string; onRetry(): void }) {
   return (
     <div role="alert">
-      <p>{text}</p>
-      <button type="button" onClick={onRetry}>{t.value.retry}</button>
+      <Note>{text}</Note>
+      <Button kind="solid" onClick={onRetry}>{t.value.retry}</Button>
     </div>
   );
 }

@@ -14,6 +14,9 @@ const MESSAGES: Record<Locale, Messages> = { en, ru };
 /** For `Intl`. */
 const TAGS: Record<Locale, string> = { en: 'en-US', ru: 'ru-RU' };
 
+/** Each language by its own name, so that everybody finds theirs. */
+export const LANGUAGES: Record<Locale, string> = { en: 'English', ru: 'Русский' };
+
 export const t = computed(() => MESSAGES[locale.value]);
 
 const allNames = signal<Record<Locale, GameNames>>(null!);

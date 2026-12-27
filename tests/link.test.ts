@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { DEFAULT_CONFIDENCE, defaultSettings, fromLink, toLink } from '../src/app/state/link.ts';
+import { DEFAULT_CONFIDENCE, defaultSettings, fromLink, isPlace, toLink } from '../src/app/state/link.ts';
 import { MOST_EXTRA_PACKS, type Settings } from '../src/model/buildRequest.ts';
 import type { PackType, Rarity } from '../src/model/types.ts';
 import { loadData } from '../tools/data/load.ts';
@@ -216,4 +216,9 @@ test('garbage_does_not_throw', () => {
     assert.deepEqual(settings, usual);
     assert.equal(ignored.length, 1);
   }
+});
+
+test('place_is_no_settings_link', () => {
+  assert.deepEqual(['#answer', '#gallery', '#%E0%A4%A'].map(isPlace), [true, true, true]);
+  assert.deepEqual(['', '#', '#v=2017-08-10', '#===', '#x=1'].map(isPlace), [false, false, false, false, false]);
 });
