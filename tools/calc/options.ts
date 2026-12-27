@@ -36,7 +36,7 @@ const WITH_VALUE = [
 ] as const;
 
 /** A link says nothing about these, so they can stand beside it. The confidence of the link gives way to the option. */
-const BESIDE_LINK = ['link', 'confidence', 'trials', 'seed', 'threads'];
+const BESIDE_LINK = ['link', 'collection', 'confidence', 'trials', 'seed', 'threads'];
 
 type Values = Partial<Record<(typeof WITH_VALUE)[number], string> & Record<(typeof FLAGS)[number], true>>;
 

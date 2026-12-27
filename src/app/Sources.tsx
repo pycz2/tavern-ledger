@@ -1,11 +1,10 @@
-// Why the numbers are what they are: how the program calculates, what is only an estimate, and who says all this.
+// What is only an estimate, and who says the rest.
 
-import { formatDate, formatNumber, gameNames, t } from '../i18n/index.ts';
+import { formatDate, gameNames, t } from '../i18n/index.ts';
 import { momentOf, rulesAt } from '../model/data.ts';
 import { estimateSource } from '../model/estimates.ts';
 import type { Data } from '../model/types.ts';
 import { SideName } from './Answer.tsx';
-import { ALL_TRIALS } from './calc/calculation.ts';
 import { estimateText, linkName } from './estimateText.ts';
 import { type Side, sidesOf } from './sides.ts';
 import { calculatedSettings, settings, stale } from './state/settings.ts';
@@ -64,7 +63,7 @@ export function Sources({ data }: { data: Data }) {
   );
   return (
     <Section title={texts.title} class="sources" aria-busy={stale.value}>
-      <p>{texts.method(formatNumber(ALL_TRIALS))}</p>
+      <p>{texts.approximate}</p>
       {estimates.size > 0 && list(texts.estimated, estimates)}
       {list(texts.known, known)}
     </Section>

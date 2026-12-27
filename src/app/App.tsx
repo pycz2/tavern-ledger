@@ -8,6 +8,7 @@ import type { Data } from '../model/types.ts';
 import { DustForm } from './DustForm.tsx';
 import { Frame } from './Frame.tsx';
 import { GoalForm } from './GoalForm.tsx';
+import { Method } from './Method.tsx';
 import { Note } from './Note.tsx';
 import { NumbersBar } from './NumbersBar.tsx';
 import { PacksForm } from './PacksForm.tsx';
@@ -42,6 +43,7 @@ export function App({ data }: { data: Data }) {
               <Plan data={data} />
               <WholeSets data={data} />
             </div>
+            <Method data={data} />
             <Sources data={data} />
           </div>
         )}

@@ -1,9 +1,8 @@
 // Who made this, whose names these are, and where to report a mistake.
 
 import { t } from '../i18n/index.ts';
+import { REPOSITORY } from './repository.ts';
 import { pageLink } from './state/settings.ts';
-
-const REPOSITORY = 'https://github.com/pycz2/tavern-ledger';
 
 export function Footer() {
   const {
